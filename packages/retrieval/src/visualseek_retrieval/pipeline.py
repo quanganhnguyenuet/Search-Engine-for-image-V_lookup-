@@ -9,8 +9,10 @@ from __future__ import annotations
 import dataclasses
 import math
 import re
+import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -23,7 +25,12 @@ from visualseek_retrieval.categories import CategoryIntent, CategoryLexicon, knn
 from visualseek_retrieval.drugs import SUPPLEMENT, VETERINARY
 from visualseek_retrieval.enrichment import REL_KIND, RelationIndex, query_material
 from visualseek_retrieval.entity_review import EntityReview
-from visualseek_retrieval.fusion import VisualFusion, fuse, starts_with_visual_attribute
+from visualseek_retrieval.fusion import (
+    VisualFusion,
+    fuse,
+    has_visual_attribute,
+    starts_with_visual_attribute,
+)
 from visualseek_retrieval.qdrant_store import (
     COLLECTION,
     RANK_PAYLOAD,
@@ -246,6 +253,7 @@ class SearchPipeline:
             for key in ("accented", "folded")
         }
         self._head_nouns: dict[tuple[tuple[str, ...], bool], bool] = {}
+        self._head_nouns_lock = threading.Lock()
         self.by_brand: dict[str, list[str]] = defaultdict(list)
         self.brand_edges: dict[tuple[str, str], dict] = {}
         for edge in graph["edges"]:
@@ -367,14 +375,22 @@ class SearchPipeline:
             plan.origin_ids = entities
             plan.value_ids = sorted(anchor_brands)
             plan.relation_name = "MADE_BY"
-            siblings = sorted(
-                {self.review.canonical(o) for b in anchor_brands for o in self.by_brand[b]}
-            )
-            if siblings:
+            if any(self.by_brand[b] for b in anchor_brands):
                 request, request_accented = self._query_request(query, spotting, accented)
-                siblings, dropped = self._narrow(
-                    plan, sorted(anchor_brands)[0], siblings, request, request_accented
-                )
+                siblings: list[str] = []
+                dropped: list[str] = []
+                for brand in sorted(anchor_brands):
+                    brand_siblings = sorted(
+                        {self.review.canonical(o) for o in self.by_brand[brand]}
+                    )
+                    if not brand_siblings:
+                        continue
+                    kept_b, gone_b = self._narrow(
+                        plan, brand, brand_siblings, request, request_accented
+                    )
+                    siblings.extend(kept_b)
+                    dropped.extend(gone_b)
+                siblings = list(dict.fromkeys(siblings))
                 plan.anchors = list(dict.fromkeys([*(entities if plan.negation else []), *dropped]))
                 plan.hops = (
                     [o for o in siblings if o not in entities] if plan.negation else siblings
@@ -918,12 +934,15 @@ class SearchPipeline:
     def _head_noun(self, run: tuple[str, ...], accented: bool) -> bool:
         """Whether the phrase heads at least half of the catalogue types that hold it."""
         cache_key = (run, accented)
-        if cache_key not in self._head_nouns:
-            types = self.catalogue_types["accented" if accented else "folded"]
-            anywhere = type_request.longest_hits(types, [run], accented)
-            heads = type_request.longest_hits(types, [run], accented, head="only")
-            self._head_nouns[cache_key] = bool(heads) and 2 * len(heads) >= len(anywhere)
-        return self._head_nouns[cache_key]
+        cached = self._head_nouns.get(cache_key)
+        if cached is not None:
+            return cached
+        types = self.catalogue_types["accented" if accented else "folded"]
+        anywhere = type_request.longest_hits(types, [run], accented)
+        heads = type_request.longest_hits(types, [run], accented, head="only")
+        value = bool(heads) and 2 * len(heads) >= len(anywhere)
+        with self._head_nouns_lock:
+            return self._head_nouns.setdefault(cache_key, value)
 
     def _catalogue_categories(self, request: type_request.Request, accented: bool) -> set[str]:
         """Categories of the catalogue types the requested words name, or that the lexicon
@@ -1399,13 +1418,13 @@ class SearchPipeline:
             )
             if scope is not None:
                 request = restrict_request(request, self.review.indexed_ids(sorted(scope)))
-            grouped = (
-                scope is not None
-                or plan.intents >= 2
+            unscoped_grouped = (
+                plan.intents >= 2
                 or bool(plan.hops)
                 or bool(plan.generic_hits)
                 or len(plan.category_groups) >= 2
             )
+            grouped = scope is not None or unscoped_grouped
             # Fusion was tuned on queries about one object. One image vector for "A và B" leans
             # to one of them, and the ranking then loses the other part (category-v1 multi:
             # all intents 0.80 -> 0.67 with fusion), so a query of several parts stays on text.
@@ -1413,11 +1432,11 @@ class SearchPipeline:
             one_part = len(connectors.segments(query, spans)) < 2
             use_fusion = (
                 s.visual_fusion
-                and scope is None  # its image-only candidates are not filtered
+                and (scope is None or has_visual_attribute(query))
                 and self.fusion is not None
                 and self.image_encoder is not None
                 and one_part
-                and not grouped
+                and not unscoped_grouped
                 and not plan.seeds
                 and not all_hops
                 and not plan.anchors
@@ -1430,14 +1449,19 @@ class SearchPipeline:
                 tick = time.perf_counter()
                 img_vector = self.image_encoder.encode([query])[0]
                 timings["embed_image"] = _ms(tick)
+            tie_score = self._doc_tie_scorer(vector)
             tick = time.perf_counter()
             # Fetch the independent diagnostics concurrently with the existing ranker.
             with ThreadPoolExecutor(max_workers=1) as executor:
                 pending = executor.submit(branch_scores, self.client, self.collection, request)
                 if scope is None:
-                    points = self._rank(plan, grouped, request, use_fusion=use_fusion)
+                    points = self._rank(
+                        plan, grouped, request, use_fusion=use_fusion, tie_score=tie_score
+                    )
                 else:
-                    points = self._rank_products(plan, request, products, per_product)
+                    points = self._rank_products(
+                        plan, request, products, per_product, tie_score=tie_score
+                    )
                 timings["qdrant"] = _ms(tick)
                 try:
                     scores = pending.result()
@@ -1447,7 +1471,14 @@ class SearchPipeline:
             img_scores_by_asset: dict[str, float] = {}
             if use_fusion and img_vector is not None:
                 points, img_scores_by_asset = self._fuse_visual(
-                    query, vector, img_vector, points, boosts
+                    query,
+                    vector,
+                    img_vector,
+                    points,
+                    boosts,
+                    scope=scope,
+                    products=products,
+                    per_product=per_product,
                 )
             for name in ("dense", "sparse", "graph_prefetch"):
                 if name != "graph_prefetch" or (boosts.targets() and boosts.graph_prefetch):
@@ -1546,6 +1577,39 @@ class SearchPipeline:
                 ),
             }
 
+    def _doc_tie_scorer(self, text_vector: np.ndarray | None) -> Callable[[object], float] | None:
+        """Exact query-to-doc cosine for breaking RRF ties deterministically, when available."""
+        if self.fusion is None or text_vector is None:
+            return None
+        doc = self.fusion.doc
+        rows = self.fusion.row
+
+        def score(hit: object) -> float:
+            payload = getattr(hit, "payload", None) or {}
+            row = rows.get(payload.get("asset_id"))
+            return float(doc[row] @ text_vector) if row is not None else -2.0
+
+        return score
+
+    def _scope_fusion_rows(
+        self, scope: frozenset[str], blocked: set[str], by_asset: dict[str, object]
+    ) -> np.ndarray:
+        """Row indices of ``self.fusion`` whose canonical entities belong to ``scope``."""
+        if self.fusion is None:
+            return np.empty(0, dtype=np.int64)
+        rows: list[int] = []
+        for asset_id, row in self.fusion.row.items():
+            if asset_id in blocked:
+                continue
+            orig = by_asset.get(asset_id)
+            payload = (orig.payload if orig is not None else None) or self.payloads.get(asset_id)
+            if not payload:
+                continue
+            eids = self.review.result_ids(asset_id, payload.get("entity_ids") or [])
+            if scope.intersection(eids):
+                rows.append(row)
+        return np.asarray(rows, dtype=np.int64)
+
     def _fuse_visual(
         self,
         query: str,
@@ -1553,8 +1617,12 @@ class SearchPipeline:
         img_vector: np.ndarray,
         points: list,
         boosts: EntityBoosts,
+        *,
+        scope: frozenset[str] | None = None,
+        products: int = 10,
+        per_product: int = 3,
     ) -> tuple[list, dict[str, float]]:
-        """Re-rank ungrouped content/category candidates with VisualFusion (bge-m3 + SigLIP2)."""
+        """Re-rank content/category candidates with VisualFusion (bge-m3 + SigLIP2)."""
         from types import SimpleNamespace
 
         s = self.settings
@@ -1564,8 +1632,15 @@ class SearchPipeline:
             for p in points
             if p.payload and p.payload.get("asset_id") and p.payload["asset_id"] not in blocked
         }
+        allowed_rows = (
+            self._scope_fusion_rows(scope, blocked, by_asset) if scope is not None else None
+        )
         text_ids = list(by_asset)[: self.fusion.settings.text_candidates]
-        cands = [a for a in self.fusion.candidates(text_ids, img_vector) if a not in blocked]
+        cands = [
+            a
+            for a in self.fusion.candidates(text_ids, img_vector, allowed_rows=allowed_rows)
+            if a not in blocked
+        ]
         if not cands:
             return points, {}
         text_scores, img_scores = self.fusion.scores(cands, text_vector, img_vector)
@@ -1593,9 +1668,10 @@ class SearchPipeline:
             )
             fused = fused + bonuses
         order = np.argsort(-fused, kind="stable")
+        cap = max(s.top_k * 2, products * per_product * 2) if scope is not None else s.top_k * 2
         missing = [
             cands[i]
-            for i in order[: s.top_k * 2]
+            for i in order[:cap]
             if cands[i] not in by_asset and cands[i] not in self.payloads
         ]
         if missing and self.client is not None:
@@ -1610,37 +1686,62 @@ class SearchPipeline:
                 pass
         out_points = []
         img_map: dict[str, float] = {}
+        per_entity: dict[str, int] = defaultdict(int)
+        seen_entities: set[str] = set()
         for idx in order:
             asset_id = cands[idx]
             score_val = float(fused[idx])
             img_map[asset_id] = float(img_scores[idx])
-            if asset_id in by_asset:
-                orig = by_asset[asset_id]
-                out_points.append(
-                    SimpleNamespace(id=orig.id, score=score_val, payload=orig.payload)
-                )
-            elif asset_id in self.payloads:
-                out_points.append(
-                    SimpleNamespace(
-                        id=point_id(asset_id), score=score_val, payload=self.payloads[asset_id]
-                    )
-                )
-            if len(out_points) >= s.top_k * 2:
+            payload = (
+                by_asset[asset_id].payload if asset_id in by_asset else self.payloads.get(asset_id)
+            )
+            if not payload:
+                continue
+            if scope is not None:
+                in_scope = [
+                    e
+                    for e in self.review.result_ids(asset_id, payload.get("entity_ids") or [])
+                    if e in scope
+                ]
+                if not in_scope:
+                    continue
+                owner = in_scope[0]
+                if owner not in seen_entities and len(seen_entities) >= products:
+                    continue
+                if per_entity[owner] >= per_product:
+                    continue
+                seen_entities.add(owner)
+                per_entity[owner] += 1
+            point_obj = (
+                SimpleNamespace(id=by_asset[asset_id].id, score=score_val, payload=payload)
+                if asset_id in by_asset
+                else SimpleNamespace(id=point_id(asset_id), score=score_val, payload=payload)
+            )
+            out_points.append(point_obj)
+            if len(out_points) >= cap:
                 break
         return out_points, img_map
 
-    def _rank(self, plan: Plan, grouped: bool, request: dict, use_fusion: bool = False) -> list:
+    def _rank(
+        self,
+        plan: Plan,
+        grouped: bool,
+        request: dict,
+        use_fusion: bool = False,
+        tie_score: Callable[[object], float] | None = None,
+    ) -> list:
         s = self.settings
         if not grouped:
             limit = (
                 max(s.top_k, self.fusion.settings.text_candidates)
                 if use_fusion and self.fusion is not None
-                else s.top_k
+                else s.top_k * 2
             )
             result = self.client.query_points(
                 self.collection, limit=limit, with_payload=RANK_PAYLOAD, **request
             )
-            return self._related(plan, result.points)
+            kept = self._related(plan, _sort_tied_points(result.points, tie_score))
+            return kept if use_fusion else kept[: s.top_k]
         has_targets = bool(plan.hops or plan.seeds or plan.generic_hits)
         if not has_targets and len(plan.category_groups) >= 2:
             size = max(1, s.top_k // len(plan.category_groups))
@@ -1652,7 +1753,9 @@ class SearchPipeline:
                 with_payload=RANK_PAYLOAD,
                 **request,
             )
-            return merge_groups(result.groups, str, size, set(plan.category_groups))
+            return merge_groups(
+                result.groups, str, size, set(plan.category_groups), tie_score=tie_score
+            )
         primary_targets = {self.review.canonical(e) for e in plan.seeds + plan.hops}
         secondary_targets = {
             self.review.canonical(e) for e in plan.generic_hits
@@ -1675,7 +1778,12 @@ class SearchPipeline:
                 **request,
             )
             first = merge_groups(
-                result.groups, self.review.canonical, size, primary_targets, only_targets=True
+                result.groups,
+                self.review.canonical,
+                size,
+                primary_targets,
+                only_targets=True,
+                tie_score=tie_score,
             )[:primary_quota]
             second_size = min(
                 s.top_k - len(first),
@@ -1687,6 +1795,7 @@ class SearchPipeline:
                 second_size,
                 secondary_targets,
                 only_targets=True,
+                tie_score=tie_score,
             )
             used = {str(h.id) for h in first}
             combined = first + [h for h in second if str(h.id) not in used]
@@ -1710,10 +1819,18 @@ class SearchPipeline:
         )
         targets = {self.review.canonical(e) for e in plan.seeds + plan.hops + plan.generic_hits}
         return self._related(
-            plan, merge_groups(result.groups, self.review.canonical, size, targets)
+            plan,
+            merge_groups(result.groups, self.review.canonical, size, targets, tie_score=tie_score),
         )
 
-    def _rank_products(self, plan: Plan, request: dict, products: int, per_product: int) -> list:
+    def _rank_products(
+        self,
+        plan: Plan,
+        request: dict,
+        products: int,
+        per_product: int,
+        tie_score: Callable[[object], float] | None = None,
+    ) -> list:
         """The best ``products`` products, the query's targets first, with up to
         ``per_product`` images each."""
         result = self.client.query_points_groups(
@@ -1726,7 +1843,10 @@ class SearchPipeline:
         )
         targets = {self.review.canonical(e) for e in plan.seeds + plan.hops + plan.generic_hits}
         return self._related(
-            plan, merge_groups(result.groups, self.review.canonical, per_product, targets)
+            plan,
+            merge_groups(
+                result.groups, self.review.canonical, per_product, targets, tie_score=tie_score
+            ),
         )
 
     def _related(self, plan: Plan, points: list) -> list:
@@ -1759,14 +1879,82 @@ class SearchPipeline:
 GROUP_OVERFETCH = 2
 
 
+def _hit_sort_key(
+    hit: object, tie_score: Callable[[object], float] | None = None
+) -> tuple[float, float, str]:
+    secondary = round(tie_score(hit), 6) if tie_score is not None else 0.0
+    asset = (getattr(hit, "payload", None) or {}).get("asset_id") or str(hit.id)
+    return (-round(float(hit.score), 6), -secondary, str(asset))
+
+
+def _sort_tied_points(
+    points: list, tie_score: Callable[[object], float] | None = None
+) -> list:
+    """Break exact RRF score ties deterministically while preserving non-tied Qdrant order."""
+    if len(points) <= 1:
+        return list(points)
+    out: list = []
+    idx = 0
+    while idx < len(points):
+        score = round(float(points[idx].score), 6)
+        end = idx + 1
+        while end < len(points) and round(float(points[end].score), 6) == score:
+            end += 1
+        run = points[idx:end]
+        out.extend(
+            sorted(run, key=lambda h: _hit_sort_key(h, tie_score)) if len(run) > 1 else run
+        )
+        idx = end
+    return out
+
+
+def _sort_tied_keys(
+    keys: list[str],
+    merged: dict[str, dict],
+    tie_score: Callable[[object], float] | None = None,
+) -> list[str]:
+    """Break exact top-score ties between groups deterministically."""
+    if len(keys) <= 1:
+        return keys
+
+    def top_score(key: str) -> float:
+        return round(max((float(h.score) for h in merged[key].values()), default=0.0), 6)
+
+    def group_tie_key(key: str) -> tuple[float, str]:
+        best_tie = (
+            max((tie_score(h) for h in merged[key].values()), default=-2.0)
+            if tie_score is not None
+            else 0.0
+        )
+        return (-round(best_tie, 6), key)
+
+    out: list[str] = []
+    idx = 0
+    while idx < len(keys):
+        score = top_score(keys[idx])
+        end = idx + 1
+        while end < len(keys) and top_score(keys[end]) == score:
+            end += 1
+        run = keys[idx:end]
+        out.extend(sorted(run, key=group_tie_key) if len(run) > 1 else run)
+        idx = end
+    return out
+
+
 def merge_groups(
-    groups, canonical, size: int, targets: set[str] | None = None, only_targets: bool = False
+    groups,
+    canonical,
+    size: int,
+    targets: set[str] | None = None,
+    only_targets: bool = False,
+    tie_score: Callable[[object], float] | None = None,
 ) -> list:
     """Hits of Qdrant groups merged by canonical entity, up to ``size`` distinct images each.
 
     Groups of the query's target entities come first (best group first, as Qdrant orders
-    them); other groups only fill what is left. An image already taken by an earlier group
-    does not count again: an image shared by two entities would otherwise fill two slots.
+    them, with exact RRF ties broken deterministically); other groups only fill what is left.
+    An image already taken by an earlier group does not count again: an image shared by two
+    entities would otherwise fill two slots.
     """
     merged: dict[str, dict] = {}
     for group in groups:
@@ -1775,15 +1963,19 @@ def merge_groups(
             bucket.setdefault(str(hit.id), hit)
     order = list(merged)
     if targets:
+        in_targets = _sort_tied_keys([k for k in order if k in targets], merged, tie_score)
         if only_targets:
-            order = [k for k in order if k in targets]
+            order = in_targets
         else:
-            order = [k for k in order if k in targets] + [k for k in order if k not in targets]
+            rest = _sort_tied_keys([k for k in order if k not in targets], merged, tie_score)
+            order = in_targets + rest
+    else:
+        order = _sort_tied_keys(order, merged, tie_score)
     used: set[str] = set()
     out = []
     for key in order:
         taken = 0
-        for hit in sorted(merged[key].values(), key=lambda h: -h.score):
+        for hit in sorted(merged[key].values(), key=lambda h: _hit_sort_key(h, tie_score)):
             if taken == size:
                 break
             if str(hit.id) not in used:

@@ -729,19 +729,20 @@ class AdminService:
             if source.exists():
                 source.replace(self.store.trash_dir / source.name)
 
-        def forget() -> None:
-            pipeline.payloads.pop(asset_id, None)
-
-        service.executor.submit(forget).result()
-        service.upload_paths.pop(asset_id, None)
-        service.image_paths.pop(asset_id, None)
-        service.details.pop(asset_id, None)
-        service.asset_entities.pop(asset_id, None)
-        service.admin_index.remove_image(upload["entity_id"], asset_id)
         if not hasattr(service, "deleted_uploads"):
             service.deleted_uploads = set()
         service.deleted_uploads.add(asset_id)
         self._apply_hidden(service)
+
+        def forget() -> None:
+            pipeline.payloads.pop(asset_id, None)
+            service.upload_paths.pop(asset_id, None)
+            service.image_paths.pop(asset_id, None)
+            service.details.pop(asset_id, None)
+            service.asset_entities.pop(asset_id, None)
+            service.admin_index.remove_image(upload["entity_id"], asset_id)
+
+        service.executor.submit(forget).result()
         logger.info("admin_upload_deleted", asset_id=asset_id)
         return {"asset_id": asset_id, "deleted": True}
 

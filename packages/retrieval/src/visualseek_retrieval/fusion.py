@@ -213,17 +213,41 @@ class VisualFusion:
         self.asset_ids = [*self.asset_ids, *new]
         self.row = {asset_id: i for i, asset_id in enumerate(self.asset_ids)}
 
-    def img_top(self, img_query: np.ndarray, k: int) -> list[str]:
+    def img_top(
+        self, img_query: np.ndarray, k: int, allowed_rows: np.ndarray | None = None
+    ) -> list[str]:
         if k <= 0:
             return []
+        if allowed_rows is not None:
+            if len(allowed_rows) == 0:
+                return []
+            scores = self.img[allowed_rows] @ img_query
+            take = min(k, len(scores))
+            top = np.argpartition(-scores, take - 1)[:take]
+            order = top[np.argsort(-scores[top], kind="stable")]
+            return [self.asset_ids[int(allowed_rows[i])] for i in order]
+        if len(self.img) == 0:
+            return []
         scores = self.img @ img_query
-        top = np.argpartition(-scores, min(k, len(scores) - 1))[:k]
-        return [self.asset_ids[i] for i in top[np.argsort(-scores[top])]]
+        take = min(k, len(scores))
+        top = np.argpartition(-scores, take - 1)[:take]
+        return [self.asset_ids[i] for i in top[np.argsort(-scores[top], kind="stable")]]
 
-    def candidates(self, text_ids: list[str], img_query: np.ndarray, k: int | None = None) -> list:
+    def candidates(
+        self,
+        text_ids: list[str],
+        img_query: np.ndarray,
+        k: int | None = None,
+        allowed_rows: np.ndarray | None = None,
+    ) -> list:
         k = self.settings.img_candidates if k is None else k
-        seen = dict.fromkeys(a for a in text_ids if a in self.row)
-        for asset_id in self.img_top(img_query, k):
+        allowed_ids = (
+            {self.asset_ids[int(r)] for r in allowed_rows} if allowed_rows is not None else None
+        )
+        seen = dict.fromkeys(
+            a for a in text_ids if a in self.row and (allowed_ids is None or a in allowed_ids)
+        )
+        for asset_id in self.img_top(img_query, k, allowed_rows=allowed_rows):
             seen.setdefault(asset_id)
         return list(seen)
 

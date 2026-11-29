@@ -270,6 +270,43 @@ def _channel_name(channel: models.Prefetch) -> str:
     return "graph_prefetch" if conditions else "dense"
 
 
+def _flat_combined_filter(*filters: models.Filter | None) -> models.Filter | None:
+    """Combine channel and query filters without duplicating identical scope conditions."""
+    must: list = []
+    must_not: list = []
+    seen_must: set[str] = set()
+    seen_not: set[str] = set()
+
+    def collect(flt: models.Filter | None) -> None:
+        if flt is None:
+            return
+        items = flt.must if isinstance(flt.must, list) else ([flt.must] if flt.must else [])
+        for item in items:
+            if isinstance(item, models.Filter) and not item.should and not item.min_should:
+                collect(item)
+            else:
+                key = repr(item)
+                if key not in seen_must:
+                    seen_must.add(key)
+                    must.append(item)
+        nots = (
+            flt.must_not
+            if isinstance(flt.must_not, list)
+            else ([flt.must_not] if flt.must_not else [])
+        )
+        for item in nots:
+            key = repr(item)
+            if key not in seen_not:
+                seen_not.add(key)
+                must_not.append(item)
+
+    for flt in filters:
+        collect(flt)
+    if not must and not must_not:
+        return None
+    return models.Filter(must=must or None, must_not=must_not or None)
+
+
 def branch_scores(client: QdrantClient, collection: str, request: dict) -> dict:
     """Replay the ranker's prefetches as one batch to expose their raw scores and ranks."""
     channels = request["prefetch"]
@@ -277,12 +314,11 @@ def branch_scores(client: QdrantClient, collection: str, request: dict) -> dict:
         channels = channels[0].prefetch
     queries = []
     for channel in channels:
-        filters = [value for value in (channel.filter, request["query_filter"]) if value]
         queries.append(
             models.QueryRequest(
                 query=channel.query,
                 using=channel.using,
-                filter=models.Filter(must=filters) if filters else None,
+                filter=_flat_combined_filter(channel.filter, request["query_filter"]),
                 limit=channel.limit,
                 with_payload=False,
             )

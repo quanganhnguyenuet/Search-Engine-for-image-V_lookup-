@@ -47,9 +47,10 @@ def _merge(weights: dict[int, float]) -> SparseVector:
 def document_vector(text: str, avg_length: float) -> SparseVector:
     counts = Counter(tokens(text))
     length = sum(counts.values())
+    norm_avg = avg_length if avg_length > 0 else max(float(length), 1.0)
     weights: dict[int, float] = {}
     for token, tf in counts.items():
-        weight = tf * (K1 + 1) / (tf + K1 * (1 - B + B * length / avg_length))
+        weight = tf * (K1 + 1) / (tf + K1 * (1 - B + B * length / norm_avg))
         index = token_id(token)
         weights[index] = weights.get(index, 0.0) + weight
     return _merge(weights)

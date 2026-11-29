@@ -72,20 +72,29 @@ def product_score(cosines: list[float], group_images: int) -> float:
     return cosines[0] + 0.5 * float(np.mean(best))
 
 
+def _owners(raw: str | Iterable[str] | None) -> list[str]:
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        return [raw] if raw else []
+    return list(dict.fromkeys(item for item in raw if item))
+
+
 def rank_images(
     img: np.ndarray,
     asset_ids: list[str],
     query: np.ndarray,
-    product_of: Callable[[str], str | None],
+    product_of: Callable[[str], str | Iterable[str] | None],
     settings: ImageSearchSettings | None = None,
     exclude: Iterable[str] = (),
     hide_above: float | None = None,
 ) -> ImageRanking:
     """Rank the rows of ``img`` (L2-normalised, row i = ``asset_ids[i]``) against ``query``.
 
-    ``product_of`` returns the product an image belongs to, or None for an image that must not
-    be shown (blocked, hidden, deleted upload, no product). ``hide_above`` drops images at least
-    that close to the query: copies of the query picture re-hosted on other pages.
+    ``product_of`` returns the product (or products) an image belongs to, or None/empty for an
+    image that must not be shown (blocked, hidden, deleted upload, no product). ``hide_above``
+    drops images at least that close to the query: copies of the query picture re-hosted on
+    other pages.
     """
     s = settings or ImageSearchSettings()
     skip = set(exclude)
@@ -105,11 +114,13 @@ def rank_images(
         asset_id = asset_ids[row]
         if asset_id in skip or (hide_above is not None and scores[row] >= hide_above):
             continue
-        product = product_of(asset_id)
-        if product is None:
+        owners = _owners(product_of(asset_id))
+        if not owners:
             continue
-        flat.append((asset_id, float(scores[row])))
-        groups.setdefault(product, []).append(flat[-1])
+        entry = (asset_id, float(scores[row]))
+        flat.append(entry)
+        for product in owners:
+            groups.setdefault(product, []).append(entry)
         taken += 1
         if taken >= s.depth:
             break
@@ -120,16 +131,35 @@ def rank_images(
         product: product_score([c for _, c in images], s.group_images)
         for product, images in groups.items()
     }
-    order = sorted(groups, key=lambda p: (-scored[p], -groups[p][0][1]))
+    order = sorted(
+        groups, key=lambda p: (-round(scored[p], 6), -round(groups[p][0][1], 6), p)
+    )
     margin = scored[order[0]] - scored[order[1]] if len(order) > 1 else None
     confident = margin is None or margin >= s.confident_margin
 
     quota = {p: s.other_slots for p in order}
     quota[order[0]] = s.top_k if confident else s.lead_slots
-    hits = [image for p in order for image in groups[p][: quota[p]]][: s.top_k]
+    hits: list[tuple[str, float]] = []
+    used: set[str] = set()
+    for p in order:
+        picked = 0
+        for image in groups[p]:
+            if picked >= quota[p]:
+                break
+            if image[0] not in used:
+                used.add(image[0])
+                hits.append(image)
+                picked += 1
+        if len(hits) >= s.top_k:
+            hits = hits[: s.top_k]
+            break
     if len(hits) < s.top_k:  # few products: fill with their remaining images, best first
-        used = {a for a, _ in hits}
-        rest = [image for p in order for image in groups[p] if image[0] not in used]
+        rest = [
+            image
+            for p in order
+            for image in groups[p]
+            if image[0] not in used and not used.add(image[0])
+        ]
         hits += rest[: s.top_k - len(hits)]
     if not s.group_by_product:
         hits = flat[: s.top_k]

@@ -153,3 +153,16 @@ def test_read_query_image_applies_exif_rotation() -> None:
 def test_read_query_image_refuses_junk_and_tiny(data: bytes) -> None:
     with pytest.raises(InvalidImage):
         read_query_image(data)
+
+
+def test_multi_entity_image_ranks_all_products_without_duplicate_hits() -> None:
+    img = np.stack([angle(0.99), angle(0.85)])
+    ids = ["shared", "only_b"]
+    owners = {"shared": ["A", "B"], "only_b": ["B"]}
+
+    ranking = rank_images(img, ids, QUERY, owners.get, SETTINGS)
+
+    by_id = {p.entity_id: p for p in ranking.products}
+    assert set(by_id) == {"A", "B"}
+    assert by_id["B"].images == 2 and by_id["B"].best_cosine == pytest.approx(0.99, abs=1e-3)
+    assert [a for a, _ in ranking.hits] == ["shared", "only_b"]

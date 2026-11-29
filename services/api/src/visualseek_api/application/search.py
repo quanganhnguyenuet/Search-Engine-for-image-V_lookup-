@@ -295,10 +295,10 @@ class SearchService:
         tick = time.perf_counter()
         vector = pipeline.image_encoder.encode_images([image])[0]
         embedded = time.perf_counter()
-        self._blocked = set(pipeline.review.blocked_assets)
+        blocked = frozenset(pipeline.review.blocked_assets)
         asset_ids = pipeline.fusion.asset_ids
         # Read once: both sections are ranked from it.
-        shown = {asset_id: self._entities_of(asset_id) for asset_id in asset_ids}
+        shown = {asset_id: self._entities_of(asset_id, blocked) for asset_id in asset_ids}
 
         def rank(scope: frozenset[str]):
             return rank_drug_images(
@@ -355,8 +355,8 @@ class SearchService:
         an image that is not searchable. Run it on ``executor``."""
         fusion = self.pipeline.fusion
         row = fusion.row.get(asset_id)
-        self._blocked = set(self.pipeline.review.blocked_assets)
-        if row is None or self._product_of(asset_id) is None:
+        blocked = frozenset(self.pipeline.review.blocked_assets)
+        if row is None or not self._entities_of(asset_id, blocked):
             return None
         return self._rank_image(fusion.img[row], exclude=(asset_id,), hide_above=SIMILAR_COPY)
 
@@ -365,13 +365,13 @@ class SearchService:
         from visualseek_retrieval.pipeline import _public
 
         pipeline = self.pipeline
-        self._blocked = set(pipeline.review.blocked_assets)
+        blocked = frozenset(pipeline.review.blocked_assets)
         tick = time.perf_counter()
         ranking = rank_images(
             pipeline.fusion.img,
             pipeline.fusion.asset_ids,
             vector,
-            self._product_of,
+            lambda asset_id: self._entities_of(asset_id, blocked),
             exclude=exclude,
             hide_above=hide_above,
         )
@@ -407,19 +407,26 @@ class SearchService:
             "timings": {"rank": round(rank_ms, 2)},
         }
 
-    def _entities_of(self, asset_id: str) -> list[str]:
+    def _entities_of(
+        self, asset_id: str, blocked: frozenset[str] | set[str] | None = None
+    ) -> list[str]:
         """The products an image shows; none for an image that must not be shown (blocked by
         the review or hidden in admin, a deleted upload, no product left)."""
-        if asset_id in self._blocked:
+        active_blocked = (
+            blocked if blocked is not None else frozenset(self.pipeline.review.blocked_assets)
+        )
+        if asset_id in active_blocked:
             return []
         payload = self.pipeline.payloads.get(asset_id)
         if payload is None:
             return []
         return self.pipeline.review.result_ids(asset_id, payload.get("entity_ids") or [])
 
-    def _product_of(self, asset_id: str) -> str | None:
-        """The product an image is grouped under."""
-        return min(self._entities_of(asset_id), default=None)
+    def _product_of(
+        self, asset_id: str, blocked: frozenset[str] | set[str] | None = None
+    ) -> str | None:
+        """The first product an image is grouped under (kept for compatibility)."""
+        return min(self._entities_of(asset_id, blocked), default=None)
 
     def image_file(self, asset_id: str) -> Path | None:
         uploaded = self.upload_paths.get(asset_id)

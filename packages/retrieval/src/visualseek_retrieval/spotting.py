@@ -97,15 +97,18 @@ class EntitySpotter:
             self.table[key].append(entry)
 
     def _lookup(self, query_words: list[str]) -> list[Match]:
-        folded = [normalize(word) for word in query_words]
-        # A word can fold to several tokens only in odd cases; keep one folded form per word.
-        folded = [token.split()[0] for token in folded]
+        flat: list[str] = []
+        offsets = [0]
+        for word in query_words:
+            flat.extend(normalize(word).split())
+            offsets.append(len(flat))
         matches: list[Match] = []
         start = 0
-        while start < len(folded):
+        while start < len(query_words):
             found = None
-            for end in range(min(len(folded), start + MAX_SPAN), start, -1):
-                entries = self.table.get(tuple(folded[start:end]))
+            for end in range(min(len(query_words), start + MAX_SPAN), start, -1):
+                key = tuple(flat[offsets[start] : offsets[end]])
+                entries = self.table.get(key) if key else None
                 if not entries:
                     continue
                 span = query_words[start:end]
@@ -149,14 +152,24 @@ class EntitySpotter:
         return result
 
 
+def _expand_tokens(words: list[str] | tuple[str, ...]) -> list[str]:
+    """Keep single-token accented words intact; expand words that fold into multiple tokens."""
+    out: list[str] = []
+    for word in words:
+        parts = normalize(word).split()
+        out.extend([word] if len(parts) == 1 else parts)
+    return out
+
+
 def _accents_agree(query_words: list[str], alias_words: tuple[str, ...]) -> bool:
-    if len(query_words) != len(alias_words):
-        # Folding merged or split a token; fall back to the folded comparison already made.
+    q_tokens = _expand_tokens(query_words)
+    a_tokens = _expand_tokens(alias_words)
+    if len(q_tokens) != len(a_tokens):
         return True
-    strict = any(word != normalize(word) for word in query_words) and any(
-        word != normalize(word) for word in alias_words
+    strict = any(word != normalize(word) for word in q_tokens) and any(
+        word != normalize(word) for word in a_tokens
     )
     return all(
         token_matches(alias, word, strict=strict)
-        for alias, word in zip(alias_words, query_words, strict=True)
+        for alias, word in zip(a_tokens, q_tokens, strict=True)
     )

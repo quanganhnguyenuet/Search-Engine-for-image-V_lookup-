@@ -78,14 +78,22 @@ def drug_cards(
     pipeline, result: dict, labels: dict[str, dict], scope: frozenset[str], limit: int = 10
 ) -> list[dict]:
     """``result`` of ``pipeline.search(..., scope=scope)`` as product cards, in rank order."""
+    named = {pipeline.review.canonical(e) for e in result["plan"]["seeds"]}
+    targets = named | {
+        pipeline.review.canonical(t["id"])
+        for t in (result["trace"].get("targets") or ())
+        if "id" in t
+    }
     images: dict[str, list[dict]] = {}
     for hit in result["results"]:
-        for entity_id in hit["entity_ids"]:
-            if entity_id in scope:
-                images.setdefault(entity_id, []).append(hit)
+        in_scope = [eid for eid in hit["entity_ids"] if eid in scope]
+        if not in_scope:
+            continue
+        matched_targets = [eid for eid in in_scope if eid in targets]
+        for entity_id in matched_targets or in_scope:
+            images.setdefault(entity_id, []).append(hit)
     relation = result["trace"]["relation"]
     asked = {value["id"] for value in result["trace"]["values"]}
-    named = {pipeline.review.canonical(e) for e in result["plan"]["seeds"]}
 
     cards = []
     for entity_id, hits in list(images.items())[:limit]:
@@ -141,34 +149,38 @@ def rank_drug_images(
     query: np.ndarray,
     entities_of: Callable[[str], Iterable[str]],
     scope: frozenset[str],
-) -> tuple[ImageRanking, dict[str, str]]:
-    """Image-to-image ranking over the pictures of ``scope`` only, with the product of each.
+) -> tuple[ImageRanking, dict[str, str | tuple[str, ...]]]:
+    """Image-to-image ranking over the pictures of ``scope`` only, with the products of each.
 
     The rows are narrowed before ranking: medicines are a small part of the collection, and a
     cut over the whole of it could leave none. ``entities_of`` returns the products an image
     shows, none for an image that must not be shown."""
-    product: dict[str, str] = {}
+    product: dict[str, str | tuple[str, ...]] = {}
     rows: list[int] = []
     for row, asset_id in enumerate(asset_ids):
-        found = scope.intersection(entities_of(asset_id))
+        found = sorted(scope.intersection(entities_of(asset_id)))
         if found:
             rows.append(row)
-            product[asset_id] = min(found)
+            product[asset_id] = found[0] if len(found) == 1 else tuple(found)
     kept = [asset_ids[row] for row in rows]
     return rank_images(img[np.array(rows, dtype=int)], kept, query, product.get), product
+
+
+def _matches_product(entry: str | Iterable[str], entity_id: str) -> bool:
+    return entry == entity_id if isinstance(entry, str) else entity_id in entry
 
 
 def drug_image_cards(
     pipeline,
     ranking: ImageRanking,
-    product: dict[str, str],
+    product: dict[str, str | tuple[str, ...]],
     labels: dict[str, dict],
     limit: int = IMAGE_CARDS,
 ) -> list[dict]:
     """The closest products of an image ranking as cards; ``score`` is the best cosine."""
     cards = []
     for match in ranking.products[:limit]:
-        others = [a for a, _ in ranking.hits if product[a] == match.entity_id]
+        others = [a for a, _ in ranking.hits if _matches_product(product[a], match.entity_id)]
         label = labels.get(match.entity_id) or {}
         asset_ids = list(dict.fromkeys([match.asset_id, *others]))
         cards.append(

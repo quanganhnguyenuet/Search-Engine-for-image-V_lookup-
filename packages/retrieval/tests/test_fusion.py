@@ -194,3 +194,108 @@ def test_load_visual_needs_both_vector_files(tmp_path):
     from visualseek_retrieval.fusion import load_visual
 
     assert load_visual(tmp_path, ["a1"], "cpu") == (None, None)
+
+
+def test_scoped_visual_fusion_filters_image_candidates_to_scope():
+    from qdrant_client import QdrantClient, models
+
+    from visualseek_retrieval import lexical
+    from visualseek_retrieval.pipeline import SearchPipeline, Settings
+
+    graph = {
+        "fingerprint": "test",
+        "entities": [
+            {
+                "id": "med_blue",
+                "name": "Viên giảm đau A",
+                "core": "Viên giảm đau A",
+                "brand_id": None,
+                "aliases": ["vien giam dau a"],
+            },
+            {
+                "id": "med_red",
+                "name": "Viên giảm đau B",
+                "core": "Viên giảm đau B",
+                "brand_id": None,
+                "aliases": ["vien giam dau b"],
+            },
+            {
+                "id": "chair_blue",
+                "name": "Ghế nhựa xanh",
+                "core": "Ghế nhựa xanh",
+                "brand_id": None,
+                "aliases": ["ghe nhua xanh"],
+            },
+        ],
+        "brands": [],
+        "edges": [],
+    }
+    entity_dense = np.eye(3, 2, dtype=np.float32)
+    doc_dense = np.array([[0.7, 0.3], [0.8, 0.2], [0.9, 0.1]], dtype=np.float32)
+    # chair_blue (row 2) is the closest image overall, med_blue (row 0) is the closest in scope.
+    img_dense = np.array([[0.92, 0.39], [0.1, 0.99], [1.0, 0.0]], dtype=np.float32)
+    client = QdrantClient(location=":memory:", force_disable_check_same_thread=True)
+    client.create_collection(
+        "test",
+        vectors_config={"doc": models.VectorParams(size=2, distance=models.Distance.COSINE)},
+        sparse_vectors_config={"sparse": models.SparseVectorParams()},
+    )
+    payloads = {}
+    sp = lexical.query_vector("viên nang màu xanh")
+    for idx, (aid, eid, vec) in enumerate(
+        [
+            ("a_blue", "med_blue", doc_dense[0]),
+            ("a_red", "med_red", doc_dense[1]),
+            ("a_chair", "chair_blue", doc_dense[2]),
+        ]
+    ):
+        payload = {"asset_id": aid, "entity_ids": [eid], "categories": ["drug.oral"]}
+        payloads[aid] = payload
+        client.upsert(
+            "test",
+            points=[
+                models.PointStruct(
+                    id=idx,
+                    vector={
+                        "doc": vec.tolist(),
+                        "sparse": models.SparseVector(indices=sp.indices, values=sp.values),
+                    },
+                    payload=payload,
+                )
+            ],
+        )
+
+    class TextEnc:
+        def encode(self, texts):
+            return np.array([[0.6, 0.6] for _ in texts], dtype=np.float32)
+
+    class ImgEnc:
+        def encode(self, texts):
+            return np.array([[1.0, 0.0] for _ in texts], dtype=np.float32)
+
+    fusion = VisualFusion(
+        ["a_blue", "a_red", "a_chair"],
+        doc_dense,
+        img_dense,
+        FusionSettings(text_candidates=10, img_candidates=3, alpha_attribute=0.1, alpha_plain=0.1),
+    )
+    pipe = SearchPipeline(
+        graph,
+        entity_dense,
+        TextEnc(),
+        client,
+        "test",
+        settings=Settings(dense_seed_min=2.0, out_of_scope_max=0.0),
+        image_encoder=ImgEnc(),
+        fusion=fusion,
+        payloads=payloads,
+    )
+    scope = frozenset({"med_blue", "med_red"})
+    res = pipe.search("viên nang màu xanh", scope=scope)
+    assert res["trace"]["channels"]["img"] == "ready"
+    assert [r["asset_id"] for r in res["results"]] == ["a_blue", "a_red"]
+    assert "a_chair" not in [r["asset_id"] for r in res["results"]]
+
+    # Plain non-visual queries in a scoped section stay on text/OCR without visual re-ranking.
+    plain = pipe.search("thuốc kháng sinh", scope=scope)
+    assert plain["trace"]["channels"]["img"] == "inactive"

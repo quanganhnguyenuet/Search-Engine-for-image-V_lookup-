@@ -128,3 +128,11 @@ def test_search_by_image_needs_a_signed_in_user(client: TestClient) -> None:
     )
     response = client.post("/api/v1/search/image", files={"file": ("q.jpg", jpeg(), "image/jpeg")})
     assert response.status_code == 401
+
+
+def test_service_ranks_all_entities_of_shared_image_without_mutating_state() -> None:
+    srv = service()
+    srv.pipeline.payloads[A1]["entity_ids"] = ["e1", "e2"]
+    res = srv.search_similar(B1)
+    assert res is not None
+    assert {p["entity_id"] for p in res["products"]} == {"e1", "e2"}

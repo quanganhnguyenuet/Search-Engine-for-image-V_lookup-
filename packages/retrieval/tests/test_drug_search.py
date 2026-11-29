@@ -229,3 +229,54 @@ def test_a_section_without_pictures_answers_nothing() -> None:
 
     assert product == {} and ranking.hits == [] and ranking.weak
     assert drug_image_cards(pipeline(), ranking, product, LABELS) == []
+
+
+def test_drug_cards_do_not_promote_bystander_on_target_hit() -> None:
+    p = pipeline()
+    scope = drug_scope(LABELS, "medicine")
+    result = {
+        "results": [
+            {"asset_id": "a1", "entity_ids": ["med1", "med3"], "score": 1.8},
+            {"asset_id": "a2", "entity_ids": ["med2"], "score": 0.7},
+        ],
+        "trace": {
+            "relation": "TREATS",
+            "values": [{"id": "purpose:da-day"}],
+            "targets": [{"id": "med1", "label": "Famotidin"}],
+        },
+        "plan": {"seeds": []},
+    }
+
+    cards = drug_cards(p, result, LABELS, scope)
+
+    assert [c["entity_id"] for c in cards] == ["med1", "med2"]
+
+
+def test_rank_drug_images_credits_every_in_scope_entity_on_shared_photo() -> None:
+    ids = ["shared_box"]
+    img = np.array([[1.0, 0.0]], dtype=np.float32)
+    shows = {"shared_box": ["med1", "med3"]}
+    scope = drug_scope(LABELS, "medicine")
+
+    ranking, product = rank_drug_images(img, ids, np.array([1.0, 0.0]), shows.get, scope)
+    cards = drug_image_cards(pipeline(), ranking, product, LABELS)
+
+    assert [c["entity_id"] for c in cards] == ["med1", "med3"]
+    assert all(c["asset_ids"] == ["shared_box"] for c in cards)
+
+
+def test_branch_scores_filter_deduplicates_scope_conditions() -> None:
+    from visualseek_retrieval.qdrant_store import _flat_combined_filter
+
+    boosts = EntityBoosts(hops=["med1"])
+    request = build_request(
+        [0.0] * 4, lexical.query_vector("dạ dày"), boosts, blocked_assets=["bad"]
+    )
+    limited = restrict_request(request, ["med1", "med2"])
+    dense_channel = limited["prefetch"][0].prefetch[0]
+
+    combined = _flat_combined_filter(dense_channel.filter, limited["query_filter"])
+
+    assert combined is not None
+    assert len(combined.must) == 1
+    assert len(combined.must_not) == 1

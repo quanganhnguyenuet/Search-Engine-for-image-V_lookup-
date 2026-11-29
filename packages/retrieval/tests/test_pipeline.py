@@ -269,3 +269,140 @@ def test_relation_without_other_products_returns_no_images():
     assert response["results"] == []
     assert response["trace"]["status"] == "no_target"
     assert response["trace"]["values"][0]["label"] == "Razer"
+
+
+def test_merge_groups_and_points_break_rrf_ties_deterministically():
+    from types import SimpleNamespace as NS
+
+    from visualseek_retrieval.pipeline import _sort_tied_points, merge_groups
+
+    def hit(pid, score, asset):
+        return NS(id=pid, score=score, payload={"asset_id": asset})
+
+    cosines = {"a1": 0.62, "a2": 0.78, "b1": 0.85}
+    tie = lambda h: cosines.get(h.payload["asset_id"], 0.0)  # noqa: E731
+
+    g_a = NS(id="ent_a", hits=[hit("p1", 0.5, "a1"), hit("p2", 0.5, "a2")])
+    g_b = NS(id="ent_b", hits=[hit("p3", 0.5, "b1")])
+    # Regardless of the order Qdrant returns tied groups/hits, the output order is identical.
+    out_ab = merge_groups([g_a, g_b], str, size=2, tie_score=tie)
+    out_ba = merge_groups([g_b, g_a], str, size=2, tie_score=tie)
+    assert [h.payload["asset_id"] for h in out_ab] == ["b1", "a2", "a1"]
+    assert [h.payload["asset_id"] for h in out_ba] == ["b1", "a2", "a1"]
+
+    pts_1 = [hit("p1", 0.5, "a1"), hit("p3", 0.5, "b1"), hit("p9", 0.2, "z")]
+    pts_2 = [hit("p3", 0.5, "b1"), hit("p1", 0.5, "a1"), hit("p9", 0.2, "z")]
+    assert [p.payload["asset_id"] for p in _sort_tied_points(pts_1, tie)] == ["b1", "a1", "z"]
+    assert [p.payload["asset_id"] for p in _sort_tied_points(pts_2, tie)] == ["b1", "a1", "z"]
+
+
+def test_multi_brand_relation_narrows_each_anchor_brand_independently():
+    graph = {
+        "fingerprint": "test",
+        "entities": [
+            {
+                "id": "eos",
+                "name": "Canon EOS R5",
+                "core": "Canon EOS R5",
+                "brand_id": "brand:canon",
+                "aliases": ["canon eos r5"],
+            },
+            {
+                "id": "ixus",
+                "name": "Canon IXUS 285",
+                "core": "Canon IXUS 285",
+                "brand_id": "brand:canon",
+                "aliases": ["canon ixus 285"],
+            },
+            {
+                "id": "toner",
+                "name": "Hộp mực Canon 046",
+                "core": "Hộp mực Canon 046",
+                "brand_id": "brand:canon",
+                "aliases": ["hop muc canon 046"],
+            },
+            {
+                "id": "viper",
+                "name": "Chuột Razer Viper",
+                "core": "Chuột Razer Viper",
+                "brand_id": "brand:razer",
+                "aliases": ["chuot razer viper"],
+            },
+            {
+                "id": "kraken",
+                "name": "Tai nghe Razer Kraken",
+                "core": "Tai nghe Razer Kraken",
+                "brand_id": "brand:razer",
+                "aliases": ["tai nghe razer kraken"],
+            },
+        ],
+        "brands": [
+            {"id": "brand:canon", "name": "Canon", "aliases": ["canon"]},
+            {"id": "brand:razer", "name": "Razer", "aliases": ["razer"]},
+        ],
+        "edges": [
+            {"src": "eos", "rel": "MADE_BY", "dst": "brand:canon"},
+            {"src": "ixus", "rel": "MADE_BY", "dst": "brand:canon"},
+            {"src": "toner", "rel": "MADE_BY", "dst": "brand:canon"},
+            {"src": "viper", "rel": "MADE_BY", "dst": "brand:razer"},
+            {"src": "kraken", "rel": "MADE_BY", "dst": "brand:razer"},
+        ],
+    }
+    categories = {
+        "category_names": {},
+        "entities": {
+            "eos": {"name": "Canon EOS R5", "product_type": "Máy ảnh mirrorless", "category": "c1"},
+            "ixus": {"name": "Canon IXUS 285", "product_type": "Máy ảnh compact", "category": "c1"},
+            "toner": {"name": "Hộp mực Canon 046", "product_type": "Hộp mực", "category": "c2"},
+            "viper": {
+                "name": "Chuột Razer Viper",
+                "product_type": "Chuột gaming",
+                "category": "c3",
+            },
+            "kraken": {
+                "name": "Tai nghe Razer Kraken",
+                "product_type": "Tai nghe",
+                "category": "c4",
+            },
+        },
+    }
+    p = SearchPipeline(graph, np.eye(5, dtype=np.float32), None, None, categories=categories)
+    query = "máy ảnh khác của hãng làm Canon EOS R5 và Chuột Razer Viper"
+    planned = p.plan(query, p.spotter.spot(query, None))
+    assert planned.hops == ["ixus"]
+    by_brand = {item["brand"]: item["status"] for item in planned.type_requests}
+    assert by_brand == {"Canon": "filtered", "Razer": "absent"}
+
+
+def test_spotting_matches_tokens_split_by_unicode_marks_and_checks_tones():
+    graph = {
+        "fingerprint": "test",
+        "entities": [
+            {
+                "id": "flix",
+                "name": "Flixonase 50µg",
+                "core": "Flixonase 50µg",
+                "brand_id": None,
+                "aliases": ["flixonase 50 g"],
+            },
+            {
+                "id": "chay_ug",
+                "name": "Bánh chay 50µg",
+                "core": "Bánh chay 50µg",
+                "brand_id": None,
+                "aliases": ["banh chay 50 g"],
+            },
+        ],
+        "brands": [],
+        "edges": [],
+    }
+    spotter = EntitySpotter(graph, np.eye(2, dtype=np.float32))
+    assert spotter.spot("thuốc xịt Flixonase 50µg", None).entities == ["flix"]
+    assert spotter.spot("flixonase 50 g", None).entities == ["flix"]
+    assert spotter.spot("bánh chay 50µg", None).entities == ["chay_ug"]
+    assert spotter.spot("bánh chày 50µg", None).entities == []
+
+
+def test_lexical_document_vector_handles_zero_avg_length():
+    doc = lexical.document_vector("thuốc giảm đau hạ sốt", avg_length=0.0)
+    assert len(doc.indices) > 0 and all(v > 0 for v in doc.values)
