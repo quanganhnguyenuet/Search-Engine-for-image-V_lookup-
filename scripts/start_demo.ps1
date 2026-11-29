@@ -70,19 +70,20 @@ if ($Tunnel -ne "none" -and -not (Get-Command cloudflared -ErrorAction SilentlyC
 }
 
 # --- Qdrant ------------------------------------------------------------------------------
-# With a local QDRANT_URL in .env the vector store is the compose service: start it first.
-$envFile = Join-Path $root ".env"
-if ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^QDRANT_URL=http://(127\.0\.0\.1|localhost):6333' -Quiet)) {
-    $qdrantUrl = "http://127.0.0.1:6333/readyz"
-    if ((Get-HttpStatus $qdrantUrl) -ne 200) {
-        Write-Host "Starting the local Qdrant container..."
-        Push-Location $root
-        try { & docker compose up -d qdrant } finally { Pop-Location }
-        if ($LASTEXITCODE -ne 0) { throw "Could not start Qdrant. Is Docker Desktop running?" }
-        Wait-HttpOk $qdrantUrl 120 "Qdrant"
-    }
-    Write-Host "  ok  local Qdrant is ready"
+# The vector store is always the local compose container. These override .env for whatever
+# this script starts, so the demo cannot reach another Qdrant. (PowerShell drops a variable
+# set to "", and a local Qdrant ignores any key left in .env.)
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+$env:QDRANT_API_KEY = ""
+$qdrantUrl = "$($env:QDRANT_URL)/readyz"
+if ((Get-HttpStatus $qdrantUrl) -ne 200) {
+    Write-Host "Starting the local Qdrant container..."
+    Push-Location $root
+    try { & docker compose up -d qdrant } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw "Could not start Qdrant. Is Docker Desktop running?" }
+    Wait-HttpOk $qdrantUrl 120 "Qdrant"
 }
+Write-Host "  ok  local Qdrant is ready"
 
 # --- API ---------------------------------------------------------------------------------
 if ((Get-HttpStatus "$apiUrl/api/v1/health") -eq 200) {

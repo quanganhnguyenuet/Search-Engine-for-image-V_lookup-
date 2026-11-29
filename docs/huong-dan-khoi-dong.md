@@ -145,12 +145,11 @@ cd apps\web; npm run build
 
 - Dữ liệu nằm trong Docker volume `visualseek_qdrant_data`. **Không chạy `docker compose down -v`** và không xoá volume
   này: `-v` xoá luôn dữ liệu.
-- Mọi thay đổi từ `/admin` (upload, import, áp dụng thay đổi) giờ chỉ ghi vào Qdrant local. Bản trên Cloud giữ nguyên
-  ở thời điểm 29/11 và **không tự đồng bộ**.
+- Mọi thay đổi từ `/admin` (upload, import, áp dụng thay đổi) chỉ ghi vào Qdrant local.
 - Backup: mở dashboard → Collections → `products_v1_images` → Snapshots → tạo rồi tải về.
-- Quay lại Cloud: trong `.env`, khôi phục hai dòng `QDRANT_URL` và `QDRANT_API_KEY` (dòng comment
-  `Qdrant Cloud (to switch back...)`), rồi khởi động lại backend. Thay đổi làm sau 29/11 sẽ không có trên Cloud.
-  Bản `.env` cũ: `%USERPROFILE%\VLookupBackup6-11-29\env\`.
+- Dự án chỉ dùng Qdrant trong container (từ 29/11 không còn dùng Qdrant Cloud). `scripts/start_demo.ps1` và service
+  `api` trong `compose.yaml` luôn trỏ vào container, không phụ thuộc `QDRANT_URL` trong `.env`. Backend chạy tay
+  và các script thì đọc `.env`: giữ `QDRANT_URL=http://127.0.0.1:6333`, để trống `QDRANT_API_KEY`.
 
 ## 8. Lưu ý an toàn
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -17,22 +16,8 @@ from visualseek_api.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 WARMUP_QUERIES = ("chuột không dây", "Shimano", "thuốc giảm đau và tai nghe", "giày hàng hiệu")
-# Below the ~30-40 s after which Qdrant Cloud closes an idle connection.
-KEEPALIVE_INTERVAL_S = 15
 # "Similar images" hides copies of the picture itself re-hosted on other pages.
 SIMILAR_COPY = 0.97
-
-
-def _keep_connections_warm(client, collection: str) -> None:
-    """Touch Qdrant on two connections at once (a search uses two: ranking and its trace), so a
-    search after a pause finds both open instead of paying two TCP + TLS handshakes."""
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="qdrant-ping") as pool:
-        while True:
-            time.sleep(KEEPALIVE_INTERVAL_S)
-            try:
-                list(pool.map(lambda _: client.collection_exists(collection), range(2)))
-            except Exception as error:  # a failed ping must never stop the loop
-                logger.warning("qdrant_keepalive_failed", error=str(error))
 
 
 def load_short_aliases(
@@ -202,13 +187,6 @@ class SearchService:
             from PIL import Image
 
             executor.submit(image_encoder.encode_images, [Image.new("RGB", (224, 224))]).result()
-        if not reuse:
-            threading.Thread(
-                target=_keep_connections_warm,
-                args=(client, settings.search_collection),
-                name="qdrant-keepalive",
-                daemon=True,
-            ).start()
         image_root = (
             Path(settings.products_image_root)
             if settings.products_image_root

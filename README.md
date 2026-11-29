@@ -48,9 +48,11 @@ cd apps/web && npm ci && npm run dev
 Startup commands for every way of running the system (Vietnamese):
 [docs/huong-dan-khoi-dong.md](docs/huong-dan-khoi-dong.md).
 
-The search API reads Qdrant (`QDRANT_URL` / `QDRANT_API_KEY` in `.env`) and the artifacts under
-`data/processed/products-v1/search`. Since 2026-11-29 Qdrant runs locally in Docker: start it first
-with `docker compose up -d qdrant` and set `QDRANT_URL=http://127.0.0.1:6333` with an empty key.
+The search API reads Qdrant and the artifacts under `data/processed/products-v1/search`. Qdrant
+is only ever the local container of `compose.yaml` (since 2026-11-29 the project uses no cloud
+cluster): start it first with `docker compose up -d qdrant`, with `QDRANT_URL=http://127.0.0.1:6333`
+and an empty `QDRANT_API_KEY` in `.env`. `scripts/start_demo.ps1` and the compose `api` service
+point there whatever `.env` says.
 Start the other parts in separate terminals from the repository root. The commands use the
 `product-ingest` venv.
 
