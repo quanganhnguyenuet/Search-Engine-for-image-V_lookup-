@@ -63,6 +63,7 @@ async def search_drugs(body: DrugSearchRequest, request: Request) -> dict:
         "drugs": with_images(service, result["cards"]),
         "relation": trace["relation"],
         "matched": [value["label"] for value in trace["values"]],
+        "audience": result["audience"],
         "fuzzy_name": bool(result["plan"].get("dense_seed")),
         "outside_scope": result.get("outside_scope") or [],
         "out_of_scope": result["out_of_scope"],

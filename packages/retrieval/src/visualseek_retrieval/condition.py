@@ -27,6 +27,25 @@ AUDIENCE = (
     "trẻ", "em bé", "bé", "sơ sinh", "bà bầu", "mẹ bầu", "mang thai", "có thai", "thai kỳ",
     "cho con bú", "người già", "người cao tuổi", "người lớn",
 )  # fmt: skip
+# The people a drug page must warn about, and the words that name them: accented, and the
+# unmistakable ones typed without accents. Wider than AUDIENCE on purpose: a warning too many
+# costs little, a missed one lets a list pass for advice. "người lớn" needs no warning.
+AUDIENCE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("children", ("trẻ", "em bé", "bé", "sơ sinh", "tre em", "em be", "so sinh")),
+    (
+        "pregnancy",
+        (
+            "bà bầu", "mẹ bầu", "đang bầu", "có bầu", "mang bầu", "mang thai", "có thai",
+            "thai kỳ", "ba bau", "me bau", "co thai", "thai ky",
+        ),
+    ),
+    ("lactation", ("cho con bú", "cho bú", "cho con bu")),
+    ("elderly", ("người già", "người cao tuổi", "nguoi gia", "nguoi cao tuoi")),
+)  # fmt: skip
+# "Trẻ" that is about looks and "bé" that means small name nobody.
+NOT_AUDIENCE = ("trẻ hóa", "trẻ hoá", "tươi trẻ", "trẻ trung", "trẻ đẹp", "nhỏ bé")
+AGE = re.compile(r"\b(\d{1,3}) (tháng |thang )?(?:tuổi|tuoi)\b")
+CHILD_BELOW, ELDERLY_FROM = 16, 60
 # A dosage form asked for ("dạng viên", "bôi", "siro"). The purposes say nothing about forms,
 # so filtering by the complaint would drop that half of the query.
 FORMS = (
@@ -64,6 +83,25 @@ def _strip(phrase: str, words: tuple[str, ...], leading: bool) -> str | None:
     return None
 
 
+def audiences(query: str) -> list[str]:
+    """The groups of people the query asks a medicine for, in AUDIENCE_GROUPS order. The
+    catalogue does not record which of its drugs they may take, so the caller must warn."""
+    text = surface(query)
+    for phrase in NOT_AUDIENCE:
+        text = re.sub(rf"\b{re.escape(phrase)}\b", " ", text)
+    found = {
+        group
+        for group, terms in AUDIENCE_GROUPS
+        if any(re.search(rf"\b{re.escape(term)}\b", text) for term in terms)
+    }
+    for number, months in AGE.findall(text):
+        if months or int(number) < CHILD_BELOW:
+            found.add("children")
+        elif int(number) >= ELDERLY_FROM:
+            found.add("elderly")
+    return [group for group, _ in AUDIENCE_GROUPS if group in found]
+
+
 def condition_phrase(query: str) -> str | None:
     """What follows "thuốc" in a query about medicine for people, else None. None too when the
     query says who it is for or which dosage form it wants.
@@ -73,7 +111,7 @@ def condition_phrase(query: str) -> str | None:
     """
     text = surface(query)
     excluded = (*NOT_HUMAN_MEDICINE, *AUDIENCE, *FORMS)
-    if any(re.search(rf"\b{re.escape(term)}\b", text) for term in excluded):
+    if audiences(query) or any(re.search(rf"\b{re.escape(term)}\b", text) for term in excluded):
         return None
     found = re.search(r"\bthuốc\b(.*)$", text)
     if not found:

@@ -3,6 +3,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 Section = Literal["medicine", "supplement"]
+Audience = Literal["children", "pregnancy", "lactation", "elderly"]
 
 
 class DrugSearchRequest(BaseModel):
@@ -57,6 +58,9 @@ class DrugSearchResponse(BaseModel):
     # What the graph was asked for ("TREATS": these purposes), None for a content search.
     relation: str | None
     matched: list[str]
+    # Who the query asks for. The catalogue does not record what these people may take and
+    # the list is not filtered for them: the page must say so.
+    audience: list[Audience]
     # The name in the query only resembles a product's: no known name of it was matched.
     fuzzy_name: bool
     # Products the query names that belong to another section or are no drug at all.

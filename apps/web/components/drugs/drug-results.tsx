@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { PURPOSE_TITLE, reasonText, ValueChips } from "@/components/drugs/drug-values";
 import { Button } from "@/components/ui/button";
 import {
+  AUDIENCE_LABEL,
   type DrugCard,
   type DrugImageSearchResponse,
   type DrugSearchResponse,
@@ -53,23 +54,39 @@ export function TextResults({
 }) {
   const { section } = data;
   const noun = NOUN[section];
+  const who = (data.audience ?? []).map((group) => AUDIENCE_LABEL[group]).join(", ");
   // A card listed only because its text and pictures are close is no match: it stays apart.
-  const direct = data.drugs.filter((drug) => drug.reason !== "content");
-  const close = data.drugs.filter((drug) => drug.reason === "content");
+  // When the query names who it is for, nothing is presented as a match: nothing was checked
+  // for them, and a "matched" heading would read as advice.
+  const direct = who ? [] : data.drugs.filter((drug) => drug.reason !== "content");
+  const close = who ? [] : data.drugs.filter((drug) => drug.reason === "content");
+  const warning = who && (
+    <Note tone="warn">
+      <p className="font-semibold">Chưa kiểm tra độ phù hợp cho {who}</p>
+      <p className="mt-1">
+        Hệ thống chưa có dữ liệu được duyệt về đối tượng dùng nên không lọc cho {who}. Danh sách có thể có {noun} không
+        dùng được cho đối tượng này, và công dụng trên mỗi thẻ phần lớn do AI ghi nhận. Hãy đọc tờ hướng dẫn sử dụng
+        và hỏi bác sĩ hoặc dược sĩ trước khi dùng.
+      </p>
+    </Note>
+  );
 
   if (data.clarification) {
     return (
-      <div className="rounded-lg border border-warn/40 bg-warn-soft p-4">
-        <p className="font-medium">Tên này khớp nhiều sản phẩm. Bạn muốn tìm cái nào?</p>
-        {data.clarification.map((item) => (
-          <div key={item.text} className="mt-3 flex flex-wrap gap-2">
-            {item.options.map((option) => (
-              <Button key={option.entity_id} variant="outline" className="h-11" onClick={() => onSearch(option.name)}>
-                {option.name}
-              </Button>
-            ))}
-          </div>
-        ))}
+      <div className="flex flex-col gap-3">
+        {warning}
+        <div className="rounded-lg border border-warn/40 bg-warn-soft p-4">
+          <p className="font-medium">Tên này khớp nhiều sản phẩm. Bạn muốn tìm cái nào?</p>
+          {data.clarification.map((item) => (
+            <div key={item.text} className="mt-3 flex flex-wrap gap-2">
+              {item.options.map((option) => (
+                <Button key={option.entity_id} variant="outline" className="h-11" onClick={() => onSearch(option.name)}>
+                  {option.name}
+                </Button>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -91,6 +108,7 @@ export function TextResults({
         <h2 className="text-lg font-semibold sm:text-xl">
           Chưa có {noun} nào cho “{data.query}”
         </h2>
+        {warning}
         {outside}
         <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
           {data.out_of_scope
@@ -107,17 +125,20 @@ export function TextResults({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold sm:text-xl">
-          {direct.length > 0
-            ? `${direct.length} ${noun} khớp “${data.query}”`
-            : `Chưa có ${noun} khớp trực tiếp với “${data.query}”`}
+          {who
+            ? `${data.drugs.length} ${noun} cần kiểm tra cho “${data.query}”`
+            : direct.length > 0
+              ? `${direct.length} ${noun} khớp “${data.query}”`
+              : `Chưa có ${noun} khớp trực tiếp với “${data.query}”`}
         </h2>
+        {warning}
         {direct.length > 0 && data.relation && data.matched.length > 0 && (
           <p className="text-sm text-muted-foreground">
             Hệ thống tìm theo {RELATION_TITLE[data.relation] ?? "quan hệ"}: {data.matched.slice(0, 6).join(", ")}
             {data.matched.length > 6 && ` và ${data.matched.length - 6} mục gần nghĩa`}
           </p>
         )}
-        {direct.length === 0 && (
+        {!who && direct.length === 0 && (
           <p className="max-w-[75ch] text-sm text-muted-foreground">
             Hệ thống không tìm được kết quả theo tên sản phẩm, công dụng hay quan hệ từ câu này, nên chỉ so chữ và ảnh.
             Các sản phẩm bên dưới có thể đúng hoặc không liên quan: hãy kiểm tra từng sản phẩm.
@@ -132,6 +153,16 @@ export function TextResults({
           </Note>
         )}
       </div>
+
+      {who && (
+        <CardList
+          label={`${SECTION_LABEL[section]}, chưa kiểm tra cho ${who}`}
+          drugs={data.drugs}
+          section={section}
+          fuzzyName={data.fuzzy_name}
+          onOpen={onOpen}
+        />
+      )}
 
       {direct.length > 0 && (
         <CardList

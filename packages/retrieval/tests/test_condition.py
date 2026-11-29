@@ -1,6 +1,6 @@
 import numpy as np
 
-from visualseek_retrieval.condition import condition_phrase, match_purposes
+from visualseek_retrieval.condition import audiences, condition_phrase, match_purposes
 from visualseek_retrieval.pipeline import SearchPipeline, Settings
 
 PURPOSES = {
@@ -34,6 +34,43 @@ def test_a_query_that_says_who_the_medicine_is_for_is_not_filtered() -> None:
         "thuốc mất ngủ cho người già",
     ):
         assert condition_phrase(query) is None
+
+
+def test_the_people_a_query_asks_for_are_named() -> None:
+    cases = {
+        "thuốc trị ho cho trẻ em": ["children"],
+        "thuốc hạ sốt cho bé 3 tuổi": ["children"],
+        "siro cho con 18 tháng tuổi": ["children"],
+        "thuốc cho người 72 tuổi": ["elderly"],
+        "thuốc dị ứng cho bà bầu": ["pregnancy"],
+        "đang bầu uống thuốc cảm được không": ["pregnancy"],
+        "thuốc cho phụ nữ đang cho con bú": ["lactation"],
+        "thuốc xương khớp cho người cao tuổi": ["elderly"],
+        "thuốc cho mẹ bầu và trẻ sơ sinh": ["children", "pregnancy"],
+        # Typed without accents, or with only some of them.
+        "thuoc ho cho tre em": ["children"],
+        "thuốc dị ứng cho ba bau": ["pregnancy"],
+    }
+    for query, expected in cases.items():
+        assert audiences(query) == expected, query
+
+
+def test_words_that_only_look_like_an_audience_are_not_one() -> None:
+    for query in (
+        "viên uống trẻ hóa da",
+        "kem giúp da tươi trẻ",
+        "viên nang nhỏ bé dễ uống",
+        "thuốc ho người lớn",
+        "thuốc đau dạ dày",
+        "Hapacol 650",
+        "thuốc bổ cho người 35 tuổi",
+    ):
+        assert audiences(query) == [], query
+
+
+def test_any_named_audience_keeps_the_complaint_filter_off() -> None:
+    assert condition_phrase("thuốc ho khi đang cho bú") is None
+    assert condition_phrase("thuốc ho cho con 18 tháng tuổi") is None
 
 
 def test_a_query_for_a_dosage_form_is_not_filtered() -> None:

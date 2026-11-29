@@ -167,3 +167,13 @@ def test_drug_routes_need_a_signed_in_user(client) -> None:
     assert client.get("/api/v1/drugs/facets").status_code == 401
     upload = {"file": ("box.png", b"x", "image/png")}
     assert client.post("/api/v1/drugs/search/image", files=upload).status_code == 401
+
+
+def test_a_search_says_which_people_the_query_asks_for(client) -> None:
+    def audience(query: str) -> list[str]:
+        response = client.post("/api/v1/drugs/search", json={"query": query})
+        return response.json()["audience"]
+
+    assert audience("thuốc hạ sốt cho trẻ em") == ["children"]
+    assert audience("thuốc dị ứng cho bà bầu") == ["pregnancy"]
+    assert audience("thuốc đau dạ dày") == []

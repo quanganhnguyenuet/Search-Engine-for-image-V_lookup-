@@ -262,12 +262,17 @@ class SearchService:
         forms: list[str] | None = None,
     ) -> dict:
         """One section of the drug catalogue as product cards. Run it on ``executor``."""
+        from visualseek_retrieval.condition import audiences
         from visualseek_retrieval.drug_search import drug_cards, drug_scope
 
         labels = self.categories["entities"]
         scope = drug_scope(labels, section, groups, forms) & self.pipeline.entities.keys()
         result = self.pipeline.search(query, scope=scope)
-        return {**result, "cards": drug_cards(self.pipeline, result, labels, scope)}
+        return {
+            **result,
+            "cards": drug_cards(self.pipeline, result, labels, scope),
+            "audience": audiences(query),
+        }
 
     def drug_facets(self) -> dict:
         from visualseek_retrieval.drug_search import drug_facets

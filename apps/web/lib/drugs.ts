@@ -51,12 +51,23 @@ export type DrugCard = {
   score: number;
 };
 
+export type Audience = "children" | "pregnancy" | "lactation" | "elderly";
+
+export const AUDIENCE_LABEL: Record<Audience, string> = {
+  children: "trẻ em",
+  pregnancy: "phụ nữ mang thai",
+  lactation: "người đang cho con bú",
+  elderly: "người cao tuổi",
+};
+
 export type DrugSearchResponse = {
   query: string;
   section: Section;
   drugs: DrugCard[];
   relation: string | null;
   matched: string[];
+  /** Who the query asks for: the list is not filtered for them. Absent from an older API. */
+  audience?: Audience[];
   /** The name in the query only resembles a product's. */
   fuzzy_name: boolean;
   outside_scope: string[];
