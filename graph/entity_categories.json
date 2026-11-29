@@ -109,20 +109,20 @@
  "corpus_fingerprint": "861911cb10dd5651e2b2297585230bf8dfe72a2265820011914791f4777e3455",
  "coverage": {
   "by_source": {
-   "gemini": 2080,
+   "gemini": 2085,
    "human": 202
   },
-  "canonical_entities": 2282,
+  "canonical_entities": 2287,
   "fashion": 120,
-  "labelled": 2282,
-  "needs_review": 141,
-  "with_fits": 150,
-  "with_form_factor": 658,
-  "with_ingredients": 522,
-  "with_material": 922,
-  "with_origin": 691,
-  "with_target_audience": 628,
-  "with_treats": 1194
+  "labelled": 2287,
+  "needs_review": 146,
+  "with_fits": 151,
+  "with_form_factor": 659,
+  "with_ingredients": 523,
+  "with_material": 923,
+  "with_origin": 692,
+  "with_target_audience": 629,
+  "with_treats": 1198
  },
  "edges": [
   {
@@ -36468,6 +36468,145 @@
    "rel": "ORIGIN",
    "source": "gemini",
    "src": "0e29fc03-3dcf-4b40-94dc-27204b4766df"
+  },
+  {
+   "dst": "category:car.parts",
+   "rel": "IS_A",
+   "src": "0fd85f02-94f4-4f63-bed8-629577e343ee"
+  },
+  {
+   "dst": "model:genesis-g80",
+   "rel": "FITS",
+   "source": "gemini",
+   "src": "0fd85f02-94f4-4f63-bed8-629577e343ee"
+  },
+  {
+   "dst": "model:audi-a5",
+   "rel": "FITS",
+   "source": "gemini",
+   "src": "0fd85f02-94f4-4f63-bed8-629577e343ee"
+  },
+  {
+   "dst": "model:mazda-bt-50",
+   "rel": "FITS",
+   "source": "gemini",
+   "src": "0fd85f02-94f4-4f63-bed8-629577e343ee"
+  },
+  {
+   "dst": "category:home.building_material",
+   "rel": "IS_A",
+   "src": "0fd89f69-126d-4831-ac91-d66ee0ab11ee"
+  },
+  {
+   "dst": "purpose:lat-san",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd89f69-126d-4831-ac91-d66ee0ab11ee"
+  },
+  {
+   "dst": "place:duc",
+   "rel": "ORIGIN",
+   "source": "gemini",
+   "src": "0fd89f69-126d-4831-ac91-d66ee0ab11ee"
+  },
+  {
+   "dst": "category:culture.votive",
+   "rel": "IS_A",
+   "src": "0fd902e7-6932-4875-bcd2-207b431e864b"
+  },
+  {
+   "dst": "purpose:le-an-hoi",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd902e7-6932-4875-bcd2-207b431e864b"
+  },
+  {
+   "dst": "purpose:tiec-cuoi",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd902e7-6932-4875-bcd2-207b431e864b"
+  },
+  {
+   "dst": "purpose:cung-le",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd902e7-6932-4875-bcd2-207b431e864b"
+  },
+  {
+   "dst": "category:drug.supplement",
+   "rel": "IS_A",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "purpose:bo-phe",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "purpose:giam-ho",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "purpose:long-dom",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "purpose:dau-rat-hong",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "purpose:ho-long-dom",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "ingredient:ty-ba-diep",
+   "rel": "HAS_INGREDIENT",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "ingredient:cat-canh",
+   "rel": "HAS_INGREDIENT",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "ingredient:tho-boi-mau",
+   "rel": "HAS_INGREDIENT",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "ingredient:la-thuong-xuan",
+   "rel": "HAS_INGREDIENT",
+   "source": "gemini",
+   "src": "0fd9625e-6cab-41e7-9fa8-827e4f2905c2"
+  },
+  {
+   "dst": "category:medical.clinical",
+   "rel": "IS_A",
+   "src": "0fd9f811-4691-48af-b170-457815e8737b"
+  },
+  {
+   "dst": "purpose:xet-nghiem-huyet-hoc",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9f811-4691-48af-b170-457815e8737b"
+  },
+  {
+   "dst": "purpose:phan-tich-huyet-hoc",
+   "rel": "TREATS",
+   "source": "gemini",
+   "src": "0fd9f811-4691-48af-b170-457815e8737b"
   },
   {
    "dst": "category:car.tyres_wheels",
@@ -78532,6 +78671,115 @@
     "báo hiệu âm thanh"
    ]
   },
+  "0fd85f02-94f4-4f63-bed8-629577e343ee": {
+   "basis": "evidence",
+   "brand_id": "brand:takata",
+   "category": "car.parts",
+   "category_l1": "car",
+   "category_name": "Phụ tùng ô tô",
+   "confidence": "high",
+   "fits": [
+    "Genesis G80",
+    "Audi A5",
+    "Mazda BT-50"
+   ],
+   "imported": true,
+   "market_tier": "not_applicable",
+   "model": "agy:gemini-3.8-flash-medium",
+   "name": "Bộ căng đai Takata Pretensioner",
+   "needs_review": true,
+   "product_type": "Bộ căng đai an toàn",
+   "source": "gemini",
+   "target_audience": "ô tô"
+  },
+  "0fd89f69-126d-4831-ac91-d66ee0ab11ee": {
+   "basis": "evidence",
+   "brand_id": "brand:haro",
+   "category": "home.building_material",
+   "category_l1": "home",
+   "category_name": "Vật liệu xây dựng",
+   "confidence": "high",
+   "imported": true,
+   "market_tier": "not_applicable",
+   "material": "gỗ",
+   "model": "agy:gemini-3.8-flash-medium",
+   "name": "Sàn gỗ Haro Tritty",
+   "needs_review": true,
+   "origin": "Đức",
+   "product_type": "Sàn gỗ",
+   "source": "gemini",
+   "treats": [
+    "lát sàn"
+   ]
+  },
+  "0fd902e7-6932-4875-bcd2-207b431e864b": {
+   "basis": "evidence",
+   "brand_id": null,
+   "category": "culture.votive",
+   "category_l1": "culture",
+   "category_name": "Vàng mã & đồ cúng lễ",
+   "confidence": "high",
+   "imported": true,
+   "market_tier": "not_applicable",
+   "model": "agy:gemini-3.8-flash-medium",
+   "name": "Mâm trầu cau lá trầu xanh quả cau buồng",
+   "needs_review": true,
+   "product_type": "Mâm trầu cau",
+   "source": "gemini",
+   "treats": [
+    "lễ ăn hỏi",
+    "tiệc cưới",
+    "cúng lễ"
+   ]
+  },
+  "0fd9625e-6cab-41e7-9fa8-827e4f2905c2": {
+   "basis": "evidence",
+   "brand_id": null,
+   "category": "drug.supplement",
+   "category_l1": "drug",
+   "category_name": "Thực phẩm chức năng & vitamin",
+   "confidence": "high",
+   "form_factor": "siro",
+   "imported": true,
+   "ingredients": [
+    "Tỳ Bà Diệp",
+    "Cát Cánh",
+    "Thổ bối mẫu",
+    "Lá Thường Xuân"
+   ],
+   "market_tier": "not_applicable",
+   "model": "agy:gemini-3.8-flash-medium",
+   "name": "Siro bổ phế Decicof 3M",
+   "needs_review": true,
+   "product_type": "Siro bổ phế",
+   "source": "gemini",
+   "treats": [
+    "bổ phế",
+    "giảm ho",
+    "long đờm",
+    "đau rát họng",
+    "ho long đờm"
+   ]
+  },
+  "0fd9f811-4691-48af-b170-457815e8737b": {
+   "basis": "evidence",
+   "brand_id": null,
+   "category": "medical.clinical",
+   "category_l1": "medical",
+   "category_name": "Thiết bị y tế chuyên dụng",
+   "confidence": "high",
+   "imported": true,
+   "market_tier": "not_applicable",
+   "model": "agy:gemini-3.8-flash-medium",
+   "name": "Máy phân tích huyết học tự động",
+   "needs_review": true,
+   "product_type": "Máy phân tích huyết học",
+   "source": "gemini",
+   "treats": [
+    "xét nghiệm huyết học",
+    "phân tích huyết học"
+   ]
+  },
   "11fe0366-f1f8-4f4e-8baa-0dfad7eaefb8": {
    "basis": "evidence",
    "brand_id": "brand:doublestar",
@@ -78900,6 +79148,7 @@
   "ingredient:la-chanh": "lá chanh",
   "ingredient:la-dua": "lá dứa",
   "ingredient:la-mo": "Lá mơ",
+  "ingredient:la-thuong-xuan": "Lá Thường Xuân",
   "ingredient:lac": "lạc",
   "ingredient:lacosamide": "Lacosamide",
   "ingredient:lactoferrin": "Lactoferrin",
@@ -79110,6 +79359,7 @@
   "ingredient:thit-lon": "thịt lợn",
   "ingredient:thit-ran": "thịt rắn",
   "ingredient:thit-vit": "thịt vịt",
+  "ingredient:tho-boi-mau": "Thổ bối mẫu",
   "ingredient:thoc": "thóc",
   "ingredient:thuc-dia": "Thục địa",
   "ingredient:timolol": "Timolol",
@@ -79181,6 +79431,7 @@
   "model:audi": "Audi",
   "model:audi-2-0t-tsi": "Audi 2.0T TSI",
   "model:audi-80": "Audi 80",
+  "model:audi-a5": "Audi A5",
   "model:audi-a7": "Audi A7",
   "model:audi-allroad": "Audi Allroad",
   "model:bafang-bbs01": "Bafang BBS01",
@@ -79231,6 +79482,7 @@
   "model:fuji-xerox-p205b": "Fuji Xerox P205B",
   "model:furukawa-hcr-1500": "Furukawa HCR 1500",
   "model:fz": "FZ",
+  "model:genesis-g80": "Genesis G80",
   "model:gilera-runner-50": "Gilera Runner 50",
   "model:gmc-yukon-denali-ultimate": "GMC Yukon Denali Ultimate",
   "model:golf-4": "Golf 4",
@@ -79309,6 +79561,7 @@
   "model:macbook": "MacBook",
   "model:may-tinh-bang": "máy tính bảng",
   "model:mazda-323": "Mazda 323",
+  "model:mazda-bt-50": "Mazda BT-50",
   "model:mazda-cx-5": "Mazda CX-5",
   "model:medela": "Medela",
   "model:mercedes": "Mercedes",
@@ -79953,6 +80206,7 @@
   "purpose:dau-lung-moi-goi": "đau lưng mỏi gối",
   "purpose:dau-nhuc-co": "đau nhức cơ",
   "purpose:dau-nua-dau": "đau nửa đầu",
+  "purpose:dau-rat-hong": "đau rát họng",
   "purpose:dau-than-kinh-toa": "đau thần kinh tọa",
   "purpose:dau-that-lung": "đau thắt lưng",
   "purpose:dau-that-nguc": "đau thắt ngực",
@@ -80327,6 +80581,7 @@
   "purpose:lay-go": "lấy gỗ",
   "purpose:lay-mau": "lấy máu",
   "purpose:lay-thit": "lấy thịt",
+  "purpose:le-an-hoi": "lễ ăn hỏi",
   "purpose:le-hoi-truyen-thong": "lễ hội truyền thống",
   "purpose:leo-mat": "lẹo mắt",
   "purpose:leo-nui": "leo núi",
@@ -80510,6 +80765,7 @@
   "purpose:phan-nhiet": "phản nhiệt",
   "purpose:phan-phoi-dien": "phân phối điện",
   "purpose:phan-quang": "phản quang",
+  "purpose:phan-tich-huyet-hoc": "phân tích huyết học",
   "purpose:phan-tich-khi-mau": "phân tích khí máu",
   "purpose:phan-trang": "phấn trắng",
   "purpose:phanh": "phanh",
@@ -80774,6 +81030,7 @@
   "purpose:thuy-dau": "thủy đậu",
   "purpose:thuyet-phap": "thuyết pháp",
   "purpose:tich-tru-nang-luong": "tích trữ năng lượng",
+  "purpose:tiec-cuoi": "tiệc cưới",
   "purpose:tien-man-kinh": "tiền mãn kinh",
   "purpose:tiep-can-mach-mau": "tiếp cận mạch máu",
   "purpose:tiet-trung": "tiệt trùng",
@@ -80955,6 +81212,7 @@
   "purpose:xet-nghiem-crp": "xét nghiệm CRP",
   "purpose:xet-nghiem-dong-mau": "xét nghiệm đông máu",
   "purpose:xet-nghiem-hiv": "xét nghiệm HIV",
+  "purpose:xet-nghiem-huyet-hoc": "xét nghiệm huyết học",
   "purpose:xet-nghiem-ma-tuy": "xét nghiệm ma túy",
   "purpose:xet-nghiem-mien-dich": "xét nghiệm miễn dịch",
   "purpose:xet-nghiem-sinh-hoa": "xét nghiệm sinh hóa",
