@@ -251,8 +251,10 @@ class SearchService:
             base_blocked=list(pipeline.review.blocked_assets),
         )
 
-    def search(self, query: str, brand_id: str | None = None) -> dict:
-        return self.pipeline.search(query, brand_id=brand_id, with_similarity=True)
+    def search(self, query: str, brand_id: str | None = None, branch_scores: bool = False) -> dict:
+        return self.pipeline.search(
+            query, brand_id=brand_id, with_similarity=True, with_branch_scores=branch_scores
+        )
 
     def search_drugs(
         self,

@@ -136,3 +136,24 @@ def test_service_ranks_all_entities_of_shared_image_without_mutating_state() -> 
     res = srv.search_similar(B1)
     assert res is not None
     assert {p["entity_id"] for p in res["products"]} == {"e1", "e2"}
+
+
+def test_image_cosines_are_given_when_a_result_is_opened(client) -> None:
+    asked: list[tuple] = []
+
+    def image_similarity(query: str, asset_ids: list[str]) -> dict:
+        asked.append((query, asset_ids))
+        return {a: 0.12 for a in asset_ids}
+
+    app.state.search.pipeline.image_similarity = image_similarity
+    response = client.post(
+        "/api/v1/search/similarity", json={"query": " siro ho ", "asset_ids": [A1, B1]}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"image": {A1: 0.12, B1: 0.12}}
+    assert asked == [("siro ho", [A1, B1])]
+    # A page of results, not the whole collection.
+    for asset_ids in ([], [A1] * 51):
+        body = {"query": "x", "asset_ids": asset_ids}
+        assert client.post("/api/v1/search/similarity", json=body).status_code == 422

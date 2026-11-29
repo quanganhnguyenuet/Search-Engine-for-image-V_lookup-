@@ -163,7 +163,8 @@ def test_multi_hop_trace_reports_evidence_and_ranking_scores():
         def encode(self, _):
             return DENSE[:1]
 
-    response = SearchPipeline(graph, DENSE, Encoder(), client, "test").search(query)
+    pipe = SearchPipeline(graph, DENSE, Encoder(), client, "test")
+    response = pipe.search(query, with_branch_scores=True)
     trace = response["trace"]
     assert trace["relation"] == "MADE_BY" and trace["status"] == "expanded"
     assert trace["origins"][0]["id"] == "kraken"
@@ -182,6 +183,20 @@ def test_multi_hop_trace_reports_evidence_and_ranking_scores():
     assert hit["scores"]["graph"] == 1.0
     assert hit["scores"]["img"] is None and trace["channels"]["img"] == "inactive"
     assert hit["score"] == hit["scores"]["rrf"] + hit["scores"]["graph"]
+
+    # By default the branches are not replayed: same results, one request fewer.
+    def replayed(*_, **__):
+        raise AssertionError("query_batch_points is only for the trace")
+
+    client.query_batch_points = replayed
+    plain = pipe.search(query)
+    assert [h["asset_id"] for h in plain["results"]] == [h["asset_id"] for h in response["results"]]
+    assert plain["results"][0]["score"] == hit["score"]
+    assert plain["results"][0]["scores"]["dense"] is None
+    for name in ("dense", "sparse", "graph_prefetch"):
+        assert plain["trace"]["channels"][name] == "not_requested"
+    assert plain["trace"]["channels"]["graph"] == "ready"
+    assert "qdrant_with_trace" not in plain["timings"]
 
 
 def test_review_collapses_already_indexed_aliases_and_blocks_rejected_images():
@@ -516,3 +531,34 @@ def test_product_ranking_puts_graph_targets_first():
     out = p._rank_products(Plan(hops=["mx3"]), request, products=10, per_product=3)
     # A relation query shows only its targets.
     assert [hit.payload["asset_id"] for hit in out] == ["t1"]
+
+
+def test_similarity_encodes_no_image_query_the_search_did_not_need():
+    from types import SimpleNamespace as NS
+
+    calls = []
+
+    def encode(texts):
+        calls.append(texts)
+        return np.array([[0.0, 1.0]], dtype=np.float32)
+
+    p = pipeline()
+    p.image_encoder = NS(encode=encode)
+    p.fusion = NS(
+        row={"a": 0, "b": 1},
+        doc=np.array([[1.0, 0.0], [0.6, 0.8]], dtype=np.float32),
+        img=np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float32),
+    )
+    hits = [{"asset_id": "a"}, {"asset_id": "b"}]
+    p._attach_similarity("q", np.array([1.0, 0.0], dtype=np.float32), None, hits)
+    assert not calls
+    assert [h["similarity"] for h in hits] == [
+        {"text": 1.0, "image": None},
+        {"text": 0.6, "image": None},
+    ]
+    # A search that used visual fusion already has the vector.
+    p._attach_similarity("q", np.array([1.0, 0.0], dtype=np.float32), np.array([0.0, 1.0]), hits)
+    assert not calls and [h["similarity"]["image"] for h in hits] == [1.0, 0.0]
+    # Asked for later, when someone opens a result.
+    assert p.image_similarity("q", ["a", "b", "gone"]) == {"a": 1.0, "b": 0.0, "gone": None}
+    assert calls == [["q"]]

@@ -17,7 +17,8 @@ export const thumbnailOf = (url: string) => `${url}?w=480`;
 export type Similarity = {
   /** bge-m3: query vs the description text that was embedded. */
   text: number;
-  /** SigLIP2: query text vs the image itself. */
+  /** SigLIP2: query text vs the image itself. Null until asked for (fetchImageSimilarity) unless
+   * the search itself needed it. */
   image: number | null;
 };
 
@@ -115,7 +116,8 @@ export type SearchTrace = {
     | "unsupported_relation"
     | "category"
     | "content";
-  channels: Record<Exclude<keyof SearchScores, "rrf">, "ready" | "inactive" | "unavailable">;
+  /** "not_requested": the branch ran, its per-image scores were not fetched (withBranchScores). */
+  channels: Record<Exclude<keyof SearchScores, "rrf">, "ready" | "inactive" | "unavailable" | "not_requested">;
 };
 
 export type ClarificationOption = { entity_id: string; name: string };
@@ -232,11 +234,16 @@ export async function searchSimilar(assetId: string, signal?: AbortSignal): Prom
   return imageResult(response);
 }
 
-export async function searchText(query: string, signal?: AbortSignal): Promise<SearchResponse> {
+export async function searchText(
+  query: string,
+  signal?: AbortSignal,
+  /** Also replays each retrieval branch for the technical trace: slower, same results. */
+  withBranchScores = false,
+): Promise<SearchResponse> {
   const response = await authFetch(`${API_URL}/api/v1/search/text`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify(withBranchScores ? { query, branch_scores: true } : { query }),
     signal,
   });
   if (!response.ok) {
@@ -244,4 +251,40 @@ export async function searchText(query: string, signal?: AbortSignal): Promise<S
     throw new Error(body?.error?.message ?? `API trả về mã ${response.status}`);
   }
   return response.json();
+}
+
+/** SigLIP2 cosines of the query against some results; a search leaves them out. */
+export async function fetchImageSimilarity(
+  query: string,
+  assetIds: string[],
+  signal?: AbortSignal,
+): Promise<Record<string, number | null>> {
+  const response = await authFetch(`${API_URL}/api/v1/search/similarity`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, asset_ids: assetIds }),
+    signal,
+  });
+  if (!response.ok) throw new Error(`API trả về mã ${response.status}`);
+  return (await response.json()).image;
+}
+
+/** ``data`` with the branch scores of a repeat of the same search, matched by image: the
+ * results on the page stay as they are. */
+export function withBranchScores(data: SearchResponse, traced: SearchResponse | null): SearchResponse {
+  const scores = new Map(traced?.results.map((hit) => [hit.asset_id, hit.scores]));
+  const channels = { ...data.trace.channels };
+  for (const name of ["dense", "sparse", "graph_prefetch"] as const) {
+    if (channels[name] === "not_requested") channels[name] = traced ? traced.trace.channels[name] : "unavailable";
+  }
+  return {
+    ...data,
+    trace: { ...data.trace, channels },
+    results: data.results.map((hit) => {
+      const found = scores.get(hit.asset_id);
+      return found
+        ? { ...hit, scores: { ...hit.scores, dense: found.dense, sparse: found.sparse, graph_prefetch: found.graph_prefetch } }
+        : hit;
+    }),
+  };
 }

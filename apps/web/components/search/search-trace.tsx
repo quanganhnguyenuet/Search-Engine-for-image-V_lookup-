@@ -43,13 +43,24 @@ export const CHANNELS = [
   ["img", "Ảnh"],
 ] as const;
 
-export function SearchTracePanel({ data }: { data: SearchResponse }) {
+export function SearchTracePanel({
+  data,
+  onNeedBranchScores,
+}: {
+  data: SearchResponse;
+  /** Called when the panel opens: the search leaves the per-branch scores out. */
+  onNeedBranchScores: () => void;
+}) {
   const { trace, results } = data;
   const labels = new Map([...trace.origins, ...trace.targets].map(({ id, label }) => [id, label]));
   const names = new Map((trace.category?.categories ?? []).map(({ id, label }) => [id, label]));
 
   return (
-    <details key={data.query} className="rounded-lg border bg-surface text-sm">
+    <details
+      key={data.query}
+      className="rounded-lg border bg-surface text-sm"
+      onToggle={(event) => event.currentTarget.open && onNeedBranchScores()}
+    >
       <summary className="cursor-pointer px-4 py-3 font-medium focus-visible:outline-brand">
         Chi tiết kỹ thuật: {STATUS[trace.status]}
       </summary>
@@ -230,6 +241,7 @@ function EdgeList({ title, edges, labels }: {
 export function formatScore(value: SearchScores[keyof SearchScores], status: SearchTrace["channels"]["dense"]) {
   if (value === null) {
     if (status === "inactive") return "Chưa chạy";
+    if (status === "not_requested") return "Đang tải…";
     return status === "unavailable" ? "Không lấy được điểm" : "Ngoài danh sách nhánh";
   }
   if (typeof value === "number") return value.toFixed(4);

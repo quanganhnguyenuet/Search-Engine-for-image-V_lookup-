@@ -1379,10 +1379,13 @@ class SearchPipeline:
         scope: frozenset[str] | None = None,
         products: int = 10,
         per_product: int = 3,
+        with_branch_scores: bool = False,
     ) -> dict:
         """Run the one search path. ``with_similarity`` adds the exact query-to-result cosines
-        (``hit["similarity"]``) for display; it costs one SigLIP2 text encode when the query did
-        not already need it, so offline evaluation leaves it off.
+        (``hit["similarity"]``) for display: the text one always, the image one only when the
+        query already needed the SigLIP2 vector (else ``image_similarity`` gives it later).
+        ``with_branch_scores`` replays each prefetch channel to show its scores and ranks in
+        the trace: a second request that no result depends on.
 
         ``scope`` (canonical entity ids) limits the search to those products, for a section of
         the catalogue such as medicines. The ranking is then by product: up to ``products`` of
@@ -1477,9 +1480,13 @@ class SearchPipeline:
                 timings["embed_image"] = _ms(tick)
             tie_score = self._doc_tie_scorer(vector)
             tick = time.perf_counter()
-            # Fetch the independent diagnostics concurrently with the existing ranker.
+            # The diagnostics, when asked for, run beside the ranker.
             with ThreadPoolExecutor(max_workers=1) as executor:
-                pending = executor.submit(branch_scores, self.client, self.collection, request)
+                pending = (
+                    executor.submit(branch_scores, self.client, self.collection, request)
+                    if with_branch_scores
+                    else None
+                )
                 if scope is None:
                     points = self._rank(
                         plan, grouped, request, use_fusion=use_fusion, tie_score=tie_score
@@ -1489,11 +1496,13 @@ class SearchPipeline:
                         plan, request, products, per_product, tie_score=tie_score
                     )
                 timings["qdrant"] = _ms(tick)
-                try:
-                    scores = pending.result()
-                except ApiException:
-                    scores = {}
-                timings["qdrant_with_trace"] = _ms(tick)
+                scores: dict = {}
+                if pending is not None:
+                    try:
+                        scores = pending.result()
+                    except ApiException:
+                        scores = {}
+                    timings["qdrant_with_trace"] = _ms(tick)
             img_scores_by_asset: dict[str, float] = {}
             if use_fusion and img_vector is not None:
                 points, img_scores_by_asset = self._fuse_visual(
@@ -1508,7 +1517,10 @@ class SearchPipeline:
                 )
             for name in ("dense", "sparse", "graph_prefetch"):
                 if name != "graph_prefetch" or (boosts.targets() and boosts.graph_prefetch):
-                    channels[name] = "ready" if name in scores else "unavailable"
+                    if not with_branch_scores:
+                        channels[name] = "not_requested"
+                    else:
+                        channels[name] = "ready" if name in scores else "unavailable"
             channels["graph"] = "ready" if boosts.targets() or boosts.anchors else "inactive"
             category_on = bool(boosts.categories or boosts.tiers)
             channels["category"] = "ready" if category_on else "inactive"
@@ -1584,12 +1596,11 @@ class SearchPipeline:
         self, query: str, text_vector: np.ndarray, img_vector: np.ndarray | None, hits: list[dict]
     ) -> None:
         """Exact cosines of the query against every hit, from the in-memory doc and image
-        matrices. Both sides are L2-normalised, so the dot product is the cosine. Without the
-        image artifacts (no fusion) nothing is attached."""
+        matrices. Both sides are L2-normalised, so the dot product is the cosine. The image
+        cosine needs the query's SigLIP2 vector: only the one fusion already made is used.
+        Without the image artifacts (no fusion) nothing is attached."""
         if self.fusion is None:
             return
-        if img_vector is None and self.image_encoder is not None:
-            img_vector = self.image_encoder.encode([query])[0]
         for hit in hits:
             row = self.fusion.row.get(hit["asset_id"])
             if row is None:
@@ -1602,6 +1613,18 @@ class SearchPipeline:
                     else None
                 ),
             }
+
+    def image_similarity(self, query: str, asset_ids: list[str]) -> dict[str, float | None]:
+        """The SigLIP2 cosine of the query against each image, None for an image without a
+        vector. Asked for when a result is opened, not on every search."""
+        if self.fusion is None or self.image_encoder is None:
+            return dict.fromkeys(asset_ids)
+        vector = self.image_encoder.encode([query])[0]
+        rows = {asset_id: self.fusion.row.get(asset_id) for asset_id in asset_ids}
+        return {
+            asset_id: None if row is None else round(float(self.fusion.img[row] @ vector), 4)
+            for asset_id, row in rows.items()
+        }
 
     def _doc_tie_scorer(self, text_vector: np.ndarray | None) -> Callable[[object], float] | None:
         """Exact query-to-doc cosine for breaking RRF ties deterministically, when available."""

@@ -9,6 +9,7 @@ import { CHANNELS, formatScore, STATUS } from "@/components/search/search-trace"
 import { useSubgraph } from "@/lib/graph";
 import {
   API_URL,
+  fetchImageSimilarity,
   type ImageSearchResponse,
   isImageResponse,
   isSupplement,
@@ -27,7 +28,34 @@ type Props = {
   onClose: () => void;
   /** Starts a search for images that look like this one. */
   onSimilar?: (hit: SearchHit) => void;
+  /** Text search: called when the ranking scores are opened. */
+  onNeedBranchScores?: () => void;
 };
+
+/** Query-to-image cosines of a text search, fetched when a result is first opened. */
+type ImageCosines = { query: string; values: Record<string, number | null> | null };
+
+function useImageCosines(data: Props["data"], open: boolean): ImageCosines | null {
+  const text = isImageResponse(data) ? null : data;
+  const query = text?.query;
+  const missing = text?.results.filter((hit) => hit.similarity?.image === null).map((hit) => hit.asset_id) ?? [];
+  const wanted = missing.join(" ");
+  const [loaded, setLoaded] = useState<ImageCosines | null>(null);
+  const done = loaded !== null && loaded.query === query;
+
+  useEffect(() => {
+    if (!open || !query || !wanted || done) return;
+    const controller = new AbortController();
+    fetchImageSimilarity(query, wanted.split(" "), controller.signal)
+      .then((values) => setLoaded({ query, values }))
+      .catch(() => {
+        if (!controller.signal.aborted) setLoaded({ query, values: null });
+      });
+    return () => controller.abort();
+  }, [open, query, wanted, done]);
+
+  return done ? loaded : null;
+}
 
 /** The original image. The grid's thumbnail (already cached) stands in until it has loaded. */
 export function FullImage({ url, alt }: { url: string; alt: string }) {
@@ -59,9 +87,10 @@ export function FullImage({ url, alt }: { url: string; alt: string }) {
   );
 }
 
-export function ImageDetail({ data, queryImage, index, onIndex, onClose, onSimilar }: Props) {
+export function ImageDetail({ data, queryImage, index, onIndex, onClose, onSimilar, onNeedBranchScores }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const open = index !== null;
+  const cosines = useImageCosines(data, open);
 
   useEffect(() => {
     const element = dialog.current;
@@ -137,7 +166,7 @@ export function ImageDetail({ data, queryImage, index, onIndex, onClose, onSimil
                 </DetailBody>
               ) : (
                 <DetailBody key={hit.asset_id} hit={hit} rank={index + 1}>
-                  <TextMatch data={data} hit={hit} />
+                  <TextMatch data={data} hit={hit} cosines={cosines} onNeedBranchScores={onNeedBranchScores} />
                 </DetailBody>
               )}
             </div>
@@ -178,8 +207,19 @@ function ImageMatch({
   );
 }
 
-function TextMatch({ data, hit }: { data: SearchResponse; hit: SearchHit }) {
+function TextMatch({
+  data,
+  hit,
+  cosines,
+  onNeedBranchScores,
+}: {
+  data: SearchResponse;
+  hit: SearchHit;
+  cosines: ImageCosines | null;
+  onNeedBranchScores?: () => void;
+}) {
   const { trace } = data;
+  const known = hit.similarity?.image ?? null;
   return (
     <>
       <Section title="Câu bạn đã tìm">
@@ -195,7 +235,8 @@ function TextMatch({ data, hit }: { data: SearchResponse; hit: SearchHit }) {
             <Meter
               label="Câu truy vấn ↔ ảnh"
               model="SigLIP2"
-              value={hit.similarity.image}
+              value={known ?? cosines?.values?.[hit.asset_id] ?? null}
+              pending={known === null && cosines === null}
               max={0.4}
               note="Thanh vẽ trên thang 0 đến 0,4 vì cosine văn bản–ảnh của SigLIP2 thường thấp."
             />
@@ -215,7 +256,7 @@ function TextMatch({ data, hit }: { data: SearchResponse; hit: SearchHit }) {
             API chưa trả cosine cho ảnh này. Khởi động lại API để nạp phiên bản mới.
           </p>
         )}
-        <ScoreBreakdown hit={hit} channels={trace.channels} />
+        <ScoreBreakdown hit={hit} channels={trace.channels} onOpen={onNeedBranchScores} />
       </Section>
     </>
   );
@@ -290,12 +331,15 @@ function Meter({
   value,
   max,
   note,
+  pending = false,
 }: {
   label: string;
   model: string;
   value: number | null;
   max: number;
   note?: string;
+  /** The value is being fetched. */
+  pending?: boolean;
 }) {
   const share = value === null ? 0 : Math.min(Math.max(value / max, 0), 1);
   return (
@@ -318,14 +362,29 @@ function Meter({
         <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${share * 100}%` }} />
       </div>
       {note && value !== null && <p className="text-xs text-muted-foreground">{note}</p>}
-      {value === null && <p className="text-xs text-muted-foreground">Không tính được cho câu này.</p>}
+      {value === null && (
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {pending ? "Đang tính…" : "Không tính được cho câu này."}
+        </p>
+      )}
     </div>
   );
 }
 
-function ScoreBreakdown({ hit, channels }: { hit: SearchHit; channels: SearchResponse["trace"]["channels"] }) {
+function ScoreBreakdown({
+  hit,
+  channels,
+  onOpen,
+}: {
+  hit: SearchHit;
+  channels: SearchResponse["trace"]["channels"];
+  onOpen?: () => void;
+}) {
   return (
-    <details className="rounded-md border px-3 py-2 text-sm">
+    <details
+      className="rounded-md border px-3 py-2 text-sm"
+      onToggle={(event) => event.currentTarget.open && onOpen?.()}
+    >
       <summary className="cursor-pointer font-medium">
         Điểm xếp hạng <span className="font-mono tabular-nums">{hit.score.toFixed(4)}</span>
       </summary>

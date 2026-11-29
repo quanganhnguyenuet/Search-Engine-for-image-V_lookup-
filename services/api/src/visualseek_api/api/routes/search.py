@@ -10,6 +10,8 @@ from visualseek_api.core.config import Settings, get_settings
 from visualseek_api.core.errors import ApplicationError
 from visualseek_api.schemas.search import (
     ImageSearchResponse,
+    SimilarityRequest,
+    SimilarityResponse,
     TextSearchRequest,
     TextSearchResponse,
 )
@@ -33,10 +35,24 @@ async def search_text(body: TextSearchRequest, request: Request) -> TextSearchRe
     service = loaded_service(request)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(
-        service.executor, service.search, body.query.strip(), body.brand_id
+        service.executor, service.search, body.query.strip(), body.brand_id, body.branch_scores
     )
     decorate(service, result["results"])
     return TextSearchResponse(**result)
+
+
+@router.post(
+    "/search/similarity",
+    response_model=SimilarityResponse,
+    summary="Query-to-image cosines of some results",
+)
+async def similarity(body: SimilarityRequest, request: Request) -> dict:
+    service = image_ready(request)
+    loop = asyncio.get_running_loop()
+    image = await loop.run_in_executor(
+        service.executor, service.pipeline.image_similarity, body.query.strip(), body.asset_ids
+    )
+    return {"image": image}
 
 
 def decorate(service: SearchService, hits: list[dict]) -> dict[str, str]:

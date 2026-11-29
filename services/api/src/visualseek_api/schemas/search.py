@@ -6,6 +6,19 @@ from pydantic import BaseModel, Field
 class TextSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=300)
     brand_id: str | None = Field(default=None, max_length=120)
+    # Replay each retrieval channel for the technical trace: a second Qdrant request.
+    branch_scores: bool = False
+
+
+class SimilarityRequest(BaseModel):
+    """The image cosines a text search leaves out, asked for when a result is opened."""
+
+    query: str = Field(min_length=1, max_length=300)
+    asset_ids: list[str] = Field(min_length=1, max_length=50)
+
+
+class SimilarityResponse(BaseModel):
+    image: dict[str, float | None]
 
 
 class RankedScore(BaseModel):
@@ -111,7 +124,7 @@ class SearchTrace(BaseModel):
         "category",
         "content",
     ]
-    channels: dict[str, Literal["ready", "inactive", "unavailable"]]
+    channels: dict[str, Literal["ready", "inactive", "unavailable", "not_requested"]]
 
 
 class Similarity(BaseModel):

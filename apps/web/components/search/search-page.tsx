@@ -31,6 +31,7 @@ import {
   searchText,
   shrinkImage,
   thumbnailOf,
+  withBranchScores,
 } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +78,24 @@ export function SearchPage() {
   const input = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const objectUrl = useRef<string | null>(null);
+
+  // The query whose branch scores are being fetched, so one opening asks only once.
+  const tracing = useRef<string | null>(null);
+
+  /** Fetches the per-branch scores of the results on the page, once someone wants to see them. */
+  const loadBranchScores = async (data: SearchResponse) => {
+    const waiting = Object.values(data.trace.channels).includes("not_requested");
+    if (!waiting || tracing.current === data.query) return;
+    tracing.current = data.query;
+    const traced = await searchText(data.query, undefined, true).catch(() => null);
+    tracing.current = null;
+    // Another search may have replaced the page meanwhile.
+    setState((current) =>
+      current.kind === "done" && current.data.query === data.query
+        ? { ...current, data: withBranchScores(current.data, traced) }
+        : current,
+    );
+  };
 
   /** Cancels the running search and returns the signal of the next one. */
   const begin = () => {
@@ -361,7 +380,7 @@ export function SearchPage() {
           {state.kind === "done" && (
             <>
               <Results data={state.data} onPick={run} onOpen={setOpenIndex} />
-              <SearchTracePanel data={state.data} />
+              <SearchTracePanel data={state.data} onNeedBranchScores={() => void loadBranchScores(state.data)} />
               <Timings stages={STAGES} timings={state.data.timings} clientMs={state.clientMs} />
               <ImageDetail
                 data={state.data}
@@ -369,6 +388,7 @@ export function SearchPage() {
                 onIndex={setOpenIndex}
                 onClose={() => setOpenIndex(null)}
                 onSimilar={similarTo}
+                onNeedBranchScores={() => void loadBranchScores(state.data)}
               />
             </>
           )}
