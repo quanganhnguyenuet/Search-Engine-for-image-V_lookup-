@@ -14,6 +14,7 @@ import { AccountBar } from "@/components/auth/account-bar";
 import { QueryGraph } from "@/components/graph/query-graph";
 import { Button } from "@/components/ui/button";
 import { ImageDetail } from "@/components/search/image-detail";
+import { SiteNav } from "@/components/site-nav";
 import { PlanChips } from "@/components/search/plan-chips";
 import { SearchIntro } from "@/components/search/search-intro";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -21,6 +22,7 @@ import { SearchTracePanel } from "@/components/search/search-trace";
 import {
   API_URL,
   type ImageSearchResponse,
+  isSupplement,
   type ProductMatch,
   type SearchHit,
   type SearchResponse,
@@ -212,7 +214,7 @@ export function SearchPage() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-5 px-4 py-4 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <button
           type="button"
           onClick={reset}
@@ -221,6 +223,7 @@ export function SearchPage() {
         >
           V-Lookup
         </button>
+        <SiteNav />
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           <ThemeToggle />
           <AccountBar />
@@ -489,6 +492,11 @@ function ResultGrid({
             </span>
             <span className="flex flex-1 flex-col gap-1 border-t p-3">
               <span className="line-clamp-2 text-sm font-medium leading-snug">{hit.entity_names.join(" · ")}</span>
+              {isSupplement(hit) && (
+                <span className="w-fit rounded border border-warn/40 bg-warn-soft px-1.5 text-xs">
+                  Xếp nhóm thực phẩm chức năng
+                </span>
+              )}
               <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 {hit.domain && <span className="truncate">{hit.domain.replace(/^www\./, "")}</span>}
                 {badge?.(hit) && <span className="shrink-0 font-mono tabular-nums">{badge(hit)}</span>}

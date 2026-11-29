@@ -1,3 +1,4 @@
+import { SOURCE_LABEL } from "@/lib/admin";
 import { relationLabel } from "@/lib/search";
 import type { SearchResponse, SearchScores, SearchTrace, TraceEdge } from "@/lib/search";
 
@@ -217,7 +218,7 @@ function EdgeList({ title, edges, labels }: {
             <p className="text-muted-foreground">
               {edge.reviewed ? "Đã duyệt" : "Chưa duyệt"}
               {edge.confidence !== null && <> · confidence {edge.confidence.toFixed(2)}</>}
-              {edge.source && <> · nguồn suy ra {edge.source}</>}
+              {edge.source && <> · nguồn {SOURCE_LABEL[edge.source] ?? edge.source}</>}
             </p>
           </li>
         ))}

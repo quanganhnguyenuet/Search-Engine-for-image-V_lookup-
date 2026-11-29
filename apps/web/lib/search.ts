@@ -6,6 +6,10 @@ export const API_URL = (
   (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000")
 ).replace(/\/$/, "");
 
+/** A hit the catalogue files as a food supplement. The filing is the system's, often a model's, so
+ * the page says whose classification it is. */
+export const isSupplement = (hit: { categories?: string[] }) => hit.categories?.includes("drug.supplement") ?? false;
+
 /** The API's small WebP copy of an image, for grids. The same URL without it is the original. */
 export const thumbnailOf = (url: string) => `${url}?w=480`;
 

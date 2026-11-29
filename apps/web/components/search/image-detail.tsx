@@ -11,6 +11,7 @@ import {
   API_URL,
   type ImageSearchResponse,
   isImageResponse,
+  isSupplement,
   type SearchHit,
   type SearchResponse,
   thumbnailOf,
@@ -29,7 +30,7 @@ type Props = {
 };
 
 /** The original image. The grid's thumbnail (already cached) stands in until it has loaded. */
-function FullImage({ url, alt }: { url: string; alt: string }) {
+export function FullImage({ url, alt }: { url: string; alt: string }) {
   const image = useRef<HTMLImageElement>(null);
   const [settled, setSettled] = useState(false);
 
@@ -245,6 +246,13 @@ function DetailBody({ hit, rank, children }: { hit: SearchHit; rank: number; chi
         </p>
       </div>
 
+      {isSupplement(hit) && (
+        <p role="note" className="max-w-[70ch] rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
+          Hệ thống xếp sản phẩm này vào nhóm thực phẩm chức năng. Thực phẩm chức năng không phải là thuốc và không
+          thay thế thuốc chữa bệnh. Hãy kiểm tra trên bao bì.
+        </p>
+      )}
+
       <Section title="Mô tả sản phẩm">
         <Description text={hit.description} fallbackTitle={hit.page_title} />
         {(hit.categories?.length ?? 0) > 0 && (
@@ -342,7 +350,7 @@ function ScoreBreakdown({ hit, channels }: { hit: SearchHit; channels: SearchRes
 }
 
 /** The text that was embedded is "Sản phẩm: …\nTrang: title | snippet…": show it as labelled rows. */
-function Description({ text, fallbackTitle }: { text?: string | null; fallbackTitle?: string | null }) {
+export function Description({ text, fallbackTitle }: { text?: string | null; fallbackTitle?: string | null }) {
   const [expanded, setExpanded] = useState(false);
   if (!text) {
     return (
