@@ -69,6 +69,21 @@ if ($Tunnel -ne "none" -and -not (Get-Command cloudflared -ErrorAction SilentlyC
     throw "cloudflared is not installed. Install it, open a new terminal and run this again."
 }
 
+# --- Qdrant ------------------------------------------------------------------------------
+# With a local QDRANT_URL in .env the vector store is the compose service: start it first.
+$envFile = Join-Path $root ".env"
+if ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^QDRANT_URL=http://(127\.0\.0\.1|localhost):6333' -Quiet)) {
+    $qdrantUrl = "http://127.0.0.1:6333/readyz"
+    if ((Get-HttpStatus $qdrantUrl) -ne 200) {
+        Write-Host "Starting the local Qdrant container..."
+        Push-Location $root
+        try { & docker compose up -d qdrant } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { throw "Could not start Qdrant. Is Docker Desktop running?" }
+        Wait-HttpOk $qdrantUrl 120 "Qdrant"
+    }
+    Write-Host "  ok  local Qdrant is ready"
+}
+
 # --- API ---------------------------------------------------------------------------------
 if ((Get-HttpStatus "$apiUrl/api/v1/health") -eq 200) {
     Write-Host "API is already running on :8000; reusing it."

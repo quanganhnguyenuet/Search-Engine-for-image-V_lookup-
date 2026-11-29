@@ -45,9 +45,14 @@ cd apps/web && npm ci && npm run dev
 
 ## Quick start (local search stack)
 
-The search API reads Qdrant Cloud (`QDRANT_URL` / `QDRANT_API_KEY` in `.env`) and the
-artifacts under `data/processed/products-v1/search`. Start the three parts in separate
-terminals from the repository root. The commands use the `product-ingest` venv.
+Startup commands for every way of running the system (Vietnamese):
+[docs/huong-dan-khoi-dong.md](docs/huong-dan-khoi-dong.md).
+
+The search API reads Qdrant (`QDRANT_URL` / `QDRANT_API_KEY` in `.env`) and the artifacts under
+`data/processed/products-v1/search`. Since 2026-11-29 Qdrant runs locally in Docker: start it first
+with `docker compose up -d qdrant` and set `QDRANT_URL=http://127.0.0.1:6333` with an empty key.
+Start the other parts in separate terminals from the repository root. The commands use the
+`product-ingest` venv.
 
 ```powershell
 # 1. API on :8000 (loads bge-m3 and SigLIP2, takes 1-2 minutes before it answers)
