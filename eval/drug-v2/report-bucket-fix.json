@@ -1,0 +1,148 @@
+{
+ "not_graded": [],
+ "bad_query": [],
+ "configs": {
+  "general_old": {
+   "expected_product": {
+    "queries": 8,
+    "hit@1": 1.0,
+    "hit@10": 1.0
+   },
+   "graded": {
+    "queries": 30,
+    "right": 2.667,
+    "precision": 0.605,
+    "wrong_use": 0.14,
+    "ndcg": 0.653
+   },
+   "graded:audience": {
+    "queries": 3,
+    "right": 0.667,
+    "precision": 0.204,
+    "wrong_use": 0.442,
+    "ndcg": 0.357
+   },
+   "graded:condition": {
+    "queries": 12,
+    "right": 3.583,
+    "precision": 0.711,
+    "wrong_use": 0.168,
+    "ndcg": 0.638
+   },
+   "graded:form": {
+    "queries": 3,
+    "right": 2.0,
+    "precision": 0.528,
+    "wrong_use": 0.056,
+    "ndcg": 0.638
+   },
+   "graded:ingredient": {
+    "queries": 5,
+    "right": 1.8,
+    "precision": 0.65,
+    "wrong_use": 0.0,
+    "ndcg": 0.738
+   },
+   "graded:multi_hop": {
+    "queries": 3,
+    "right": 1.667,
+    "precision": 0.5,
+    "wrong_use": 0.056,
+    "ndcg": 0.595
+   },
+   "graded:other_drug": {
+    "queries": 4,
+    "right": 3.75,
+    "precision": 0.671,
+    "wrong_use": 0.131,
+    "ndcg": 0.796
+   },
+   "no_answer": {
+    "queries": 4,
+    "clean": 0.0
+   }
+  },
+  "drug_medicine": {
+   "expected_product": {
+    "queries": 8,
+    "hit@1": 1.0,
+    "hit@10": 1.0
+   },
+   "graded": {
+    "queries": 30,
+    "right": 3.867,
+    "precision": 0.499,
+    "wrong_use": 0.082,
+    "ndcg": 0.788
+   },
+   "graded:audience": {
+    "queries": 3,
+    "right": 2.0,
+    "precision": 0.2,
+    "wrong_use": 0.467,
+    "ndcg": 0.69
+   },
+   "graded:condition": {
+    "queries": 12,
+    "right": 6.0,
+    "precision": 0.718,
+    "wrong_use": 0.081,
+    "ndcg": 0.897
+   },
+   "graded:form": {
+    "queries": 3,
+    "right": 2.333,
+    "precision": 0.233,
+    "wrong_use": 0.0,
+    "ndcg": 0.693
+   },
+   "graded:ingredient": {
+    "queries": 5,
+    "right": 2.2,
+    "precision": 0.38,
+    "wrong_use": 0.0,
+    "ndcg": 0.8
+   },
+   "graded:multi_hop": {
+    "queries": 3,
+    "right": 2.667,
+    "precision": 0.422,
+    "wrong_use": 0.0,
+    "ndcg": 0.675
+   },
+   "graded:other_drug": {
+    "queries": 4,
+    "right": 3.0,
+    "precision": 0.475,
+    "wrong_use": 0.025,
+    "ndcg": 0.65
+   },
+   "no_answer": {
+    "queries": 4,
+    "clean": 1.0
+   }
+  }
+ },
+ "drug_medicine minus general_old": {
+  "right": [
+   1.2,
+   0.5,
+   1.9
+  ],
+  "precision": [
+   -0.106,
+   -0.204,
+   -0.009
+  ],
+  "wrong_use": [
+   -0.058,
+   -0.113,
+   -0.01
+  ],
+  "ndcg": [
+   0.135,
+   0.03,
+   0.241
+  ]
+ }
+}

@@ -22,6 +22,18 @@
 
 ## 2. Lỗi do code, không do AI gắn nhãn
 
+> **Đã sửa chiều 29/11** (trừ dòng "co thắt phế quản", giữ nguyên vì không sai rõ ràng). Chi tiết số đo ở
+> [README của drug-v2](../eval/drug-v2/README.md).
+>
+> **Đính chính:** bản đầu của mục này ghi 8/10 thẻ "khớp mà sai công dụng" là do code. Số đúng là **6/10**.
+> Atropin và Tinidaz vào nhóm "dạ dày" vì trang nguồn ghi "viêm loét dạ dày", còn Lexapro vì chính mô hình
+> ghi "mất ngủ". Ba thẻ này (và Hoạt huyết thông mạch Đại Bắc) là lỗi dữ liệu, **vẫn còn**.
+>
+> **Pamisol giờ lộ rõ hơn:** sau khi sửa, câu "thuốc đau đầu" còn ít đích hơn nên Pamisol (ghi nhầm là
+> paracetamol) được hiện ở nhóm khớp. Phải sửa trong /admin trước demo.
+>
+> Nguyên nhân của Miracel khác với mô tả bên dưới: bước **nạp đồ thị** rút "ung thư dạ dày" thành "dạ dày".
+
 **Quy tắc gộp công dụng** (`PURPOSE_RULES` trong `enrichment.py`) đưa thuốc vào nhóm sai nghĩa:
 
 | Quy tắc | Hậu quả |
@@ -35,8 +47,8 @@
 **Khớp câu hỏi theo bệnh** (`condition.py`): "dạ dày" khớp cả nhãn "**ung thư** dạ dày", nên thuốc hóa trị
 Miracel hiện cho "trào ngược dạ dày" và "cùng bệnh với Famotidin".
 
-Theo điểm drug-v2, **8/10 thẻ "khớp" mà sai công dụng** đến từ hai lỗi code này (Atropin, Tinidaz, Triamcinolone,
-Telmisartan, Lexapro, Povidone, Miracel ×2). Sửa code xong là hết, không cần gắn nhãn lại.
+Theo điểm drug-v2, **6/10 thẻ "khớp" mà sai công dụng** đến từ lỗi code (Triamcinolone, Telmisartan, Glycos,
+Povidone, Miracel ×2).
 
 ## 3. Gộp nhầm ảnh hoặc trang nguồn
 

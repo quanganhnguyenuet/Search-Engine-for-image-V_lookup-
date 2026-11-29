@@ -150,3 +150,58 @@ Phân tích **làm sau khi xem điểm** (không định trước, chỉ để h
   35/152 (23 %), sai công dụng 16. Chỉ 14/30 câu có thẻ khớp.
 - Câu có đối tượng (trẻ em, bà bầu): 15/30 thẻ sai công dụng, so với 11/227 ở các câu còn lại.
 - Không bên nào có thẻ đúng: d11 (táo bón), d12 (mất ngủ), d25 (hạ sốt cho trẻ em).
+
+## Sau khi sửa quy tắc gộp công dụng (29/11, điểm dev)
+
+Sửa: bỏ các quy tắc gộp sai nghĩa ("giảm đau" thành "hạ sốt", "hạ đường huyết" thành "tiểu đường",
+"lo âu/động kinh/trầm cảm" thành "an thần", "nhiễm khuẩn" của thuốc sát khuẩn thành "kháng sinh"),
+nhãn ung thư không còn vào nhóm của cơ quan, và dọn 30 nhãn nhóm đã ghi sẵn trong
+`graph/entity_categories.json` (`scripts/prune_purpose_buckets.py`). Bản sửa được thiết kế **sau khi
+xem điểm bộ này**, nên mọi số đo dưới đây là điểm dev.
+
+**Đo ở tầng không dao động** (đích mà đồ thị chọn cho từng câu): bỏ 22 đích trên 6 câu, không thêm
+đích nào. Trong các đích đã có điểm: 7 sai công dụng, 3 không liên quan, 0 đúng.
+
+**Thẻ trình bày là khớp** (một lượt gom, `pool-bucket-fix.jsonl`):
+
+| | Gốc | Sau sửa |
+| --- | --- | --- |
+| Thẻ khớp | 105 | 102 |
+| Đúng | 78 | 78 |
+| Sai công dụng | 10 | 4 |
+| Chưa chấm | 0 | 6 |
+
+Còn lại 4 thẻ sai công dụng đã biết (Atropin, Tinidaz, Lexapro, Hoạt huyết thông mạch Đại Bắc) là lỗi
+dữ liệu.
+
+**Chấm bổ sung (29/11, khoảng 15:56 và 16:00):** 15 thẻ mới được người chấm, **không có đề xuất của
+Claude** (Claude có nêu trước rằng Pamisol là pamidronat bị ghi nhầm). Không điểm cũ nào bị đổi. Sau
+khi chấm: thẻ khớp đúng 82/102 (80 %, gốc 78/105 là 74 %), khớp mà sai công dụng 4 (gốc 10). Trên cả
+danh sách, thẻ sai công dụng 20 (gốc 26). **14 trong 20 thẻ đó thuộc 3 câu có đối tượng** (trẻ em, bà
+bầu), mà bản sửa này không nhắm tới.
+
+Mục thuốc, sau sửa so với gốc, cùng bộ điểm, mỗi bên một lượt gom (`report-bucket-fix.json`):
+
+| Chỉ số (30 câu) | Gốc | Sau sửa | Chênh [CI 95 %] |
+| --- | --- | --- | --- |
+| Số thuốc đúng mỗi câu | 3,767 | 3,867 | +0,100 [−0,033; +0,300] |
+| Tỉ lệ đúng trên số hiển thị | 0,479 | 0,499 | +0,021 [0,000; +0,045] |
+| Tỉ lệ sai công dụng | 0,104 | 0,082 | −0,022 [−0,045; −0,003] |
+| nDCG | 0,777 | 0,788 | +0,011 [−0,005; +0,031] |
+
+nDCG của gốc ở bảng này (0,777) thấp hơn bảng điểm gốc (0,784): thứ hạng lý tưởng tính trên **mọi**
+thẻ đã chấm của câu, nên chấm thêm thẻ đúng làm nó đổi. Các chỉ số khác của điểm gốc không đổi.
+
+Hồi quy: silver (222 câu) giống hệt; các cấu hình đang phục vụ của category (P@10 0,875) và
+descriptive (nDCG fusion 0,7843) không đổi; chỉ số hops-v1 không đổi (h19 đổi 2 ảnh). hops-v2-holdout
+không được chạy.
+
+## ⚠️ Kết quả search thuốc không ổn định
+
+Hai lượt gom trên **cùng code và dữ liệu** khác nhau ở 25/84 lượt kết quả. Cùng một câu hỏi hai lần
+trong một tiến trình cũng khác nhau. Nguyên nhân quan sát được: lời gọi `query_points_groups` của
+Qdrant đổi thứ tự giữa các điểm **bằng điểm nhau** (điểm RRF hay trùng). Khác biệt thấy được ở phần
+dưới danh sách, đôi khi cả hạng 1: câu d37 đúng hạng 1 ở 19/20 lần. Vì vậy:
+
+- Con số 7/8 hạng 1 của điểm gốc là một lần hiếm; không được coi 7/8 → 8/8 là cải thiện.
+- Các chỉ số tính trên cả danh sách (gồm thẻ "gần giống") là **một mẫu**, chạy lại sẽ khác.

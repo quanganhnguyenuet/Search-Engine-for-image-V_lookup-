@@ -135,10 +135,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8015)
     parser.add_argument("--judge", default="human-1")
+    parser.add_argument("--pool", type=Path, default=POOL, help="pool of a later run to grade")
     args = parser.parse_args()
     import uvicorn
 
-    uvicorn.run(create_app(args.judge), host="127.0.0.1", port=args.port, log_level="warning")
+    app = create_app(args.judge, args.pool)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

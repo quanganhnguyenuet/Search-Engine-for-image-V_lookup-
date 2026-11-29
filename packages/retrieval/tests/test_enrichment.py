@@ -295,6 +295,35 @@ def test_purpose_buckets_keep_cancer_out_of_organ_buckets():
     assert purpose_buckets(["ung thư dạ dày", "ung thư vú"]) == []
 
 
+def test_a_bucket_never_says_more_than_the_labels_do():
+    from visualseek_retrieval.enrichment import purpose_buckets
+
+    assert purpose_buckets(["giảm đau", "gây mê"]) == []
+    assert purpose_buckets(["giảm đau", "hạ sốt"]) == ["giảm đau hạ sốt"]
+    assert purpose_buckets(["hạ đường huyết"]) == []
+    assert purpose_buckets(["bệnh thận do đái tháo đường"]) == []
+    assert purpose_buckets(["đái tháo đường type 2"]) == ["tiểu đường"]
+    assert purpose_buckets(["trầm cảm", "rối loạn lo âu", "động kinh"]) == []
+    assert purpose_buckets(["khó ngủ", "mất ngủ"]) == ["an thần"]
+    assert "kháng sinh" not in purpose_buckets(["sát khuẩn", "nhiễm khuẩn"])
+    assert purpose_buckets(["nhiễm khuẩn"]) == ["kháng sinh"]
+
+
+def test_loading_gives_a_cancer_label_no_organ_bucket():
+    from visualseek_retrieval.enrichment import RelationIndex
+
+    graph = {"entities": [{"id": "drug", "name": "Docetaxel"}], "edges": []}
+    categories = {
+        "entities": {"drug": {"category": "drug.injection", "category_l1": "drug",
+                              "treats": ["ung thư dạ dày"], "source": "gemini"}},
+    }
+
+    index = RelationIndex.build(graph, categories, None)
+
+    labels = [index.nodes[v]["label"] for v in index.values_of("TREATS", ["drug"])]
+    assert labels == ["ung thư dạ dày"]
+
+
 def test_origin_province_is_kept_for_specialties_only():
     from visualseek_retrieval.enrichment import origin_allowed, place_scope
 

@@ -1117,12 +1117,6 @@
    "src": "0037d876-8eb1-4a59-af66-68afc93eee97"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0037d876-8eb1-4a59-af66-68afc93eee97"
-  },
-  {
    "dst": "purpose:khang-viem",
    "rel": "TREATS",
    "source": "gemini",
@@ -2079,12 +2073,6 @@
   },
   {
    "dst": "purpose:nam-da",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "00585923-e1b1-4c50-a79e-8733149a1393"
-  },
-  {
-   "dst": "purpose:khang-sinh",
    "rel": "TREATS",
    "source": "gemini",
    "src": "00585923-e1b1-4c50-a79e-8733149a1393"
@@ -3550,12 +3538,6 @@
    "src": "00925590-a536-4cae-955a-d2542909b20b"
   },
   {
-   "dst": "purpose:tieu-duong",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "00925590-a536-4cae-955a-d2542909b20b"
-  },
-  {
    "dst": "ingredient:glucose",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -4194,12 +4176,6 @@
   },
   {
    "dst": "purpose:gay-me",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "00ad2184-6b37-409b-a22f-52195a705ac8"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "00ad2184-6b37-409b-a22f-52195a705ac8"
@@ -5368,12 +5344,6 @@
   },
   {
    "dst": "purpose:giam-dau",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "00d5c1d2-e9b1-4633-b112-e76056fb3856"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "00d5c1d2-e9b1-4633-b112-e76056fb3856"
@@ -6617,12 +6587,6 @@
    "src": "01028ec7-e02e-4a31-aaff-c08bbc24a35e"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "01028ec7-e02e-4a31-aaff-c08bbc24a35e"
-  },
-  {
    "dst": "purpose:xuong-khop",
    "rel": "TREATS",
    "source": "gemini",
@@ -6752,12 +6716,6 @@
   },
   {
    "dst": "purpose:giam-dau",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "01064d1d-ee49-4882-9b94-0c80dfe230b8"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "01064d1d-ee49-4882-9b94-0c80dfe230b8"
@@ -7652,12 +7610,6 @@
    "src": "0122192f-ed36-499a-b627-97336526f98f"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0122192f-ed36-499a-b627-97336526f98f"
-  },
-  {
    "dst": "ingredient:benzydamin",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -8164,12 +8116,6 @@
   },
   {
    "dst": "purpose:co-giat-do-sot-cao",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0131a7d0-df58-4be2-aee0-de8d80acfa40"
-  },
-  {
-   "dst": "purpose:an-than",
    "rel": "TREATS",
    "source": "gemini",
    "src": "0131a7d0-df58-4be2-aee0-de8d80acfa40"
@@ -9250,12 +9196,6 @@
    "src": "01598eef-4d39-4d7e-9371-59d1b6dc09b0"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "01598eef-4d39-4d7e-9371-59d1b6dc09b0"
-  },
-  {
    "dst": "purpose:xuong-khop",
    "rel": "TREATS",
    "source": "gemini",
@@ -9455,12 +9395,6 @@
   },
   {
    "dst": "purpose:ho-long-dom",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0166eb10-4362-41c8-a426-91af08b01fc9"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "0166eb10-4362-41c8-a426-91af08b01fc9"
@@ -12832,12 +12766,6 @@
    "src": "01e6bfd9-43d9-4658-b883-4fdfbcc48955"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "01e6bfd9-43d9-4658-b883-4fdfbcc48955"
-  },
-  {
    "dst": "ingredient:nimesulide",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -12929,12 +12857,6 @@
   },
   {
    "dst": "purpose:khang-viem",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "01ead36c-1da1-4186-a817-dc8463a7fb05"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "01ead36c-1da1-4186-a817-dc8463a7fb05"
@@ -14905,12 +14827,6 @@
    "src": "022b244a-3850-476b-8836-71eb5713f58d"
   },
   {
-   "dst": "purpose:an-than",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "022b244a-3850-476b-8836-71eb5713f58d"
-  },
-  {
    "dst": "ingredient:gabapentin",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -16869,12 +16785,6 @@
    "src": "02639537-5ef3-4437-b9c3-707ababf0272"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "02639537-5ef3-4437-b9c3-707ababf0272"
-  },
-  {
    "dst": "ingredient:tinh-dau-bac-ha",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -18461,12 +18371,6 @@
    "src": "02ad2c35-24a7-4984-8f4d-eb5e79640824"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "02ad2c35-24a7-4984-8f4d-eb5e79640824"
-  },
-  {
    "dst": "place:hoa-ky",
    "rel": "ORIGIN",
    "source": "gemini",
@@ -18536,12 +18440,6 @@
   },
   {
    "dst": "purpose:dau-lung",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "02aecbc1-0e47-40c1-a688-2ee035df7ab4"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "02aecbc1-0e47-40c1-a688-2ee035df7ab4"
@@ -20342,12 +20240,6 @@
    "src": "02e75ca4-730f-4c9d-a15c-54304547bf2a"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "02e75ca4-730f-4c9d-a15c-54304547bf2a"
-  },
-  {
    "dst": "category:home.building_material",
    "rel": "IS_A",
    "src": "02e7e750-6bc0-429d-8377-475e4082f616"
@@ -20377,12 +20269,6 @@
   },
   {
    "dst": "purpose:giam-dau",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "02e8318b-2893-44e1-bef6-af91f4cdf045"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "02e8318b-2893-44e1-bef6-af91f4cdf045"
@@ -21213,12 +21099,6 @@
   },
   {
    "dst": "purpose:roi-loan-hoang-loan",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "030317f8-e008-43e2-adf0-ce33aaea7020"
-  },
-  {
-   "dst": "purpose:an-than",
    "rel": "TREATS",
    "source": "gemini",
    "src": "030317f8-e008-43e2-adf0-ce33aaea7020"
@@ -23531,12 +23411,6 @@
    "src": "03551a95-7f37-498a-b9fb-436132fcf065"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03551a95-7f37-498a-b9fb-436132fcf065"
-  },
-  {
    "dst": "purpose:khang-viem",
    "rel": "TREATS",
    "source": "gemini",
@@ -24156,12 +24030,6 @@
   },
   {
    "dst": "purpose:benh-tam-than",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "036b89c5-6ba0-45d3-88f2-e15141c01011"
-  },
-  {
-   "dst": "purpose:an-than",
    "rel": "TREATS",
    "source": "gemini",
    "src": "036b89c5-6ba0-45d3-88f2-e15141c01011"
@@ -26225,12 +26093,6 @@
    "src": "03afd87f-44f9-462a-9bc9-8f4af771de53"
   },
   {
-   "dst": "purpose:tieu-duong",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03afd87f-44f9-462a-9bc9-8f4af771de53"
-  },
-  {
    "dst": "ingredient:telmisartan",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -26904,12 +26766,6 @@
   },
   {
    "dst": "purpose:giam-dau",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03c62b10-78e7-44b9-baa5-8127e4b66d3f"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "03c62b10-78e7-44b9-baa5-8127e4b66d3f"
@@ -28037,12 +27893,6 @@
   },
   {
    "dst": "purpose:giam-dau",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03f6ddae-159d-4125-bab3-f109c60a0c1c"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "03f6ddae-159d-4125-bab3-f109c60a0c1c"
@@ -31210,12 +31060,6 @@
    "src": "04759db7-c267-4e2e-ad00-b5281e1b825f"
   },
   {
-   "dst": "purpose:an-than",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "04759db7-c267-4e2e-ad00-b5281e1b825f"
-  },
-  {
    "dst": "ingredient:paroxetin",
    "rel": "HAS_INGREDIENT",
    "source": "gemini",
@@ -31579,12 +31423,6 @@
    "src": "047c614d-ce69-4106-b710-4c14668a08a0"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "047c614d-ce69-4106-b710-4c14668a08a0"
-  },
-  {
    "dst": "category:food.packaged",
    "rel": "IS_A",
    "src": "047c6ee2-98aa-4654-bf0c-b4c752b51387"
@@ -31852,12 +31690,6 @@
   },
   {
    "dst": "purpose:giam-dau-do-co-that",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "048b4b8b-c9b4-42d3-9958-35972dde94d9"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "048b4b8b-c9b4-42d3-9958-35972dde94d9"
@@ -32202,12 +32034,6 @@
   },
   {
    "dst": "purpose:khang-viem",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0db57146-f34a-4acb-9da5-e92b3c13a722"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
    "rel": "TREATS",
    "source": "gemini",
    "src": "0db57146-f34a-4acb-9da5-e92b3c13a722"
@@ -36184,12 +36010,6 @@
    "src": "0e209ffb-50b7-4c17-b690-9621a515b733"
   },
   {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0e209ffb-50b7-4c17-b690-9621a515b733"
-  },
-  {
    "dst": "category:home.electrical",
    "rel": "IS_A",
    "src": "0e20c46f-7708-4d0a-bc0f-6cc25ebbe145"
@@ -37924,7 +37744,6 @@
    "treats": [
     "giảm đau",
     "chống viêm",
-    "giảm đau hạ sốt",
     "kháng viêm"
    ]
   },
@@ -39010,8 +38829,7 @@
     "sát khuẩn",
     "sát trùng",
     "nhiễm khuẩn",
-    "nấm da",
-    "kháng sinh"
+    "nấm da"
    ]
   },
   "00586804-45fc-439a-93e5-b7ba8c6d63d2": {
@@ -40743,8 +40561,7 @@
    "product_type": "Thuốc trị tiểu đường",
    "source": "gemini",
    "treats": [
-    "hạ đường huyết",
-    "tiểu đường"
+    "hạ đường huyết"
    ]
   },
   "00925715-ee06-4362-859d-a5cb5288911a": {
@@ -41495,8 +41312,7 @@
    "source": "gemini",
    "treats": [
     "giảm đau",
-    "gây mê",
-    "giảm đau hạ sốt"
+    "gây mê"
    ]
   },
   "00ad2d67-4f79-4a39-b3ba-144c28b814dc": {
@@ -42870,8 +42686,7 @@
    "treats": [
     "viêm da",
     "dị ứng",
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "00d79f33-e570-47e6-aab2-925c5099dfc9": {
@@ -44283,7 +44098,6 @@
     "kháng viêm",
     "viêm xương khớp",
     "thoái hoá khớp",
-    "giảm đau hạ sốt",
     "xương khớp"
    ]
   },
@@ -44456,8 +44270,7 @@
    "source": "gemini",
    "treats": [
     "gây tê",
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "01077dd0-016f-42e8-9282-0d38f2c0a9af": {
@@ -45469,8 +45282,7 @@
     "viêm họng",
     "viêm amidan",
     "nhiệt miệng",
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "01226992-a497-49bb-bded-c62f282f7bcd": {
@@ -46095,8 +45907,7 @@
    "target_audience": "trẻ em",
    "treats": [
     "động kinh",
-    "co giật do sốt cao",
-    "an thần"
+    "co giật do sốt cao"
    ]
   },
   "0131f97a-9247-4b24-9036-d21afc154be1": {
@@ -47337,7 +47148,6 @@
     "kháng viêm",
     "viêm xương khớp",
     "viêm khớp dạng thấp",
-    "giảm đau hạ sốt",
     "xương khớp"
    ]
   },
@@ -47638,8 +47448,7 @@
     "giảm đau rát họng",
     "khản tiếng",
     "viêm họng",
-    "ho long đờm",
-    "giảm đau hạ sốt"
+    "ho long đờm"
    ]
   },
   "0167c412-815b-400b-be73-1703771783eb": {
@@ -51500,8 +51309,7 @@
    "source": "gemini",
    "treats": [
     "giảm đau",
-    "kháng viêm",
-    "giảm đau hạ sốt"
+    "kháng viêm"
    ]
   },
   "01e8b47e-d8c6-4a82-9f63-0d4af3c08bca": {
@@ -51610,8 +51418,7 @@
    "source": "gemini",
    "treats": [
     "giảm đau",
-    "kháng viêm",
-    "giảm đau hạ sốt"
+    "kháng viêm"
    ]
   },
   "01ec4fed-a3f9-453e-8733-bea935ce25b9": {
@@ -53823,8 +53630,7 @@
    "source": "gemini",
    "treats": [
     "động kinh",
-    "đau dây thần kinh",
-    "an thần"
+    "đau dây thần kinh"
    ]
   },
   "022b4199-bba0-4a02-9af3-36b5cc3801fd": {
@@ -56036,8 +55842,7 @@
     "giảm đau rát họng",
     "dịu cơn ho",
     "làm ấm họng",
-    "sát trùng đường hô hấp",
-    "giảm đau hạ sốt"
+    "sát trùng đường hô hấp"
    ]
   },
   "0264aac3-2718-4c3b-941f-0ba9ff44ff20": {
@@ -58135,8 +57940,7 @@
    "source": "gemini",
    "treats": [
     "giảm đau",
-    "giảm sưng",
-    "giảm đau hạ sốt"
+    "giảm sưng"
    ]
   },
   "02ade31d-ed4d-4ce6-888d-1231dca247ee": {
@@ -58212,8 +58016,7 @@
     "giảm đau",
     "kháng viêm",
     "đau vai",
-    "đau lưng",
-    "giảm đau hạ sốt"
+    "đau lưng"
    ]
   },
   "02af0532-479a-4007-a0e7-3dcd48ca9d31": {
@@ -60227,8 +60030,7 @@
    "source": "gemini",
    "target_audience": "xe đạp",
    "treats": [
-    "giảm đau lưng",
-    "giảm đau hạ sốt"
+    "giảm đau lưng"
    ]
   },
   "02e7e750-6bc0-429d-8377-475e4082f616": {
@@ -60270,8 +60072,7 @@
    "product_type": "Thuốc giảm đau opioids",
    "source": "gemini",
    "treats": [
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "02e8496f-fddd-4b3b-a3d6-b8b773441c61": {
@@ -61244,8 +61045,7 @@
    "treats": [
     "trầm cảm",
     "rối loạn lo âu",
-    "rối loạn hoảng loạn",
-    "an thần"
+    "rối loạn hoảng loạn"
    ]
   },
   "0303a7e1-5056-4bc9-a458-188e59b376d1": {
@@ -63627,7 +63427,6 @@
     "giảm đau",
     "chống viêm",
     "bong gân",
-    "giảm đau hạ sốt",
     "kháng viêm"
    ]
   },
@@ -64385,8 +64184,7 @@
    "source": "gemini",
    "treats": [
     "rối loạn lo âu",
-    "bệnh tâm thần",
-    "an thần"
+    "bệnh tâm thần"
    ]
   },
   "036bca83-4003-4500-b99c-e456a67120b7": {
@@ -66686,8 +66484,7 @@
     "tăng huyết áp",
     "suy tim",
     "bệnh thận do đái tháo đường",
-    "hạ huyết áp",
-    "tiểu đường"
+    "hạ huyết áp"
    ]
   },
   "03b012e3-2432-4152-b5ed-e6d7cec2d931": {
@@ -67468,8 +67265,7 @@
    "source": "gemini",
    "treats": [
     "gây tê",
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "03c7a139-1221-4308-9bd6-820c3f5fe67d": {
@@ -69117,8 +68913,7 @@
    "product_type": "Thuốc giảm đau",
    "source": "gemini",
    "treats": [
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "03f70d1d-e232-4432-8da7-058c02b1ee2e": {
@@ -73077,8 +72872,7 @@
    "treats": [
     "trầm cảm",
     "rối loạn lo âu",
-    "rối loạn hoảng sợ",
-    "an thần"
+    "rối loạn hoảng sợ"
    ]
   },
   "0475af8d-9458-4cd6-a48d-b24c3e704659": {
@@ -73383,8 +73177,7 @@
    "source": "gemini",
    "treats": [
     "giảm đau cơ",
-    "giảm đau dây thần kinh",
-    "giảm đau hạ sốt"
+    "giảm đau dây thần kinh"
    ]
   },
   "047c6ee2-98aa-4654-bf0c-b4c752b51387": {
@@ -73767,8 +73560,7 @@
    "source": "human",
    "treats": [
     "chống co thắt",
-    "giảm đau do co thắt",
-    "giảm đau hạ sốt"
+    "giảm đau do co thắt"
    ]
   },
   "048b5a2d-c030-49cd-843d-91b36b832217": {
@@ -74250,8 +74042,7 @@
     "chống viêm",
     "giảm đau",
     "viêm khớp",
-    "kháng viêm",
-    "giảm đau hạ sốt"
+    "kháng viêm"
    ]
   },
   "0db5c1bc-00f1-40d6-9915-975bccaf474d": {
@@ -78395,8 +78186,7 @@
    "source": "gemini",
    "treats": [
     "truyền dịch",
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "giảm đau"
    ]
   },
   "0e20c46f-7708-4d0a-bc0f-6cc25ebbe145": {

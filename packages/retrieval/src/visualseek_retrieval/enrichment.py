@@ -31,7 +31,8 @@ PURPOSE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("đầy hơi chướng bụng", ("đầy hơi", "chướng bụng", "khó tiêu", "rối loạn tiêu hóa")),
     ("tiêu chảy", ("tiêu chảy", "đi ngoài", "bù nước và điện giải")),
     ("táo bón", ("táo bón", "nhuận tràng")),
-    ("giảm đau hạ sốt", ("giảm đau", "hạ sốt", "đau đầu", "đau răng", "đau bụng kinh")),
+    # "giảm đau" alone is not enough: opioids, anaesthetics and pain patches lower no fever.
+    ("giảm đau hạ sốt", ("hạ sốt", "đau đầu", "đau răng", "đau bụng kinh")),
     ("đau nửa đầu", ("đau nửa đầu", "migraine")),
     ("kháng sinh", ("kháng sinh", "nhiễm khuẩn", "nhiễm trùng")),
     ("kháng viêm", ("kháng viêm", "chống viêm", "viêm khớp", "thoái hóa khớp")),
@@ -39,10 +40,12 @@ PURPOSE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("dị ứng", ("chống dị ứng", "kháng dị ứng", "viêm mũi dị ứng", "mề đay", "kháng histamin")),
     ("hạ huyết áp", ("hạ huyết áp", "tăng huyết áp", "cao huyết áp")),
     ("hạ mỡ máu", ("hạ mỡ máu", "mỡ máu", "cholesterol", "rối loạn lipid máu")),
-    ("tiểu đường", ("tiểu đường", "đái tháo đường", "hạ đường huyết", "insulin")),
+    # Not "hạ đường huyết": it also names low blood sugar, which glucose is given for.
+    ("tiểu đường", ("tiểu đường", "đái tháo đường", "insulin")),
     ("hen suyễn", ("hen suyễn", "hen phế quản", "co thắt phế quản")),
     ("ho long đờm", ("trị ho", "giảm ho", "long đờm", "tiêu đờm", "viên ngậm ho", "siro ho")),
-    ("an thần", ("an thần", "mất ngủ", "chống trầm cảm", "lo âu", "động kinh")),
+    # Antidepressants, anxiolytics and antiepileptics are not sleep medicines.
+    ("an thần", ("an thần", "mất ngủ")),
     ("gút", ("trị gút", "bệnh gút", "gout", "hạ acid uric")),
     ("tẩy giun", ("tẩy giun", "giun sán", "ký sinh trùng")),
     ("ung thư", ("điều trị ung thư", "chống ung thư", "hóa trị")),
@@ -418,12 +421,18 @@ def canonical_material(raw: str) -> str:
 def purpose_buckets(labels: list[str]) -> list[str]:
     """Canonical PURPOSE_RULES labels that free-form purposes fall under ('viêm loét dạ dày'
     -> 'dạ dày'), so products labelled with different wordings share a TREATS node."""
+    surfaces = [surface(label) for label in labels]
+    # An antiseptic is no antibiotic, even where a page speaks of "nhiễm khuẩn".
+    antiseptic = any("sát khuẩn" in s or "sát trùng" in s for s in surfaces)
+    antiseptic = antiseptic and not any("kháng sinh" in s for s in surfaces)
     out: list[str] = []
-    for label in labels:
-        folded = surface(label)
-        for canonical in _match_rules(folded, PURPOSE_RULES, limit=4):
+    for folded in surfaces:
+        # In "bệnh thận do đái tháo đường" what follows "do" is the cause, not what is treated.
+        for canonical in _match_rules(folded.split(" do ")[0], PURPOSE_RULES, limit=4):
             # "ung thư dạ dày" is a cancer, not a stomach complaint: it keeps its own node.
             if "ung thư" in folded and canonical != "ung thư":
+                continue
+            if canonical == "kháng sinh" and antiseptic:
                 continue
             if canonical not in out:
                 out.append(canonical)
@@ -503,15 +512,6 @@ GENERIC_FITS_STOP = {
     "may anh",
     "may in",
 }
-
-
-def canonical_purpose(raw: str) -> str:
-    """Map synonymous medical indications or functional purposes to one canonical label."""
-    surf = surface(raw).strip()
-    if not surf:
-        return ""
-    matched = _match_rules(surf, PURPOSE_RULES, limit=1)
-    return matched[0] if matched else surf
 
 
 def canonical_fits_model(raw: str) -> str:
@@ -652,8 +652,9 @@ class RelationIndex:
             treats = list(info.get("treats") or ())
             if not treats and l1 in ("drug", "medical", "beauty", "household", "home", "agri"):
                 treats = _match_rules(combined_surf, PURPOSE_RULES, limit=3)
-            for item in treats:
-                canon_p = canonical_purpose(item)
+            # The labels and the shared buckets they fall under, by the same rules as the build.
+            for item in dict.fromkeys([*treats, *purpose_buckets(treats)]):
+                canon_p = surface(item).strip()
                 if canon_p and (nid := slug_id("purpose", canon_p)):
                     idx.add_edge(
                         "TREATS", eid, nid, canon_p, source=info.get("source", "inferred")

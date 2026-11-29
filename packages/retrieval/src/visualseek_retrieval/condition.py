@@ -36,6 +36,10 @@ FORMS = (
 # Names of the shared buckets ("giảm đau hạ sốt"). A bucket holds more than any phrase inside
 # its name, so it counts as an exact purpose only when the query says the whole name.
 BUCKET_NAMES = frozenset(surface(name) for name, _ in PURPOSE_RULES)
+# Buckets a complaint also reaches although its words alone put no product there: whoever asks
+# for a painkiller is served by the pain-and-fever drugs, while a drug that only eases pain
+# must not be filed under a name that says it lowers fever.
+QUERY_BUCKETS = {"giảm đau": "giảm đau hạ sốt"}
 # Words between "thuốc" and the complaint. Stripped one at a time, and only while the phrase
 # still does not match, so "giảm đau" stays whole.
 LEADING_WORDS = (
@@ -98,7 +102,8 @@ def match_purposes(phrase: str, purposes: dict[str, str]) -> list[list[str]]:
         return []
 
     def bucket_of(variant: str) -> set[str]:
-        wanted = {surface(bucket) for bucket in purpose_buckets([variant])} - FORM_BUCKETS
+        names = [*purpose_buckets([variant]), *filter(None, [QUERY_BUCKETS.get(variant)])]
+        wanted = {surface(bucket) for bucket in names} - FORM_BUCKETS
         return {n for n, label in purposes.items() if surface(label) in wanted}
 
     # The complaint without its leading verbs first: "trị ho" and "chống dị ứng" must find
@@ -112,7 +117,12 @@ def match_purposes(phrase: str, purposes: dict[str, str]) -> list[list[str]]:
             n
             for n, label in purposes.items()
             if (name := surface(label)) == variant
-            or (name not in BUCKET_NAMES and whole.search(name))
+            or (
+                name not in BUCKET_NAMES
+                and whole.search(name)
+                # "thuốc dạ dày" must not bring in the drugs for stomach cancer.
+                and ("ung thư" not in name or "ung thư" in variant)
+            )
         }
         if exact:
             if wider <= exact:

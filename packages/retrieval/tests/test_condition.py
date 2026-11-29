@@ -56,6 +56,13 @@ def test_a_shorter_label_inside_the_complaint_does_not_match() -> None:
     assert all("p:ache" not in tier and "p:pain" not in tier for tier in tiers)
 
 
+def test_a_cancer_of_an_organ_does_not_answer_a_complaint_of_it() -> None:
+    purposes = {"p:stomach": "dạ dày", "p:cancer": "ung thư dạ dày"}
+
+    assert match_purposes("dạ dày", purposes) == [["p:stomach"]]
+    assert match_purposes("ung thư dạ dày", purposes)[0] == ["p:cancer"]
+
+
 def test_the_wider_bucket_comes_after_the_exact_purpose() -> None:
     assert match_purposes("mất ngủ", PURPOSES)[0] == ["p:sleep"]
     assert match_purposes("mất ngủ", PURPOSES)[-1] == ["p:calm", "p:sleep"]
@@ -68,6 +75,12 @@ def test_leading_verbs_do_not_change_what_is_found() -> None:
     assert match_purposes("trị ho", PURPOSES)[0] == match_purposes("ho", PURPOSES)[0]
     # "đau" alone is too vague, so the verb stays and the painkillers are found.
     assert match_purposes("giảm đau", PURPOSES)[0] == ["p:pain"]
+
+
+def test_asking_for_a_painkiller_reaches_the_pain_and_fever_drugs() -> None:
+    purposes = {"p:pain": "giảm đau", "p:pain-fever": "giảm đau hạ sốt"}
+
+    assert match_purposes("giảm đau", purposes) == [["p:pain"], ["p:pain", "p:pain-fever"]]
 
 
 def test_dosage_forms_and_vague_words_match_nothing() -> None:
