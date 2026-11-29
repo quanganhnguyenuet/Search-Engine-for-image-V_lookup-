@@ -177,3 +177,23 @@ def test_a_search_says_which_people_the_query_asks_for(client) -> None:
     assert audience("thuốc hạ sốt cho trẻ em") == ["children"]
     assert audience("thuốc dị ứng cho bà bầu") == ["pregnancy"]
     assert audience("thuốc đau dạ dày") == []
+
+
+def test_a_card_is_flagged_for_the_people_the_query_names(client) -> None:
+    service = app.state.search
+    # The pictured box lists codeine, which no label of the product records.
+    service.asset_entities[ASSET] = ["med"]
+    service.details[ASSET]["description"] = "Sản phẩm: x Trang: y Chữ trên ảnh: Codein 10mg"
+
+    def cards(query: str) -> list[dict]:
+        response = client.post("/api/v1/drugs/search", json={"query": query})
+        return response.json()["drugs"]
+
+    [flag] = cards("thuốc ho cho trẻ em")[0]["cautions"]
+    assert (flag["rule"], flag["audience"]) == ("codeine", "children")
+    assert flag["reason"] and flag["sources"][0]["url"].startswith("https://www.nhs.uk/")
+    # A query that names nobody flags nothing.
+    assert cards("thuốc ho")[0]["cautions"] == []
+    # A rejected or hidden picture is not evidence about the product.
+    service.pipeline.review.blocked_assets = [ASSET]
+    assert cards("thuốc ho cho trẻ em")[0]["cautions"] == []

@@ -268,11 +268,37 @@ class SearchService:
         labels = self.categories["entities"]
         scope = drug_scope(labels, section, groups, forms) & self.pipeline.entities.keys()
         result = self.pipeline.search(query, scope=scope)
-        return {
-            **result,
-            "cards": drug_cards(self.pipeline, result, labels, scope),
-            "audience": audiences(query),
-        }
+        cards = drug_cards(self.pipeline, result, labels, scope)
+        asked = audiences(query)
+        self._flag_cautions(cards, asked)
+        return {**result, "cards": cards, "audience": asked}
+
+    def _flag_cautions(self, cards: list[dict], audience: list[str]) -> None:
+        """``card["cautions"]``: why a drug is set apart for the people the query names."""
+        from visualseek_retrieval.cautions import box_text, caution_table
+
+        wanted = {card["entity_id"] for card in cards} if audience else set()
+        texts: dict[str, list[str]] = {entity_id: [] for entity_id in wanted}
+        if wanted:
+            review = self.pipeline.review
+            blocked = set(review.blocked_assets)
+            # Every picture of a product, not only those on its card: any may show the box
+            # that names the ingredient.
+            for asset_id, entity_ids in self.asset_entities.items():
+                if asset_id in blocked:
+                    continue
+                shown = wanted.intersection(review.result_ids(asset_id, entity_ids))
+                if shown:
+                    text = box_text((self.details.get(asset_id) or {}).get("description"))
+                    for entity_id in shown:
+                        texts[entity_id].append(text)
+        for card in cards:
+            parts = [
+                card["name"],
+                *(value["label"] for value in card["ingredients"]),
+                *texts.get(card["entity_id"], ()),
+            ]
+            card["cautions"] = caution_table().flags(parts, audience)
 
     def drug_facets(self) -> dict:
         from visualseek_retrieval.drug_search import drug_facets

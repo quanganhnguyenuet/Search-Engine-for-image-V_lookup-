@@ -359,6 +359,18 @@ class SearchPipeline:
         if not entities and not brands and self.lexicon is not None:
             self._category_intent(plan, query, spotting)
         if plan.out_of_scope:
+            # In a drug section, the words naming who it is for can push a drug question under
+            # this gate; a complaint the catalogue knows says it is in scope after all.
+            if (
+                s.condition_search
+                and scope is not None
+                and condition.audiences(query)
+                and not plan.relation
+                and not plan.negation
+                and not plan.unsupported_cues
+                and self._expand_condition(plan, query, spotting, scope)
+            ):
+                plan.out_of_scope = False
             return plan
         if (
             s.condition_search
@@ -456,15 +468,25 @@ class SearchPipeline:
         """A query for medicine by complaint: the drugs labelled with it are the targets.
 
         It never lifts the out-of-scope gate, and it steps back (False) for a query of several
-        parts, for another kind of goods, or when too few drugs carry the purpose."""
-        phrase = condition.condition_phrase(query)
+        parts, for another kind of goods, or when too few drugs carry the purpose.
+
+        In a drug section a query that says who the medicine is for is searched by its
+        complaint: the section sets apart the drugs those people should not take
+        (``cautions``). The general search shows no such thing, so it stays unfiltered."""
+        named = scope is not None and bool(condition.audiences(query))
+        text = condition.strip_audience(query) if named else query
+        phrase = condition.condition_phrase(text)
         if phrase is None:
             return False
-        spans = [(m.start, m.end) for m in [*spotting.matches, *spotting.ambiguous]]
-        if len(connectors.segments(query, spans)) >= 2:
+        # The spotted spans count words of the query as typed; the audience leaves none in.
+        spans = [] if named else [
+            (m.start, m.end) for m in [*spotting.matches, *spotting.ambiguous]
+        ]
+        if len(connectors.segments(text, spans)) >= 2:
             return False
+        # "Cho trẻ em" reads as baby goods to the category cue; in a drug section it is not.
         asked = {c.split(".")[0] for c in plan.category.categories} if plan.category else set()
-        if asked and "drug" not in asked:
+        if asked and "drug" not in asked and not named:
             return False
         purposes = {
             node_id: node["label"]

@@ -33,6 +33,27 @@ export type DrugImage = {
 
 export type Reason = "name" | "purpose" | "ingredient" | "relation" | "content" | "image";
 
+export type Audience = "children" | "pregnancy" | "lactation" | "elderly";
+
+export const AUDIENCE_LABEL: Record<Audience, string> = {
+  children: "trẻ em",
+  pregnancy: "phụ nữ mang thai",
+  lactation: "người đang cho con bú",
+  elderly: "người cao tuổi",
+};
+
+/** Why a drug is set apart for the people a query names. No pharmacist has reviewed the table. */
+export type DrugCaution = {
+  rule: string;
+  label: string;
+  audience: Audience;
+  reason: string;
+  sources: { publisher: string; title: string; url: string }[];
+};
+
+/** The audiences the caution table covers; there is none for elderly people. */
+export const CAUTION_AUDIENCES: Audience[] = ["children", "pregnancy", "lactation"];
+
 export type DrugCard = {
   entity_id: string;
   name: string;
@@ -49,15 +70,8 @@ export type DrugCard = {
   images: DrugImage[];
   /** A ranking score, or the image cosine for a search by photo. */
   score: number;
-};
-
-export type Audience = "children" | "pregnancy" | "lactation" | "elderly";
-
-export const AUDIENCE_LABEL: Record<Audience, string> = {
-  children: "trẻ em",
-  pregnancy: "phụ nữ mang thai",
-  lactation: "người đang cho con bú",
-  elderly: "người cao tuổi",
+  /** For a query naming children, pregnancy or breastfeeding; absent from an older API. */
+  cautions?: DrugCaution[];
 };
 
 export type DrugSearchResponse = {
@@ -66,7 +80,7 @@ export type DrugSearchResponse = {
   drugs: DrugCard[];
   relation: string | null;
   matched: string[];
-  /** Who the query asks for: the list is not filtered for them. Absent from an older API. */
+  /** Who the query asks for: the drugs flagged for them are set apart. Absent from an older API. */
   audience?: Audience[];
   /** The name in the query only resembles a product's. */
   fuzzy_name: boolean;

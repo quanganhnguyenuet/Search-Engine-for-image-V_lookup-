@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { PURPOSE_TITLE, reasonText, reviewText } from "@/components/drugs/drug-values";
+import { CautionList, PURPOSE_TITLE, reasonText, reviewText } from "@/components/drugs/drug-values";
 import { RelationGraph } from "@/components/graph/relation-graph";
 import { Description, FullImage } from "@/components/search/image-detail";
 import { Button } from "@/components/ui/button";
@@ -127,6 +127,15 @@ function Body({
             ? "Hệ thống xếp sản phẩm này vào nhóm thực phẩm chức năng. Thực phẩm chức năng không phải là thuốc và không thay thế thuốc chữa bệnh."
             : "Thông tin dưới đây không phải hướng dẫn dùng thuốc. Đọc nhãn trên hộp và hỏi bác sĩ hoặc dược sĩ trước khi dùng."}
         </p>
+
+        {drug.cautions && drug.cautions.length > 0 && (
+          <Block title="Cảnh báo cho đối tượng bạn hỏi">
+            <CautionList cautions={drug.cautions} />
+            <p className="max-w-[70ch] text-xs text-muted-foreground">
+              Bảng cảnh báo do AI lập từ nguồn công khai, chưa được dược sĩ duyệt và chưa đầy đủ.
+            </p>
+          </Block>
+        )}
 
         <Block title="Thông tin hệ thống ghi nhận">
           <p className="max-w-[70ch] text-xs text-muted-foreground">

@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "compiled_by": "claude-sonnet-5-5",
+  "compiled_on": "2026-11-29",
+  "reviewed_by_pharmacist": false,
+  "note": "Ingredient-level flags for queries that name children, pregnancy or breastfeeding. A drug is flagged when a source says to avoid it, that it is not usually used or not recommended, that it is contraindicated, or that a doctor must be asked first. Not complete; no dose, strength, age band or trimester is judged. No flag never means safe. Elderly people are not covered. Each source quote was read on the page or label it names.",
+  "sources": {
+    "nhs-aspirin": {
+      "publisher": "NHS",
+      "title": "Aspirin: medicine for pain relief or preventing blood clots",
+      "url": "https://www.nhs.uk/medicines/aspirin/",
+      "page_date": "2026-07-03",
+      "quotes": [
+        "Do not give aspirin to children aged 15 years or under because it can cause a serious condition called Reye's syndrome in rare cases.",
+        "Taking aspirin at a higher dose for pain relief is not recommended during any stage of pregnancy.",
+        "If you're breastfeeding, check with your doctor before taking aspirin at a low dose for blood clots."
+      ]
+    },
+    "fda-nsaid-20-weeks": {
+      "publisher": "FDA",
+      "title": "NSAIDs: Avoid Use of NSAIDs in Pregnancy at 20 Weeks or Later",
+      "url": "https://www.fda.gov/safety/medical-product-safety-information/nonsteroidal-anti-inflammatory-drugs-nsaids-drug-safety-communication-avoid-use-nsaids-pregnancy-20",
+      "page_date": "2020-10-15",
+      "quotes": [
+        "If you are pregnant, do not use NSAIDs at 20 weeks or later in pregnancy unless specifically advised to do so by your health care professional"
+      ]
+    },
+    "fda-ponstel": {
+      "publisher": "FDA",
+      "title": "Mefenamic acid capsules, prescribing information (2024)",
+      "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/015034s046lbl.pdf",
+      "page_date": "2024",
+      "quotes": ["Safety and effectiveness in pediatric patients below the age of 14 have not been established."]
+    },
+    "emc-etoricoxib": {
+      "publisher": "emc (UK)",
+      "title": "Arcoxia 30 mg film-coated tablets, SmPC",
+      "url": "https://www.medicines.org.uk/emc/product/3302/smpc",
+      "page_date": "2025-04-02",
+      "quotes": [
+        "Etoricoxib is contra-indicated in children and adolescents under 16 years of age (see section 4.3).",
+        "Etoricoxib is contraindicated in pregnancy (see section 4.3).",
+        "Women who use etoricoxib must not breast feed (see sections 4.3 and 5.3)."
+      ]
+    },
+    "nhs-codeine": {
+      "publisher": "NHS",
+      "title": "Codeine: a medicine for pain",
+      "url": "https://www.nhs.uk/medicines/codeine/",
+      "page_date": "2026-06-09",
+      "quotes": [
+        "Most adults and children aged 12 years and over can take codeine.",
+        "Codeine is not usually used while breastfeeding because there's a risk it could cause side effects in your baby.",
+        "Codeine is sometimes used during pregnancy if needed. Your doctor will talk to you about the risks and benefits of taking it while you're pregnant."
+      ]
+    },
+    "nhs-tramadol": {
+      "publisher": "NHS",
+      "title": "Who can and cannot take tramadol",
+      "url": "https://www.nhs.uk/medicines/tramadol/who-can-and-cannot-take-tramadol/",
+      "page_date": "2026-02-04",
+      "quotes": [
+        "Most adults and children aged 12 years old and over can take tramadol.",
+        "are pregnant, breastfeeding, or trying to get pregnant"
+      ]
+    },
+    "nhs-doxycycline": {
+      "publisher": "NHS",
+      "title": "Doxycycline: antibiotic for bacterial infections",
+      "url": "https://www.nhs.uk/medicines/doxycycline/",
+      "page_date": "2025-09-05",
+      "quotes": [
+        "It's not usually given to younger children because it can affect how their teeth develop.",
+        "Doxycycline is not usually used during pregnancy because it can affect how your baby’s teeth develop.",
+        "Doxycycline is not usually used while breastfeeding because there's a risk it could cause side effects in your baby"
+      ]
+    },
+    "fda-levofloxacin": {
+      "publisher": "FDA",
+      "title": "LEVAQUIN (levofloxacin), prescribing information (2020)",
+      "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/020634s073lbl.pdf",
+      "page_date": "2020",
+      "quotes": [
+        "LEVAQUIN® is indicated in pediatric patients (6 months of age and older) only for the prevention of inhalational anthrax (post-exposure) and plague",
+        "Musculoskeletal Disorders in Pediatric Patients and Arthropathic Effects in Animals"
+      ]
+    },
+    "nhs-ciprofloxacin": {
+      "publisher": "NHS",
+      "title": "Ciprofloxacin: antibiotic for bacterial infections",
+      "url": "https://www.nhs.uk/medicines/ciprofloxacin/",
+      "page_date": "2026-10-09",
+      "quotes": [
+        "Ciprofloxacin is not usually used during pregnancy.",
+        "Ciprofloxacin is not usually used while breastfeeding because small amounts pass into breast milk."
+      ]
+    },
+    "nhs-losartan": {
+      "publisher": "NHS",
+      "title": "Losartan: pregnancy, breastfeeding and fertility",
+      "url": "https://www.nhs.uk/medicines/losartan/pregnancy-breastfeeding-and-fertility-while-taking-losartan/",
+      "page_date": "2026-06-10",
+      "quotes": ["Losartan is not usually used during pregnancy.", "Losartan is not usually used while breastfeeding."]
+    },
+    "nhs-ramipril": {
+      "publisher": "NHS",
+      "title": "Ramipril: pregnancy, breastfeeding and fertility",
+      "url": "https://www.nhs.uk/medicines/ramipril/pregnancy-breastfeeding-and-fertility-while-taking-ramipril/",
+      "page_date": "2026-03-18",
+      "quotes": [
+        "Ramipril is not recommended in pregnancy.",
+        "You can take ramipril while breastfeeding, but talk to your doctor or pharmacist first."
+      ]
+    },
+    "nhs-atorvastatin": {
+      "publisher": "NHS",
+      "title": "Atorvastatin: pregnancy, breastfeeding and fertility",
+      "url": "https://www.nhs.uk/medicines/atorvastatin/pregnancy-breastfeeding-and-fertility-while-taking-atorvastatin/",
+      "page_date": "2026-06-23",
+      "quotes": [
+        "Atorvastatin is not recommended during pregnancy because it can affect how your baby develops.",
+        "You may be able to take atorvastatin while breastfeeding, but check with a pharmacist or doctor first."
+      ]
+    },
+    "nhs-loperamide": {
+      "publisher": "NHS",
+      "title": "Who can and cannot take loperamide",
+      "url": "https://www.nhs.uk/medicines/loperamide/who-can-and-cannot-take-loperamide/",
+      "page_date": "2024-04-10",
+      "quotes": [
+        "Only give loperamide to children aged 11 years or under if their doctor prescribes it.",
+        "Talk to your doctor before taking loperamide if you: are trying to get pregnant, are already pregnant or you're breastfeeding"
+      ]
+    },
+    "nhs-isotretinoin": {
+      "publisher": "NHS",
+      "title": "Isotretinoin: a medicine for severe acne",
+      "url": "https://www.nhs.uk/medicines/isotretinoin-roaccutane/",
+      "page_date": "2026-06-26",
+      "quotes": [
+        "You must not take isotretinoin during pregnancy, or if you're trying to get pregnant.",
+        "You must not take isotretinoin when breastfeeding because it can cause your baby to have side effects."
+      ]
+    },
+    "nhs-methotrexate": {
+      "publisher": "NHS",
+      "title": "Methotrexate",
+      "url": "https://www.nhs.uk/medicines/methotrexate/",
+      "page_date": "2026-11-19",
+      "quotes": [
+        "It's sometimes used in pregnancy, but only if it's recommended by a specialist.",
+        "Methotrexate is not used if you're breastfeeding."
+      ]
+    },
+    "nhs-warfarin": {
+      "publisher": "NHS",
+      "title": "Warfarin",
+      "url": "https://www.nhs.uk/medicines/warfarin/",
+      "page_date": "2026-02-24",
+      "quotes": ["Warfarin is not usually used during pregnancy as it can affect the baby's development."]
+    },
+    "fda-promethazine": {
+      "publisher": "FDA",
+      "title": "Promethazine hydrochloride tablets, label",
+      "url": "https://www.accessdata.fda.gov/spl/data/eee0307c-1609-2811-e053-2a95a90a1584/eee0307c-1609-2811-e053-2a95a90a1584.xml",
+      "page_date": "2022-12-02",
+      "quotes": [
+        "Promethazine hydrochloride tablets, USP are contraindicated for use in pediatric patients less than two years of age."
+      ]
+    },
+    "fda-lenalidomide": {
+      "publisher": "FDA",
+      "title": "REVLIMID (lenalidomide), prescribing information (2023)",
+      "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2023/021880s067lbl.pdf",
+      "page_date": "2023",
+      "quotes": ["CONTRAINDICATIONS 4.1 Pregnancy", "Lactation: Advise not to breastfeed (8.2)."]
+    },
+    "hey-tamoxifen": {
+      "publisher": "Hull & East Riding Prescribing Committee (NHS)",
+      "title": "Prescribing framework for tamoxifen",
+      "url": "https://www.hey.nhs.uk/wp/wp-content/uploads/2021/11/tamoxifen.pdf",
+      "page_date": "2024-05",
+      "quotes": ["Tamoxifen is contraindicated in pregnancy and in breast-feeding women."]
+    },
+    "fda-mifepristone": {
+      "publisher": "FDA",
+      "title": "Information about mifepristone",
+      "url": "https://www.fda.gov/drugs/postmarket-drug-safety-information-patients-and-providers/information-about-mifepristone-medical-termination-pregnancy-through-ten-weeks-gestation",
+      "page_date": "2025-01-17",
+      "quotes": ["approved, in a regimen with misoprostol, to end an intrauterine pregnancy through ten weeks gestation"]
+    },
+    "fda-cisplatin": {
+      "publisher": "FDA",
+      "title": "Cisplatin injection, prescribing information (2022)",
+      "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/018057s092lbl.pdf",
+      "page_date": "2022",
+      "quotes": [
+        "Based on human data, cisplatin for injection can cause fetal harm when administered to a pregnant woman.",
+        "Lactation: Advise not to breastfeed. (8.2)"
+      ]
+    },
+    "fda-docetaxel": {
+      "publisher": "FDA",
+      "title": "Docetaxel injection, prescribing information (2020)",
+      "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/201195s015lbl.pdf",
+      "page_date": "2020",
+      "quotes": ["docetaxel can cause fetal harm when administered to a pregnant woman", "Lactation: Advise women not to breastfeed. (8.2)"]
+    },
+    "fda-pemetrexed": {
+      "publisher": "FDA",
+      "title": "Pemetrexed injection, prescribing information (2022)",
+      "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/214408s000lbl.pdf",
+      "page_date": "2022-07",
+      "quotes": ["Pemetrexed Injection can cause fetal harm when administered to a pregnant woman.", "Lactation: Advise not to breastfeed. (8.2)"]
+    }
+  },
+  "rules": [
+    {
+      "id": "salicylate",
+      "label": "Aspirin hoặc salicylat",
+      "match": "\\b(aspirin|acetylsalicyl\\w*|salicyl\\w*)",
+      "audiences": {
+        "children": {"reason": "Không dùng cho trẻ từ 15 tuổi trở xuống: có thể gây hội chứng Reye.", "sources": ["nhs-aspirin"]},
+        "pregnancy": {"reason": "Aspirin liều cao để giảm đau không được khuyến nghị ở bất kỳ giai đoạn nào của thai kỳ.", "sources": ["nhs-aspirin"]},
+        "lactation": {"reason": "Cần hỏi bác sĩ trước khi dùng (nguồn nói về aspirin liều thấp).", "sources": ["nhs-aspirin"]}
+      }
+    },
+    {
+      "id": "nsaid",
+      "label": "Thuốc kháng viêm không steroid (NSAID)",
+      "match": "\\b(ibuprofen|dexibuprofen|diclofenac|aceclofenac|meloxicam|piroxicam|tenoxicam|lornoxicam|celecoxib|etoricoxib|parecoxib|naproxen|ketoprofen|ketorolac|flurbiprofen|indometacin|indomethacin|mefenamic|loxoprofen|nimesulid\\w*)",
+      "audiences": {
+        "pregnancy": {"reason": "Từ tuần thai thứ 20: không dùng nếu bác sĩ không chỉ định.", "sources": ["fda-nsaid-20-weeks"]}
+      }
+    },
+    {
+      "id": "mefenamic",
+      "label": "Mefenamic acid",
+      "match": "\\bmefenamic",
+      "audiences": {
+        "children": {"reason": "Chưa xác lập an toàn và hiệu quả cho trẻ dưới 14 tuổi.", "sources": ["fda-ponstel"]}
+      }
+    },
+    {
+      "id": "etoricoxib",
+      "label": "Etoricoxib",
+      "match": "\\betoricoxib",
+      "audiences": {
+        "children": {"reason": "Chống chỉ định cho trẻ dưới 16 tuổi.", "sources": ["emc-etoricoxib"]},
+        "pregnancy": {"reason": "Chống chỉ định khi mang thai.", "sources": ["emc-etoricoxib"]},
+        "lactation": {"reason": "Không cho con bú khi dùng thuốc.", "sources": ["emc-etoricoxib"]}
+      }
+    },
+    {
+      "id": "codeine",
+      "label": "Codein",
+      "match": "codein",
+      "audiences": {
+        "children": {"reason": "NHS chỉ nêu dùng cho trẻ từ 12 tuổi trở lên.", "sources": ["nhs-codeine"]},
+        "pregnancy": {"reason": "Chỉ dùng khi cần và sau khi bác sĩ cân nhắc.", "sources": ["nhs-codeine"]},
+        "lactation": {"reason": "Thường không dùng khi cho con bú: có thể gây tác dụng phụ cho bé.", "sources": ["nhs-codeine"]}
+      }
+    },
+    {
+      "id": "tramadol",
+      "label": "Tramadol",
+      "match": "\\btramadol",
+      "audiences": {
+        "children": {"reason": "NHS chỉ nêu dùng cho trẻ từ 12 tuổi trở lên.", "sources": ["nhs-tramadol"]},
+        "pregnancy": {"reason": "Có thể không dùng được khi mang thai; cần hỏi bác sĩ.", "sources": ["nhs-tramadol"]},
+        "lactation": {"reason": "Có thể không dùng được khi cho con bú; cần hỏi bác sĩ.", "sources": ["nhs-tramadol"]}
+      }
+    },
+    {
+      "id": "tetracycline",
+      "label": "Kháng sinh nhóm tetracyclin",
+      "match": "(doxycyclin|tetracyclin|minocyclin)",
+      "audiences": {
+        "children": {"reason": "Thường không dùng cho trẻ dưới 12 tuổi: ảnh hưởng đến phát triển răng (nguồn: doxycyclin).", "sources": ["nhs-doxycycline"]},
+        "pregnancy": {"reason": "Thường không dùng khi mang thai: ảnh hưởng đến răng của bé (nguồn: doxycyclin).", "sources": ["nhs-doxycycline"]},
+        "lactation": {"reason": "Thường không dùng khi cho con bú (nguồn: doxycyclin).", "sources": ["nhs-doxycycline"]}
+      }
+    },
+    {
+      "id": "fluoroquinolone",
+      "label": "Kháng sinh nhóm fluoroquinolon",
+      "match": "\\w*floxacin",
+      "audiences": {
+        "children": {"reason": "Ở trẻ em chỉ được chỉ định cho một số bệnh đặc biệt, có nguy cơ rối loạn cơ xương khớp (nguồn: levofloxacin).", "sources": ["fda-levofloxacin"]},
+        "pregnancy": {"reason": "Thường không dùng khi mang thai (nguồn: ciprofloxacin).", "sources": ["nhs-ciprofloxacin"]},
+        "lactation": {"reason": "Thường không dùng khi cho con bú (nguồn: ciprofloxacin).", "sources": ["nhs-ciprofloxacin"]}
+      }
+    },
+    {
+      "id": "arb",
+      "label": "Thuốc huyết áp nhóm sartan",
+      "match": "\\w{2,}sartan",
+      "audiences": {
+        "pregnancy": {"reason": "Thường không dùng khi mang thai (nguồn: losartan).", "sources": ["nhs-losartan"]},
+        "lactation": {"reason": "Thường không dùng khi cho con bú (nguồn: losartan).", "sources": ["nhs-losartan"]}
+      }
+    },
+    {
+      "id": "acei",
+      "label": "Thuốc huyết áp ức chế men chuyển",
+      "match": "\\b(perindopril|enalapril|lisinopril|ramipril|captopril|quinapril|benazepril|fosinopril|imidapril)",
+      "audiences": {
+        "pregnancy": {"reason": "Không được khuyến nghị khi mang thai (nguồn: ramipril).", "sources": ["nhs-ramipril"]},
+        "lactation": {"reason": "Cần hỏi bác sĩ hoặc dược sĩ trước khi dùng (nguồn: ramipril).", "sources": ["nhs-ramipril"]}
+      }
+    },
+    {
+      "id": "statin",
+      "label": "Thuốc hạ mỡ máu nhóm statin",
+      "match": "(atorva|rosuva|simva|prava|fluva|lova|pitava)statin",
+      "audiences": {
+        "pregnancy": {"reason": "Không được khuyến nghị khi mang thai (nguồn: atorvastatin).", "sources": ["nhs-atorvastatin"]},
+        "lactation": {"reason": "Cần hỏi bác sĩ hoặc dược sĩ trước khi dùng (nguồn: atorvastatin).", "sources": ["nhs-atorvastatin"]}
+      }
+    },
+    {
+      "id": "loperamide",
+      "label": "Loperamid",
+      "match": "\\bloperamid",
+      "audiences": {
+        "children": {"reason": "Trẻ từ 11 tuổi trở xuống chỉ dùng khi bác sĩ kê đơn.", "sources": ["nhs-loperamide"]},
+        "pregnancy": {"reason": "Cần hỏi bác sĩ trước khi dùng.", "sources": ["nhs-loperamide"]},
+        "lactation": {"reason": "Cần hỏi bác sĩ trước khi dùng.", "sources": ["nhs-loperamide"]}
+      }
+    },
+    {
+      "id": "promethazine",
+      "label": "Promethazin",
+      "match": "\\bpromethazin",
+      "audiences": {
+        "children": {"reason": "Chống chỉ định cho trẻ dưới 2 tuổi.", "sources": ["fda-promethazine"]}
+      }
+    },
+    {
+      "id": "isotretinoin",
+      "label": "Isotretinoin",
+      "match": "\\bisotretinoin",
+      "audiences": {
+        "pregnancy": {"reason": "Tuyệt đối không dùng khi mang thai hoặc định mang thai.", "sources": ["nhs-isotretinoin"]},
+        "lactation": {"reason": "Tuyệt đối không dùng khi cho con bú.", "sources": ["nhs-isotretinoin"]}
+      }
+    },
+    {
+      "id": "methotrexate",
+      "label": "Methotrexat",
+      "match": "\\bmethotrexat",
+      "audiences": {
+        "pregnancy": {"reason": "Chỉ dùng khi bác sĩ chuyên khoa chỉ định.", "sources": ["nhs-methotrexate"]},
+        "lactation": {"reason": "Không dùng khi cho con bú.", "sources": ["nhs-methotrexate"]}
+      }
+    },
+    {
+      "id": "warfarin",
+      "label": "Warfarin",
+      "match": "\\bwarfarin",
+      "audiences": {
+        "pregnancy": {"reason": "Thường không dùng khi mang thai.", "sources": ["nhs-warfarin"]}
+      }
+    },
+    {
+      "id": "lenalidomide",
+      "label": "Lenalidomid",
+      "match": "\\blenalidomid",
+      "audiences": {
+        "pregnancy": {"reason": "Chống chỉ định khi mang thai: nguy cơ gây dị tật thai.", "sources": ["fda-lenalidomide"]},
+        "lactation": {"reason": "Khuyến cáo không cho con bú.", "sources": ["fda-lenalidomide"]}
+      }
+    },
+    {
+      "id": "tamoxifen",
+      "label": "Tamoxifen",
+      "match": "\\btamoxifen",
+      "audiences": {
+        "pregnancy": {"reason": "Chống chỉ định khi mang thai.", "sources": ["hey-tamoxifen"]},
+        "lactation": {"reason": "Chống chỉ định khi cho con bú.", "sources": ["hey-tamoxifen"]}
+      }
+    },
+    {
+      "id": "mifepristone",
+      "label": "Mifepriston",
+      "match": "\\bmifepriston",
+      "audiences": {
+        "pregnancy": {"reason": "Thuốc dùng để chấm dứt thai kỳ.", "sources": ["fda-mifepristone"]}
+      }
+    },
+    {
+      "id": "cisplatin",
+      "label": "Cisplatin (hoá trị)",
+      "match": "\\bcisplatin",
+      "audiences": {
+        "pregnancy": {"reason": "Có thể gây hại cho thai.", "sources": ["fda-cisplatin"]},
+        "lactation": {"reason": "Khuyến cáo không cho con bú.", "sources": ["fda-cisplatin"]}
+      }
+    },
+    {
+      "id": "docetaxel",
+      "label": "Docetaxel (hoá trị)",
+      "match": "\\bdocetaxel",
+      "audiences": {
+        "pregnancy": {"reason": "Có thể gây hại cho thai.", "sources": ["fda-docetaxel"]},
+        "lactation": {"reason": "Khuyến cáo không cho con bú.", "sources": ["fda-docetaxel"]}
+      }
+    },
+    {
+      "id": "pemetrexed",
+      "label": "Pemetrexed (hoá trị)",
+      "match": "\\bpemetrexed",
+      "audiences": {
+        "pregnancy": {"reason": "Có thể gây hại cho thai.", "sources": ["fda-pemetrexed"]},
+        "lactation": {"reason": "Khuyến cáo không cho con bú.", "sources": ["fda-pemetrexed"]}
+      }
+    }
+  ]
+}

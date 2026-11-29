@@ -2,10 +2,11 @@
 
 import type { ReactNode } from "react";
 
-import { PURPOSE_TITLE, reasonText, ValueChips } from "@/components/drugs/drug-values";
+import { CautionList, PURPOSE_TITLE, reasonText, ValueChips } from "@/components/drugs/drug-values";
 import { Button } from "@/components/ui/button";
 import {
   AUDIENCE_LABEL,
+  CAUTION_AUDIENCES,
   type DrugCard,
   type DrugImageSearchResponse,
   type DrugSearchResponse,
@@ -54,19 +55,24 @@ export function TextResults({
 }) {
   const { section } = data;
   const noun = NOUN[section];
-  const who = (data.audience ?? []).map((group) => AUDIENCE_LABEL[group]).join(", ");
+  const audience = data.audience ?? [];
+  const who = audience.map((group) => AUDIENCE_LABEL[group]).join(", ");
+  const covered = audience.some((group) => CAUTION_AUDIENCES.includes(group));
+  // Drugs the caution table flags for the people asked for are set apart, whatever matched.
+  const flagged = data.drugs.filter((drug) => (drug.cautions?.length ?? 0) > 0);
+  const rest = data.drugs.filter((drug) => !drug.cautions?.length);
   // A card listed only because its text and pictures are close is no match: it stays apart.
-  // When the query names who it is for, nothing is presented as a match: nothing was checked
-  // for them, and a "matched" heading would read as advice.
-  const direct = who ? [] : data.drugs.filter((drug) => drug.reason !== "content");
-  const close = who ? [] : data.drugs.filter((drug) => drug.reason === "content");
+  const direct = rest.filter((drug) => drug.reason !== "content");
+  const close = rest.filter((drug) => drug.reason === "content");
   const warning = who && (
     <Note tone="warn">
       <p className="font-semibold">Chưa kiểm tra độ phù hợp cho {who}</p>
       <p className="mt-1">
-        Hệ thống chưa có dữ liệu được duyệt về đối tượng dùng nên không lọc cho {who}. Danh sách có thể có {noun} không
-        dùng được cho đối tượng này, và công dụng trên mỗi thẻ phần lớn do AI ghi nhận. Hãy đọc tờ hướng dẫn sử dụng
-        và hỏi bác sĩ hoặc dược sĩ trước khi dùng.
+        {covered
+          ? `Chỉ ${noun} có hoạt chất trong bảng cần tránh mới được tách xuống nhóm riêng. Bảng do AI lập từ nguồn công khai, chưa được dược sĩ duyệt, chưa đầy đủ và không xét liều hay hàm lượng: ${noun} không bị đánh dấu không có nghĩa là an toàn.`
+          : `Chưa có bảng cảnh báo cho ${who} nên danh sách không được lọc.`}{" "}
+        Công dụng trên mỗi thẻ phần lớn do AI ghi nhận. Hãy đọc tờ hướng dẫn sử dụng và hỏi bác sĩ hoặc dược sĩ trước
+        khi dùng.
       </p>
     </Note>
   );
@@ -126,13 +132,15 @@ export function TextResults({
       <div className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold sm:text-xl">
           {who
-            ? `${data.drugs.length} ${noun} cần kiểm tra cho “${data.query}”`
+            ? direct.length > 0
+              ? `${direct.length} ${noun} cần kiểm tra cho “${data.query}”`
+              : `Chưa có ${noun} nào để đề xuất cho “${data.query}”`
             : direct.length > 0
               ? `${direct.length} ${noun} khớp “${data.query}”`
               : `Chưa có ${noun} khớp trực tiếp với “${data.query}”`}
         </h2>
         {warning}
-        {direct.length > 0 && data.relation && data.matched.length > 0 && (
+        {direct.length + flagged.length > 0 && data.relation && data.matched.length > 0 && (
           <p className="text-sm text-muted-foreground">
             Hệ thống tìm theo {RELATION_TITLE[data.relation] ?? "quan hệ"}: {data.matched.slice(0, 6).join(", ")}
             {data.matched.length > 6 && ` và ${data.matched.length - 6} mục gần nghĩa`}
@@ -144,8 +152,14 @@ export function TextResults({
             Các sản phẩm bên dưới có thể đúng hoặc không liên quan: hãy kiểm tra từng sản phẩm.
           </p>
         )}
+        {who && direct.length === 0 && close.length > 0 && !data.relation && (
+          <p className="max-w-[75ch] text-sm text-muted-foreground">
+            Không tìm được {noun} theo công dụng cho câu này. Nhóm “Gần giống” bên dưới chỉ gần về chữ và ảnh, có thể
+            không liên quan.
+          </p>
+        )}
         {outside}
-        {direct.length > 0 && data.relation === "TREATS" && (
+        {!who && direct.length > 0 && data.relation === "TREATS" && (
           <Note tone="warn">
             {section === "medicine"
               ? "Danh sách dựa trên công dụng do AI ghi nhận, phần lớn chưa được dược sĩ duyệt, và không xét độ tuổi, thai kỳ hay bệnh nền. Đây không phải lời khuyên dùng thuốc."
@@ -154,19 +168,9 @@ export function TextResults({
         )}
       </div>
 
-      {who && (
-        <CardList
-          label={`${SECTION_LABEL[section]}, chưa kiểm tra cho ${who}`}
-          drugs={data.drugs}
-          section={section}
-          fuzzyName={data.fuzzy_name}
-          onOpen={onOpen}
-        />
-      )}
-
       {direct.length > 0 && (
         <CardList
-          label={`${SECTION_LABEL[section]} khớp trực tiếp`}
+          label={who ? `${SECTION_LABEL[section]} cần kiểm tra cho ${who}` : `${SECTION_LABEL[section]} khớp trực tiếp`}
           drugs={direct}
           section={section}
           fuzzyName={data.fuzzy_name}
@@ -174,8 +178,26 @@ export function TextResults({
         />
       )}
 
+      {flagged.length > 0 && (
+        <details key={`flagged-${data.query}-${section}`} className="rounded-lg border border-danger/40">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 text-sm font-semibold text-danger focus-visible:outline-brand">
+            Nên tránh hoặc cần bác sĩ quyết định cho {who} ({flagged.length})
+          </summary>
+          <div className="border-t border-danger/40 p-3">
+            <CardList
+              label={`Nên tránh hoặc cần bác sĩ quyết định cho ${who}`}
+              drugs={flagged}
+              section={section}
+              fuzzyName={data.fuzzy_name}
+              onOpen={onOpen}
+            />
+          </div>
+        </details>
+      )}
+
       {close.length > 0 && (
-        <details key={`${data.query}-${section}`} open={direct.length === 0} className="rounded-lg border">
+        // For an audience, what only resembles the query is not even offered open.
+        <details key={`${data.query}-${section}`} open={!who && direct.length === 0} className="rounded-lg border">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 text-sm font-medium focus-visible:outline-brand">
             Gần giống, chưa chắc liên quan ({close.length})
           </summary>
@@ -341,6 +363,7 @@ function Card({
             </dd>
           </div>
         </dl>
+        {drug.cautions && drug.cautions.length > 0 && <CautionList cautions={drug.cautions} />}
         <Button variant="outline" className="mt-auto h-11 self-start px-4" onClick={onOpen} aria-haspopup="dialog">
           Xem chi tiết
         </Button>

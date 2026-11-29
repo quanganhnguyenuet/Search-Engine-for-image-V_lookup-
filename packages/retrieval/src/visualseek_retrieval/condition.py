@@ -46,6 +46,10 @@ AUDIENCE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
 NOT_AUDIENCE = ("trẻ hóa", "trẻ hoá", "tươi trẻ", "trẻ trung", "trẻ đẹp", "nhỏ bé")
 AGE = re.compile(r"\b(\d{1,3}) (tháng |thang )?(?:tuổi|tuoi)\b")
 CHILD_BELOW, ELDERLY_FROM = 16, 60
+# The words around an audience that leave with it (strip_audience).
+AUDIENCE_LEAD = r"(?:(?:dành cho|cho|khi|lúc|đang|với|ở|của|người|phụ nữ|mẹ|bà|con|bé|em|trẻ) )*"
+AGE_WORDS = r"(?:(?:dưới|trên|từ) )?\d{1,3} (?:(?:tháng|thang) )?(?:tuổi|tuoi)"
+AUDIENCE_TAIL = rf"(?: (?:em|nhỏ|sơ sinh|gái|trai))*(?: {AGE_WORDS})?"
 # A dosage form asked for ("dạng viên", "bôi", "siro"). The purposes say nothing about forms,
 # so filtering by the complaint would drop that half of the query.
 FORMS = (
@@ -100,6 +104,18 @@ def audiences(query: str) -> list[str]:
         elif int(number) >= ELDERLY_FROM:
             found.add("elderly")
     return [group for group, _ in AUDIENCE_GROUPS if group in found]
+
+
+def strip_audience(query: str) -> str:
+    """``query`` without the words that say who it is for ("cho phụ nữ đang cho con bú",
+    "cho bé 3 tuổi"), leaving the complaint; unchanged when it names nobody."""
+    if not audiences(query):
+        return query
+    terms = sorted((t for _, group in AUDIENCE_GROUPS for t in group), key=len, reverse=True)
+    named = rf"\b{AUDIENCE_LEAD}(?:{'|'.join(map(re.escape, terms))}){AUDIENCE_TAIL}\b"
+    text = re.sub(named, " ", surface(query))
+    text = re.sub(rf"\b{AUDIENCE_LEAD}{AGE_WORDS}\b", " ", text)  # "cho con 18 tháng tuổi"
+    return " ".join(text.split())
 
 
 def condition_phrase(query: str) -> str | None:

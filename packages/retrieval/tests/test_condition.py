@@ -1,6 +1,13 @@
+import dataclasses
+
 import numpy as np
 
-from visualseek_retrieval.condition import audiences, condition_phrase, match_purposes
+from visualseek_retrieval.condition import (
+    audiences,
+    condition_phrase,
+    match_purposes,
+    strip_audience,
+)
 from visualseek_retrieval.pipeline import SearchPipeline, Settings
 
 PURPOSES = {
@@ -207,3 +214,64 @@ def test_veterinary_drugs_never_answer_a_complaint() -> None:
     result = plan("thuốc đau dạ dày", [*DRUGS, "syrup"], veterinary="syrup")
 
     assert sorted(result.hops) == sorted(DRUGS)
+
+
+def test_the_audience_can_be_taken_out_of_a_query() -> None:
+    cases = {
+        "thuốc hạ sốt cho trẻ em": "thuốc hạ sốt",
+        "thuốc trị ho cho bé 3 tuổi": "thuốc trị ho",
+        "thuốc dị ứng cho bà bầu": "thuốc dị ứng",
+        "thuốc táo bón khi mang thai": "thuốc táo bón",
+        "thuốc dị ứng cho phụ nữ đang cho con bú": "thuốc dị ứng",
+        "thuốc ho cho con 18 tháng tuổi": "thuốc ho",
+        "thuốc tiêu chảy cho trẻ sơ sinh": "thuốc tiêu chảy",
+        "thuốc mất ngủ cho người cao tuổi": "thuốc mất ngủ",
+        "thuốc cảm cho trẻ nhỏ dưới 6 tuổi": "thuốc cảm",
+        "thuốc cho bà bầu": "thuốc",
+        # Nobody named: left as typed.
+        "viên uống trẻ hóa da": "viên uống trẻ hóa da",
+        "thuốc đau dạ dày": "thuốc đau dạ dày",
+    }
+    for query, expected in cases.items():
+        assert strip_audience(query) == expected, query
+
+
+def scoped_plan(query: str, stomach: list[str]):
+    pipeline = SearchPipeline(
+        GRAPH, np.eye(5, 4, dtype=np.float32), encoder=None, client=None,
+        categories=categories(stomach),
+    )
+    return pipeline.plan(query, pipeline.spotter.spot(query, None), frozenset(stomach))
+
+
+def test_a_section_search_for_an_audience_still_finds_the_complaint() -> None:
+    # The drug section shows which drugs are not for these people, so it can search by
+    # the complaint; the general search shows no such thing and stays unfiltered.
+    result = scoped_plan("thuốc đau dạ dày cho trẻ em", DRUGS)
+
+    assert sorted(result.hops) == sorted(DRUGS)
+    assert result.relation_name == "TREATS" and result.relation_cue == "đau dạ dày"
+    assert plan("thuốc đau dạ dày cho trẻ em", DRUGS).hops == []
+    # With no complaint besides the audience there is nothing to search by.
+    assert scoped_plan("thuốc cho bà bầu", DRUGS).hops == []
+
+
+def test_the_complaint_lifts_the_gate_the_audience_words_closed() -> None:
+    pipeline = SearchPipeline(
+        GRAPH, np.eye(5, 4, dtype=np.float32), encoder=None, client=None,
+        categories=categories(DRUGS),
+    )
+
+    def gated(query: str, scope: frozenset[str] | None):
+        # The whole sentence is close to no product: the out-of-scope gate fires.
+        spotting = dataclasses.replace(
+            pipeline.spotter.spot(query, None), dense_top=[("famo", 0.0), ("nexi", 0.0)]
+        )
+        return pipeline.plan(query, spotting, scope)
+
+    result = gated("thuốc đau dạ dày cho bà bầu", frozenset(DRUGS))
+    assert sorted(result.hops) == sorted(DRUGS) and not result.out_of_scope
+    # No complaint the catalogue knows, or no drug section: the gate holds.
+    assert gated("thuốc chóng mặt cho bà bầu", frozenset(DRUGS)).out_of_scope
+    assert gated("thuốc đau dạ dày cho bà bầu", None).out_of_scope
+    assert gated("thuốc đau dạ dày", frozenset(DRUGS)).out_of_scope

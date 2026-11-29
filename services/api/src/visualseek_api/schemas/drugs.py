@@ -32,6 +32,23 @@ class DrugImage(BaseModel):
     description: str | None = None
 
 
+class DrugCautionSource(BaseModel):
+    publisher: str
+    title: str
+    url: str
+
+
+class DrugCaution(BaseModel):
+    """Why a drug is set apart for the people a query names. From a table no pharmacist has
+    reviewed: a drug without one is not thereby safe."""
+
+    rule: str
+    label: str
+    audience: Audience
+    reason: str
+    sources: list[DrugCautionSource]
+
+
 class DrugCard(BaseModel):
     entity_id: str
     name: str
@@ -49,6 +66,8 @@ class DrugCard(BaseModel):
     purposes: list[DrugValue]
     images: list[DrugImage]
     score: float
+    # Only for a query naming children, pregnancy or breastfeeding.
+    cautions: list[DrugCaution] = []
 
 
 class DrugSearchResponse(BaseModel):
