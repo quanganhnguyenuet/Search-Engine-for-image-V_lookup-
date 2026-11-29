@@ -1,5 +1,7 @@
 # Khởi động hệ thống V-Lookup
 
+Muốn chạy backend và frontend để thử tính năng: xem [huong-dan-test.md](huong-dan-test.md).
+
 Mọi lệnh chạy bằng **PowerShell** trên Windows, bắt đầu từ thư mục gốc của dự án:
 
 ```powershell
@@ -137,7 +139,7 @@ Chạy test trước khi push:
 
 ```powershell
 $env:PYTHONPATH = "packages/retrieval/src;services/api/src"
-.\.venv\product-ingest\Scripts\python.exe -m pytest scripts/tests services/api/tests packages/retrieval/tests
+.\.venv\product-ingest\Scripts\python.exe -m pytest scripts/tests services/api/tests packages/retrieval/tests --basetemp="$env:TEMP\vlookup-pytest"
 cd apps\web; npm run build
 ```
 
