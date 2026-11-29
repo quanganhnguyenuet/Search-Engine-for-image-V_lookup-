@@ -218,6 +218,34 @@ def build_request(
     return {"prefetch": [fused], "query": query, "query_filter": query_filter}
 
 
+def restrict_request(request: dict, entity_ids: list[str]) -> dict:
+    """``request`` limited to images of ``entity_ids``, in every channel as well as the final
+    query: filtering only the result would let other products fill the channels first."""
+    scope = models.Filter(must=[_in(entity_ids)])
+
+    def limit(current: models.Filter | None) -> models.Filter:
+        # Added beside the channel's own conditions, which _channel_name still has to read.
+        if current is None:
+            return models.Filter(must=[scope])
+        must = current.must or []
+        must = must if isinstance(must, list) else [must]
+        return current.model_copy(update={"must": [*must, scope]})
+
+    def walk(prefetch: models.Prefetch) -> models.Prefetch:
+        update: dict = {"filter": limit(prefetch.filter)}
+        if prefetch.prefetch:
+            inner = prefetch.prefetch
+            inner = inner if isinstance(inner, list) else [inner]
+            update["prefetch"] = [walk(item) for item in inner]
+        return prefetch.model_copy(update=update)
+
+    return {
+        **request,
+        "prefetch": [walk(item) for item in request["prefetch"]],
+        "query_filter": limit(request["query_filter"]),
+    }
+
+
 def _filter(brand_id: str | None, blocked_assets: list[str] | None) -> models.Filter | None:
     if not brand_id and not blocked_assets:
         return None
@@ -234,7 +262,9 @@ def _filter(brand_id: str | None, blocked_assets: list[str] | None) -> models.Fi
 def _channel_name(channel: models.Prefetch) -> str:
     if channel.using == SPARSE:
         return "sparse"
-    conditions = channel.filter.must if channel.filter else []
+    # A nested filter is the search scope, not a channel of its own (restrict_request).
+    must = channel.filter.must if channel.filter else []
+    conditions = [c for c in must or [] if not isinstance(c, models.Filter)]
     if any(getattr(c, "key", None) == "categories" for c in conditions):
         return "category_prefetch"
     return "graph_prefetch" if conditions else "dense"

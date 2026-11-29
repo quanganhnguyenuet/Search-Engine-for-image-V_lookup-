@@ -22,6 +22,7 @@ from visualseek_api.application.graph_view import (
     VALUE_TYPE,
     GraphView,
 )
+from visualseek_retrieval.enrichment import edge_reviewed
 
 
 def preview_relations(
@@ -72,10 +73,16 @@ def preview_relations(
             for edge in document["edges"]:
                 key = (edge["rel"], edge["dst"])
                 if edge["rel"] == "IS_A":
-                    after[key] = live.get(key) or {"source": new_entry.get("source")}
+                    after[key] = {
+                        "source": new_entry.get("source"),
+                        "reviewed": edge_reviewed(edge, new_entry),
+                    }
                     names[edge["dst"]] = new_entry.get("category_name") or edge["dst"]
                     continue
-                after[key] = live.get(key) or {"source": edge.get("source")}
+                after[key] = live.get(key) or {
+                    "source": edge.get("source"),
+                    "reviewed": edge_reviewed(edge),
+                }
                 for table in tables:
                     if edge["dst"] in document[table]:
                         names[edge["dst"]] = document[table][edge["dst"]]

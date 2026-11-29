@@ -67,3 +67,11 @@ def test_shared_only_keeps_brand_and_category_and_values_shared_by_two() -> None
 
 def test_unknown_ids_are_ignored() -> None:
     assert view().subgraph(["nope"]) == {"nodes": [], "edges": [], "truncated": False}
+
+
+def test_relation_edges_from_a_model_are_marked_unreviewed() -> None:
+    edges = {(e["rel"], e["source"]): e["reviewed"] for e in view().subgraph(["a", "b"])["edges"]}
+
+    assert edges["TREATS", "a"] is False
+    assert edges["IS_A", "a"] is False  # label from Gemini
+    assert edges["MADE_BY", "b"] is True  # graph.json keeps its own flag

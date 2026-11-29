@@ -124,13 +124,16 @@ def categories(stomach: list[str]) -> dict:
     }
 
 
-def plan(query: str, stomach: list[str], **settings):
+def plan(query: str, stomach: list[str], veterinary: str | None = None, **settings):
+    labels = categories(stomach)
+    if veterinary:
+        labels["entities"][veterinary]["category"] = "drug.veterinary"
     pipeline = SearchPipeline(
         GRAPH,
         np.eye(5, 4, dtype=np.float32),
         encoder=None,
         client=None,
-        categories=categories(stomach),
+        categories=labels,
         settings=Settings(**settings),
     )
     return pipeline.plan(query, pipeline.spotter.spot(query, None))
@@ -148,3 +151,9 @@ def test_too_few_drugs_or_the_switch_off_leave_content_search() -> None:
     assert plan("thuốc đau dạ dày", DRUGS[:2]).hops == []
     assert plan("thuốc đau dạ dày", DRUGS, condition_search=False).hops == []
     assert plan("thuốc đau dạ dày và thuốc ho", DRUGS).hops == []
+
+
+def test_veterinary_drugs_never_answer_a_complaint() -> None:
+    result = plan("thuốc đau dạ dày", [*DRUGS, "syrup"], veterinary="syrup")
+
+    assert sorted(result.hops) == sorted(DRUGS)

@@ -75,10 +75,19 @@ async def search_image(
     file: Annotated[UploadFile, File()],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict:
-    from visualseek_retrieval.image_search import InvalidImage, read_query_image
-
     started = time.perf_counter()
     service = image_ready(request)
+    image, decode_ms = await read_upload(file, settings)
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(service.executor, service.search_image, image)
+    result["timings"]["decode"] = round(decode_ms, 2)
+    return image_response(service, result, started, source="upload")
+
+
+async def read_upload(file: UploadFile, settings: Settings) -> tuple:
+    """The uploaded picture, decoded, and how long decoding took in milliseconds."""
+    from visualseek_retrieval.image_search import InvalidImage, read_query_image
+
     # One byte past the limit, so an oversized file is refused without reading all of it.
     data = await file.read(settings.search_image_max_bytes + 1)
     if len(data) > settings.search_image_max_bytes:
@@ -89,11 +98,7 @@ async def search_image(
         image = await run_in_threadpool(read_query_image, data)
     except InvalidImage as error:
         raise ApplicationError(str(error), code="invalid_image", status_code=400) from error
-    decode_ms = (time.perf_counter() - tick) * 1000
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(service.executor, service.search_image, image)
-    result["timings"]["decode"] = round(decode_ms, 2)
-    return image_response(service, result, started, source="upload")
+    return image, (time.perf_counter() - tick) * 1000
 
 
 @router.get(

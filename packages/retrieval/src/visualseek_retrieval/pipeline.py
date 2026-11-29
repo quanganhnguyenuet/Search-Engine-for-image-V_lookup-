@@ -20,6 +20,7 @@ from qdrant_client.http.exceptions import ApiException
 
 from visualseek_retrieval import condition, connectors, lexical, type_request
 from visualseek_retrieval.categories import CategoryIntent, CategoryLexicon, knn_votes
+from visualseek_retrieval.drugs import SUPPLEMENT, VETERINARY
 from visualseek_retrieval.enrichment import REL_KIND, RelationIndex, query_material
 from visualseek_retrieval.entity_review import EntityReview
 from visualseek_retrieval.fusion import VisualFusion, fuse, starts_with_visual_attribute
@@ -30,6 +31,7 @@ from visualseek_retrieval.qdrant_store import (
     branch_scores,
     build_request,
     point_id,
+    restrict_request,
 )
 from visualseek_retrieval.spotting import EntitySpotter, Spotting, query_words
 from visualseek_retrieval.text import normalize, surface
@@ -143,6 +145,9 @@ class Settings:
     # fewer matching products than this, the query is answered by content search.
     condition_search: bool = True
     condition_min_targets: int = 3
+    # A supplement is not a medicine: it is no target of "thuốc <bệnh>" outside its own section.
+    # True only to reproduce the earlier behaviour in an evaluation.
+    condition_supplements: bool = False
 
 
 @dataclass
@@ -283,7 +288,7 @@ class SearchPipeline:
         }
 
     # ---- S1 + S2 -------------------------------------------------------------------------
-    def plan(self, query: str, spotting: Spotting) -> Plan:
+    def plan(self, query: str, spotting: Spotting, scope: frozenset[str] | None = None) -> Plan:
         s = self.settings
         accented = surface(query) != normalize(query)
         text = surface(query) if accented else normalize(query)
@@ -350,7 +355,7 @@ class SearchPipeline:
             and not plan.relation
             and not plan.negation
             and not plan.unsupported_cues
-            and self._expand_condition(plan, query, spotting)
+            and self._expand_condition(plan, query, spotting, scope)
         ):
             return plan
 
@@ -417,7 +422,17 @@ class SearchPipeline:
         plan.intents = len(plan.seeds) + len(brands) + (1 if plan.generic_hits else 0)
         return plan
 
-    def _expand_condition(self, plan: Plan, query: str, spotting: Spotting) -> bool:
+    def _answers_complaint(self, entity_id: str, scope: frozenset[str] | None) -> bool:
+        category = self._entity_category(entity_id)
+        if category.split(".")[0] != "drug" or category == VETERINARY:
+            return False
+        if scope is not None:  # the caller chose the section, supplements included or not
+            return entity_id in scope
+        return category != SUPPLEMENT or self.settings.condition_supplements
+
+    def _expand_condition(
+        self, plan: Plan, query: str, spotting: Spotting, scope: frozenset[str] | None = None
+    ) -> bool:
         """A query for medicine by complaint: the drugs labelled with it are the targets.
 
         It never lifts the out-of-scope gate, and it steps back (False) for a query of several
@@ -445,7 +460,7 @@ class SearchPipeline:
                         self.review.canonical(o)
                         for o in self.enrichment.entities_of("TREATS", [value_id])
                     )
-                    if self._entity_l1(product) == "drug"
+                    if self._answers_complaint(product, scope)
                 ]
                 if drugs:
                     found[value_id] = drugs
@@ -540,6 +555,9 @@ class SearchPipeline:
 
     def _entity_l1(self, entity_id: str) -> str:
         return ((self.product_types.get(entity_id) or {}).get("category") or "").split(".")[0]
+
+    def _entity_category(self, entity_id: str) -> str:
+        return (self.product_types.get(entity_id) or {}).get("category") or ""
 
     def _relation_scope(
         self, query: str, cue: str, spotting: Spotting, origins: list[str]
@@ -1275,18 +1293,57 @@ class SearchPipeline:
             "source_entity_id": entity_id,
             "source": edge.get("source"),
             "confidence": edge.get("confidence"),
-            "reviewed": edge.get("reviewed", True),
+            "reviewed": edge["reviewed"],
             "evidence": [{"field": "name", "text": entity["label"]}],
         }
 
+    def _restrict(self, plan: Plan, scope: frozenset[str]) -> list[str]:
+        """Keep only the plan's targets inside ``scope``; returns the named products left out,
+        so the caller can say they belong to another section."""
+
+        def keep(ids: list[str]) -> list[str]:
+            return [e for e in ids if self.review.canonical(e) in scope]
+
+        outside = [self.review.canonical(e) for e in plan.seeds]
+        outside = [e for e in dict.fromkeys(outside) if e not in scope]
+        had_hops = bool(plan.hops)
+        plan.seeds, plan.hops = keep(plan.seeds), keep(plan.hops)
+        plan.generic_hits = keep(plan.generic_hits)
+        if plan.relation and had_hops and not plan.hops:
+            plan.no_target = True  # "cùng hoạt chất với X": nothing in this section shares it
+        if plan.clarification:
+            kept = []
+            for item in plan.clarification:
+                options = [o for o in item["options"] if keep([o["entity_id"]])]
+                if len(options) >= 2:
+                    kept.append({**item, "options": options})
+            plan.clarification = kept or None
+        if outside and not plan.dense_seed:
+            if not (plan.seeds or plan.hops or plan.generic_hits):
+                # The query names a product of another section and nothing else: content
+                # search here would only list unrelated products.
+                plan.no_target = True
+        return [self.entities[e]["name"] for e in outside if e in self.entities]
+
     # ---- S3 ------------------------------------------------------------------------------
     def search(
-        self, query: str, brand_id: str | None = None, with_similarity: bool = False
+        self,
+        query: str,
+        brand_id: str | None = None,
+        with_similarity: bool = False,
+        scope: frozenset[str] | None = None,
+        products: int = 10,
+        per_product: int = 3,
     ) -> dict:
         """Run the one search path. ``with_similarity`` adds the exact query-to-result cosines
         (``hit["similarity"]``) for display; it costs one SigLIP2 text encode when the query did
-        not already need it, so offline evaluation leaves it off."""
+        not already need it, so offline evaluation leaves it off.
+
+        ``scope`` (canonical entity ids) limits the search to those products, for a section of
+        the catalogue such as medicines. The ranking is then by product: up to ``products`` of
+        them with ``per_product`` images each, instead of ``top_k`` images."""
         s = self.settings
+        limit = s.top_k if scope is None else products * per_product
         timings: dict[str, float] = {}
         started = time.perf_counter()
 
@@ -1299,7 +1356,8 @@ class SearchPipeline:
         timings["s1_spotting"] = _ms(tick)
 
         tick = time.perf_counter()
-        plan = self.plan(query, spotting)
+        plan = self.plan(query, spotting, scope)
+        outside = self._restrict(plan, scope) if scope is not None else []
         timings["s2_expand"] = _ms(tick)
 
         hits: list[dict] = []
@@ -1308,7 +1366,13 @@ class SearchPipeline:
         channels = dict.fromkeys(
             ("dense", "sparse", "graph_prefetch", "graph", "category", "img"), "inactive"
         )
-        if not plan.out_of_scope and plan.clarification is None and not plan.no_target:
+        searchable = scope is None or bool(scope)
+        if (
+            searchable
+            and not plan.out_of_scope
+            and plan.clarification is None
+            and not plan.no_target
+        ):
             all_hops = list(dict.fromkeys([*plan.hops, *plan.generic_hits]))
             boosts = EntityBoosts(
                 seeds=self.review.indexed_ids(plan.seeds),
@@ -1333,8 +1397,11 @@ class SearchPipeline:
                 filter_brand=brand_id,
                 blocked_assets=self.review.blocked_assets,
             )
+            if scope is not None:
+                request = restrict_request(request, self.review.indexed_ids(sorted(scope)))
             grouped = (
-                plan.intents >= 2
+                scope is not None
+                or plan.intents >= 2
                 or bool(plan.hops)
                 or bool(plan.generic_hits)
                 or len(plan.category_groups) >= 2
@@ -1346,6 +1413,7 @@ class SearchPipeline:
             one_part = len(connectors.segments(query, spans)) < 2
             use_fusion = (
                 s.visual_fusion
+                and scope is None  # its image-only candidates are not filtered
                 and self.fusion is not None
                 and self.image_encoder is not None
                 and one_part
@@ -1366,7 +1434,10 @@ class SearchPipeline:
             # Fetch the independent diagnostics concurrently with the existing ranker.
             with ThreadPoolExecutor(max_workers=1) as executor:
                 pending = executor.submit(branch_scores, self.client, self.collection, request)
-                points = self._rank(plan, grouped, request, use_fusion=use_fusion)
+                if scope is None:
+                    points = self._rank(plan, grouped, request, use_fusion=use_fusion)
+                else:
+                    points = self._rank_products(plan, request, products, per_product)
                 timings["qdrant"] = _ms(tick)
                 try:
                     scores = pending.result()
@@ -1420,7 +1491,7 @@ class SearchPipeline:
                         "entity_ids": entity_ids,
                     }
                 )
-                if len(hits) == s.top_k:
+                if len(hits) == limit:
                     break
         if with_similarity and hits:
             tick = time.perf_counter()
@@ -1434,6 +1505,7 @@ class SearchPipeline:
             "results": hits,
             "out_of_scope": plan.out_of_scope,
             "clarification": plan.clarification,
+            "outside_scope": outside,
             "plan": {
                 "seeds": plan.seeds,
                 "hops": len(plan.hops),
@@ -1639,6 +1711,22 @@ class SearchPipeline:
         targets = {self.review.canonical(e) for e in plan.seeds + plan.hops + plan.generic_hits}
         return self._related(
             plan, merge_groups(result.groups, self.review.canonical, size, targets)
+        )
+
+    def _rank_products(self, plan: Plan, request: dict, products: int, per_product: int) -> list:
+        """The best ``products`` products, the query's targets first, with up to
+        ``per_product`` images each."""
+        result = self.client.query_points_groups(
+            self.collection,
+            group_by="entity_ids",
+            limit=products * GROUP_OVERFETCH,
+            group_size=per_product,
+            with_payload=RANK_PAYLOAD,
+            **request,
+        )
+        targets = {self.review.canonical(e) for e in plan.seeds + plan.hops + plan.generic_hits}
+        return self._related(
+            plan, merge_groups(result.groups, self.review.canonical, per_product, targets)
         )
 
     def _related(self, plan: Plan, points: list) -> list:

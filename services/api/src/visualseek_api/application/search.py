@@ -254,6 +254,87 @@ class SearchService:
     def search(self, query: str, brand_id: str | None = None) -> dict:
         return self.pipeline.search(query, brand_id=brand_id, with_similarity=True)
 
+    def search_drugs(
+        self,
+        query: str,
+        section: str,
+        groups: list[str] | None = None,
+        forms: list[str] | None = None,
+    ) -> dict:
+        """One section of the drug catalogue as product cards. Run it on ``executor``."""
+        from visualseek_retrieval.drug_search import drug_cards, drug_scope
+
+        labels = self.categories["entities"]
+        scope = drug_scope(labels, section, groups, forms) & self.pipeline.entities.keys()
+        result = self.pipeline.search(query, scope=scope)
+        return {**result, "cards": drug_cards(self.pipeline, result, labels, scope)}
+
+    def drug_facets(self) -> dict:
+        from visualseek_retrieval.drug_search import drug_facets
+
+        return drug_facets(self.pipeline, self.categories["entities"])
+
+    def search_drug_image(
+        self,
+        image,
+        section: str,
+        groups: list[str] | None = None,
+        forms: list[str] | None = None,
+    ) -> dict:
+        """The medicines (or supplements) that look like a photo. Run it on ``executor``."""
+        from visualseek_retrieval.drug_search import (
+            OTHER_SECTION_MARGIN,
+            SECTIONS,
+            drug_image_cards,
+            drug_scope,
+            rank_drug_images,
+        )
+
+        pipeline = self.pipeline
+        labels = self.categories["entities"]
+        tick = time.perf_counter()
+        vector = pipeline.image_encoder.encode_images([image])[0]
+        embedded = time.perf_counter()
+        self._blocked = set(pipeline.review.blocked_assets)
+        asset_ids = pipeline.fusion.asset_ids
+        # Read once: both sections are ranked from it.
+        shown = {asset_id: self._entities_of(asset_id) for asset_id in asset_ids}
+
+        def rank(scope: frozenset[str]):
+            return rank_drug_images(
+                pipeline.fusion.img,
+                asset_ids,
+                vector,
+                shown.__getitem__,
+                scope & pipeline.entities.keys(),
+            )
+
+        ranking, product = rank(drug_scope(labels, section, groups, forms))
+        cards = drug_image_cards(pipeline, ranking, product, labels)
+        # A photo of a supplement searched among medicines would only find lookalikes: say so.
+        [other] = SECTIONS.keys() - {section}
+        other_ranking, _ = rank(drug_scope(labels, other))
+        closer = None
+        if other_ranking.products:
+            best = other_ranking.products[0]
+            if best.best_cosine > (ranking.best_cosine or 0.0) + OTHER_SECTION_MARGIN:
+                closer = {
+                    "section": other,
+                    "name": pipeline.entities[best.entity_id]["name"],
+                    "best_cosine": best.best_cosine,
+                }
+        return {
+            "cards": cards,
+            "confident": ranking.confident,
+            "best_cosine": ranking.best_cosine,
+            "weak_match": ranking.weak,
+            "other_section": closer,
+            "timings": {
+                "embed_image": round((embedded - tick) * 1000, 2),
+                "rank": round((time.perf_counter() - embedded) * 1000, 2),
+            },
+        }
+
     @property
     def image_search_ready(self) -> bool:
         pipeline = self.pipeline
@@ -326,16 +407,19 @@ class SearchService:
             "timings": {"rank": round(rank_ms, 2)},
         }
 
-    def _product_of(self, asset_id: str) -> str | None:
-        """The product an image is grouped under; None for an image that must not be shown
-        (blocked by the review or hidden in admin, a deleted upload, no product left)."""
+    def _entities_of(self, asset_id: str) -> list[str]:
+        """The products an image shows; none for an image that must not be shown (blocked by
+        the review or hidden in admin, a deleted upload, no product left)."""
         if asset_id in self._blocked:
-            return None
+            return []
         payload = self.pipeline.payloads.get(asset_id)
         if payload is None:
-            return None
-        ids = self.pipeline.review.result_ids(asset_id, payload.get("entity_ids") or [])
-        return min(ids) if ids else None
+            return []
+        return self.pipeline.review.result_ids(asset_id, payload.get("entity_ids") or [])
+
+    def _product_of(self, asset_id: str) -> str | None:
+        """The product an image is grouped under."""
+        return min(self._entities_of(asset_id), default=None)
 
     def image_file(self, asset_id: str) -> Path | None:
         uploaded = self.upload_paths.get(asset_id)

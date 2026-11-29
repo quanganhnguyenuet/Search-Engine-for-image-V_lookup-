@@ -421,3 +421,39 @@ def test_longest_place_name_wins_and_the_rest_is_kept():
     idx.index_places()
     nodes, rest = idx.resolve_places_from_query("đặc sản miền tây nam bộ")
     assert nodes == ["place:mien-tay-nam-bo"] and rest == "đặc sản"
+
+
+def test_only_a_person_makes_a_relation_reviewed():
+    from visualseek_retrieval.enrichment import RelationIndex
+
+    graph = {"entities": [{"id": "a", "name": "Thuốc A"}], "edges": []}
+    categories = {
+        # "human" here is the category review: it never checked purposes or ingredients.
+        "entities": {"a": {"category": "drug.oral", "category_l1": "drug", "source": "human"}},
+        "purposes": {"purpose:ho": "ho", "purpose:sot": "hạ sốt", "purpose:cum": "cúm"},
+        "ingredients": {"ingredient:x": "x"},
+        "category_names": {"drug.oral": "Thuốc uống"},
+        "edges": [
+            {"src": "a", "rel": "TREATS", "dst": "purpose:ho", "source": "gemini"},
+            {"src": "a", "rel": "TREATS", "dst": "purpose:sot", "source": "admin"},
+            {
+                "src": "a",
+                "rel": "TREATS",
+                "dst": "purpose:cum",
+                "source": "gemini",
+                "reviewed": True,
+            },
+            {"src": "a", "rel": "HAS_INGREDIENT", "dst": "ingredient:x", "source": "gemini"},
+            {"src": "a", "rel": "IS_A", "dst": "category:drug.oral"},
+        ],
+    }
+
+    edges = RelationIndex.build(graph, categories, None).edges
+
+    assert not edges["TREATS", "a", "purpose:ho"]["reviewed"]
+    assert not edges["HAS_INGREDIENT", "a", "ingredient:x"]["reviewed"]
+    assert edges["TREATS", "a", "purpose:sot"]["reviewed"]
+    assert edges["TREATS", "a", "purpose:cum"]["reviewed"]
+    assert edges["IS_A", "a", "category:drug.oral"]["reviewed"]
+    # No score was measured for these edges, so none is shown.
+    assert edges["TREATS", "a", "purpose:ho"]["confidence"] is None

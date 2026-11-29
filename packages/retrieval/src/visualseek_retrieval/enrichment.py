@@ -11,6 +11,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+from visualseek_retrieval.admin_overlay import ADMIN_SOURCE, HUMAN_LABEL
 from visualseek_retrieval.text import normalize, surface, token_matches
 
 REL_KIND = {
@@ -523,6 +524,20 @@ def canonical_fits_model(raw: str) -> str:
     return matched[0] if matched else raw.strip()
 
 
+def edge_reviewed(edge: dict, label: dict | None = None) -> bool:
+    """Whether a person has checked this edge.
+
+    An IS_A edge follows the entity's ``label``: the category review checked categories. Any
+    other relation is checked only when it says so or a person typed it in /admin. A "human"
+    label does not count for them: that review covered category, product type and market tier,
+    never purposes or ingredients.
+    """
+    if edge.get("rel") == "IS_A":
+        return (label or {}).get("source") == HUMAN_LABEL
+    flag = edge.get("reviewed")
+    return bool(flag) if flag is not None else edge.get("source") == ADMIN_SOURCE
+
+
 @dataclass
 class RelationIndex:
     """In-memory multi-hop graph index for TREATS, HAS_INGREDIENT, FITS, ORIGIN, IS_A."""
@@ -550,8 +565,8 @@ class RelationIndex:
         node_id: str,
         label: str,
         source: str = "graph",
-        confidence: float = 0.9,
-        reviewed: bool = True,
+        confidence: float | None = None,
+        reviewed: bool | None = None,
     ) -> None:
         if not entity_id or not node_id:
             return
@@ -571,7 +586,9 @@ class RelationIndex:
                 "dst": node_id,
                 "source": source,
                 "confidence": confidence,
-                "reviewed": reviewed,
+                "reviewed": edge_reviewed({"rel": rel, "source": source, "reviewed": reviewed})
+                if rel != "IS_A"
+                else bool(reviewed),
             },
         )
         if rel == "HAS_INGREDIENT":
@@ -610,8 +627,8 @@ class RelationIndex:
                 dst,
                 label,
                 source=edge.get("source") or "graph",
-                confidence=edge.get("confidence", 0.9),
-                reviewed=edge.get("reviewed", True),
+                confidence=edge.get("confidence"),
+                reviewed=edge_reviewed(edge, cat_entities.get(eid)),
             )
 
         if not cat_entities:

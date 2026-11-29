@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from visualseek_retrieval.enrichment import edge_reviewed
+
 ENTITY_PROPS = ("product_type", "form_factor", "target_audience", "material", "origin")
 VALUE_TYPE = {
     "MADE_BY": "brand",
@@ -69,13 +71,14 @@ class GraphView:
             if rel in VALUE_TYPE and rel != "IS_A" and edge.get("dst"):
                 dst = edge["dst"]
                 self.values.setdefault(dst, (VALUE_TYPE[rel], dst.partition(":")[2] or dst))
-                add(edge["src"], rel, dst, _meta(edge))
+                add(edge["src"], rel, dst, {**_meta(edge), "reviewed": edge_reviewed(edge)})
         for entity_id, label in sorted(self.labels.items()):
             category = label.get("category")
             if category and entity_id in self.entities:
                 dst = f"category:{category}"
                 self.values.setdefault(dst, ("category", category_names.get(category, category)))
-                add(entity_id, "IS_A", dst, {"source": label.get("source")})
+                checked = edge_reviewed({"rel": "IS_A"}, label)
+                add(entity_id, "IS_A", dst, {"source": label.get("source"), "reviewed": checked})
         for members in self.by_value.values():
             members.sort(key=lambda e: self.entities[e]["name"].casefold())
 
