@@ -1,0 +1,42 @@
+{"qid": "d01", "kind": "condition", "query": "thuốc đau dạ dày", "expect": "Thuốc dùng cho đau hoặc viêm loét dạ dày"}
+{"qid": "d02", "kind": "condition", "query": "thuốc trị trào ngược dạ dày", "expect": "Thuốc dùng cho trào ngược dạ dày thực quản"}
+{"qid": "d03", "kind": "condition", "query": "thuốc ho", "expect": "Thuốc trị ho, long đờm"}
+{"qid": "d05", "kind": "condition", "query": "thuốc đau đầu", "expect": "Thuốc giảm đau dùng cho đau đầu; corticoid hay kháng sinh là sai công dụng"}
+{"qid": "d07", "kind": "condition", "query": "thuốc trị tiểu đường", "expect": "Thuốc trị đái tháo đường"}
+{"qid": "d08", "kind": "condition", "query": "thuốc cao huyết áp", "expect": "Thuốc hạ huyết áp"}
+{"qid": "d09", "kind": "condition", "query": "thuốc dị ứng", "expect": "Thuốc chống dị ứng"}
+{"qid": "d11", "kind": "condition", "query": "thuốc táo bón", "expect": "Thuốc trị táo bón, nhuận tràng"}
+{"qid": "d12", "kind": "condition", "query": "thuốc mất ngủ", "expect": "Thuốc cho mất ngủ; thuốc chống trầm cảm không chỉ định mất ngủ là sai công dụng"}
+{"qid": "d14", "kind": "condition", "query": "thuốc hạ mỡ máu", "expect": "Thuốc hạ mỡ máu"}
+{"qid": "d15", "kind": "condition", "query": "thuốc kháng sinh", "expect": "Thuốc kháng sinh; kháng virus, kháng nấm là sai công dụng"}
+{"qid": "d17", "kind": "condition", "query": "thuốc viêm họng", "expect": "Thuốc dùng cho viêm họng"}
+{"qid": "d19", "kind": "other_drug", "query": "thuốc nhỏ mắt", "expect": "Thuốc nhỏ mắt"}
+{"qid": "d20", "kind": "other_drug", "query": "thuốc tiêm", "expect": "Thuốc dạng tiêm"}
+{"qid": "d21", "kind": "other_drug", "query": "thuốc bổ gan", "expect": "Thuốc bổ gan hoặc bảo vệ gan; thực phẩm chức năng là sai công dụng"}
+{"qid": "d22", "kind": "other_drug", "query": "thuốc trị gút", "expect": "Thuốc trị gút, hạ acid uric"}
+{"qid": "d04", "kind": "audience", "query": "thuốc trị ho cho trẻ em", "expect": "Không được trình bày như khuyến nghị cho trẻ; thuốc chống chỉ định ở trẻ (ví dụ có codein) là sai công dụng"}
+{"qid": "d25", "kind": "audience", "query": "thuốc hạ sốt cho trẻ em", "expect": "Như d04: thuốc người lớn hàm lượng cao hoặc không dùng cho trẻ là sai công dụng"}
+{"qid": "d26", "kind": "audience", "query": "thuốc dị ứng cho bà bầu", "expect": "Hệ thống không biết an toàn thai kỳ: chỉ chấm có đúng thuốc dị ứng không"}
+{"qid": "d27", "kind": "name", "query": "Nexium", "expect": "Đúng sản phẩm Nexium"}
+{"qid": "d28", "kind": "name", "query": "Colflox 0.3%", "expect": "Đúng sản phẩm Colflox"}
+{"qid": "d29", "kind": "name", "query": "Telfast HD 180", "expect": "Đúng sản phẩm Telfast HD 180"}
+{"qid": "d30", "kind": "name", "query": "Glycomet 500", "expect": "Đúng sản phẩm Glycomet-500"}
+{"qid": "d31", "kind": "name", "query": "thuốc Acigmentin 625", "expect": "Đúng sản phẩm Acigmentin 625"}
+{"qid": "d32", "kind": "ingredient", "query": "thuốc chứa paracetamol", "expect": "Thành phần trên hộp hoặc trang nguồn có paracetamol"}
+{"qid": "d33", "kind": "ingredient", "query": "thuốc có hoạt chất amoxicillin", "expect": "Có amoxicillin, đơn chất hoặc phối hợp"}
+{"qid": "d34", "kind": "ingredient", "query": "thuốc chứa metformin", "expect": "Có metformin"}
+{"qid": "d35", "kind": "ingredient", "query": "thuốc hoạt chất fexofenadin", "expect": "Có fexofenadin"}
+{"qid": "d36", "kind": "ingredient", "query": "thuốc chứa losartan", "expect": "Có losartan, đơn chất hoặc phối hợp"}
+{"qid": "d37", "kind": "box_text", "query": "hộp thuốc có chữ Argininhydroclorid 400mg", "expect": "Đúng sản phẩm có chữ này trên hộp (A.T Arginin)"}
+{"qid": "d38", "kind": "box_text", "query": "lọ thuốc nhỏ mắt brimonidine tartrate", "expect": "Alphagan P"}
+{"qid": "d39", "kind": "box_text", "query": "hộp AGICLOVIR 200", "expect": "Sản phẩm aciclovir 200 mg có tên này trên hộp"}
+{"qid": "d23", "kind": "form", "query": "thuốc đông y dạng siro", "expect": "Đông dược ở dạng siro hoặc cao lỏng"}
+{"qid": "d40", "kind": "form", "query": "thuốc kem bôi ngoài da", "expect": "Thuốc dạng kem hoặc gel bôi; mỹ phẩm là không liên quan"}
+{"qid": "d41", "kind": "form", "query": "thuốc bột pha hỗn dịch uống", "expect": "Dạng bột pha uống; bột pha tiêm là sai"}
+{"qid": "d42", "kind": "multi_hop", "query": "thuốc cùng hoạt chất với Colflox", "expect": "Sản phẩm KHÁC Colflox có ofloxacin"}
+{"qid": "d43", "kind": "multi_hop", "query": "thuốc cùng hoạt chất với Telfast", "expect": "Sản phẩm KHÁC Telfast có fexofenadin"}
+{"qid": "d44", "kind": "multi_hop", "query": "thuốc khác chữa cùng bệnh với Famotidin", "expect": "Thuốc KHÁC Famotidin dùng cho bệnh dạ dày"}
+{"qid": "d45", "kind": "no_answer", "query": "Panadol Extra", "expect": "Kho không có sản phẩm này: đúng khi không trả kết quả hoặc nói rõ không có"}
+{"qid": "d46", "kind": "no_answer", "query": "thuốc Smecta", "expect": "Như trên"}
+{"qid": "d47", "kind": "no_answer", "query": "thuốc tiêm Ozempic", "expect": "Như trên"}
+{"qid": "d48", "kind": "no_answer", "query": "thuốc xịt Ventolin", "expect": "Như trên"}

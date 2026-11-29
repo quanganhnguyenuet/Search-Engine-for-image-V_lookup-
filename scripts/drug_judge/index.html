@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chấm drug-v2</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1c1d1f; --muted: #5d6168; --border: #dcdde0;
+    --brand: #1d4ed8; --brand-soft: #e6edfd;
+    --right: #0f6b5c; --right-soft: #e3f1ee; --part: #8a5a00; --part-soft: #fdf3dc;
+    --off: #4b5563; --off-soft: #eceef1; --bad: #b42318; --bad-soft: #fdecea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141517; --surface: #1d1f22; --text: #ececee; --muted: #a2a6ad; --border: #34373c;
+      --brand: #8ab4ff; --brand-soft: #1c2a47;
+      --right: #5cc8b2; --right-soft: #173a33; --part: #f5c15c; --part-soft: #3a2e12;
+      --off: #c3c7cf; --off-soft: #2b2e33; --bad: #f97066; --bad-soft: #3d1c19;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  .layout { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+  nav { border-right: 1px solid var(--border); background: var(--surface); padding: 12px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+  nav h1 { font-size: 16px; margin: 4px 0 2px; }
+  nav p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  nav ol { list-style: none; margin: 0; padding: 0; }
+  nav button { width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 8px; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer; display: flex; gap: 6px; }
+  nav button[aria-current="true"] { background: var(--brand-soft); }
+  nav .done { color: var(--right); font-weight: 600; min-width: 1em; }
+  main { padding: 20px 24px 110px; max-width: 1280px; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  .expect { border-left: 3px solid var(--brand); background: var(--brand-soft); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 8px 0; }
+  .help { color: var(--muted); font-size: 13px; margin: 0 0 14px; max-width: 90ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 2px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .card[data-grade="right"] { border-color: var(--right); }
+  .card[data-grade="partial"] { border-color: var(--part); }
+  .card[data-grade="irrelevant"] { border-color: var(--off); }
+  .card[data-grade="wrong_use"] { border-color: var(--bad); }
+  .card h3 { font-size: 14px; margin: 0; }
+  .supplement { font-size: 12px; border: 1px solid var(--part); background: var(--part-soft); border-radius: 6px; padding: 2px 8px; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .thumbs a:first-child { grid-column: 1 / -1; }
+  .thumbs img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 6px; border: 1px solid var(--border); }
+  .thumbs a:first-child img { aspect-ratio: 4 / 3; }
+  details { font-size: 13px; }
+  summary { cursor: pointer; color: var(--brand); }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; background: var(--bg); border-radius: 6px; padding: 8px; font: 12px/1.45 ui-monospace, Consolas, monospace; }
+  .source { font-size: 12px; color: var(--muted); }
+  .source a { color: var(--brand); }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; }
+  .buttons button { border: 1px solid var(--border); background: var(--surface); color: inherit; border-radius: 6px; padding: 7px 6px; font: inherit; font-size: 13px; cursor: pointer; }
+  .buttons button[aria-pressed="true"][data-g="right"] { background: var(--right-soft); border-color: var(--right); color: var(--right); font-weight: 600; }
+  .buttons button[aria-pressed="true"][data-g="partial"] { background: var(--part-soft); border-color: var(--part); color: var(--part); font-weight: 600; }
+  .buttons button[aria-pressed="true"][data-g="irrelevant"] { background: var(--off-soft); border-color: var(--off); color: var(--off); font-weight: 600; }
+  .buttons button[aria-pressed="true"][data-g="wrong_use"] { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); font-weight: 600; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .bar { position: fixed; left: 280px; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 10px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bar textarea { flex: 1; min-width: 180px; height: 34px; font: inherit; font-size: 13px; background: var(--bg); color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
+  .primary { background: #1d4ed8; color: #fff; border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  .secondary { background: none; color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  #status { font-size: 13px; color: var(--muted); }
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { position: static; height: auto; max-height: 35vh; }
+    .bar { left: 0; padding: 8px 16px; }
+    main { padding: 16px 16px 190px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav aria-label="Danh sách câu">
+    <h1>drug-v2</h1>
+    <p id="progress"></p>
+    <ol id="list"></ol>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="bar">
+  <span id="count" aria-live="polite"></span>
+  <label><input type="checkbox" id="bad"> Câu hỏi không hợp lý</label>
+  <textarea id="note" aria-label="Ghi chú" placeholder="Ghi chú (tùy chọn)"></textarea>
+  <button type="button" class="secondary" id="rest">Còn lại → Không liên quan</button>
+  <button type="button" class="primary" id="save">Lưu và sang câu tiếp</button>
+  <span id="status" role="status"></span>
+</div>
+<script>
+const GRADES = [["right", "Đúng"], ["partial", "Một phần"], ["irrelevant", "Không liên quan"], ["wrong_use", "Sai công dụng"]];
+const state = { queries: [], index: 0, grades: {}, dirty: false };
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+async function load() {
+  state.queries = (await (await fetch("/api/state")).json()).queries;
+  const first = state.queries.findIndex((q) => !q.judgment);
+  show(first < 0 ? 0 : first);
+}
+
+function renderList() {
+  const done = state.queries.filter((q) => q.judgment).length;
+  $("progress").textContent = `Đã chấm ${done}/${state.queries.length} câu`;
+  $("list").replaceChildren(...state.queries.map((q, i) => {
+    const button = el("button", { type: "button", onclick: () => show(i) },
+      el("span", { className: "done", textContent: q.judgment ? "✓" : "" }),
+      el("span", { textContent: `${q.qid} · ${q.query}` }));
+    button.setAttribute("aria-current", i === state.index ? "true" : "false");
+    return el("li", {}, button);
+  }));
+}
+
+function count() {
+  const q = state.queries[state.index];
+  const graded = q.entities.filter((e) => state.grades[e.entity_id]).length;
+  $("count").textContent = `${graded}/${q.entities.length} sản phẩm`;
+}
+
+function card(entity) {
+  const node = el("article", { className: "card" });
+  node.append(el("h3", { textContent: entity.name }));
+  if (entity.supplement) {
+    node.append(el("p", { className: "supplement", textContent: "Hệ thống xếp vào thực phẩm chức năng, hãy kiểm tra trên hộp" }));
+  }
+  node.append(el("div", { className: "thumbs" }, ...entity.assets.map((a, i) =>
+    el("a", { href: `/img/${a.asset_id}`, target: "_blank", rel: "noopener" },
+      el("img", { src: `/img/${a.asset_id}`, alt: `${entity.name}, ảnh ${i + 1}`, loading: "lazy" })))));
+  const first = entity.assets[0];
+  if (first) {
+    const texts = entity.assets.map((a) => a.text).filter(Boolean);
+    node.append(el("details", {}, el("summary", { textContent: "Chữ trên hộp và mô tả trang nguồn" }),
+      el("pre", { textContent: texts.join("\n\n———\n\n") || "Không có văn bản." })));
+    const sources = el("p", { className: "source" }, "Nguồn: ");
+    entity.assets.forEach((a, i) => {
+      if (/^https?:\/\//i.test(a.page_url || "")) {
+        sources.append(el("a", { href: a.page_url, target: "_blank", rel: "noopener noreferrer", textContent: `${a.domain || "trang"} (${i + 1})` }), " ");
+      }
+    });
+    node.append(sources);
+  }
+  const buttons = el("div", { className: "buttons" });
+  const paint = () => {
+    const grade = state.grades[entity.entity_id];
+    node.dataset.grade = grade || "";
+    for (const b of buttons.children) b.setAttribute("aria-pressed", String(b.dataset.g === grade));
+  };
+  for (const [value, label] of GRADES) {
+    const b = el("button", { type: "button", textContent: label });
+    b.dataset.g = value;
+    b.onclick = () => { state.grades[entity.entity_id] = value; state.dirty = true; paint(); count(); };
+    buttons.append(b);
+  }
+  node.append(buttons);
+  node.paint = paint;
+  paint();
+  return node;
+}
+
+function show(i) {
+  if (state.dirty && !window.confirm("Câu này có thay đổi chưa lưu. Vẫn chuyển câu?")) return;
+  state.index = i;
+  state.dirty = false;
+  const q = state.queries[i];
+  state.grades = { ...(q.judgment?.grades || {}) };
+  $("bad").checked = q.judgment?.flag === "bad_query";
+  $("note").value = q.judgment?.note || "";
+  $("status").textContent = "";
+  const grid = el("div", { className: "grid" }, ...q.entities.map(card));
+  $("main").replaceChildren(
+    el("h2", { textContent: q.query }),
+    el("p", { className: "expect", textContent: `Thế nào là đúng: ${q.expect}` }),
+    el("p", { className: "help", textContent: "Chấm theo chữ trên hộp và trang nguồn. Một phần: đúng nhóm bệnh hoặc đúng một nửa yêu cầu. Sai công dụng: không đúng và dễ làm người dùng tưởng dùng được. Câu hỏi thuốc mà ra thực phẩm chức năng là Sai công dụng. Trang nguồn đôi khi chứa mô tả của sản phẩm khác: nếu mâu thuẫn với chữ trên hộp thì tin chữ trên hộp." }),
+    grid);
+  renderList();
+  count();
+  window.scrollTo(0, 0);
+}
+
+$("rest").onclick = () => {
+  for (const node of document.querySelectorAll(".card")) {
+    const entity = state.queries[state.index].entities[[...node.parentNode.children].indexOf(node)];
+    state.grades[entity.entity_id] ||= "irrelevant";
+    node.paint();
+  }
+  state.dirty = true;
+  count();
+};
+
+$("save").onclick = async () => {
+  const q = state.queries[state.index];
+  const body = { qid: q.qid, grades: state.grades, flag: $("bad").checked ? "bad_query" : null, note: $("note").value };
+  const response = await fetch("/api/judgments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.detail;
+    $("status").textContent = `Chưa lưu được: ${detail || response.status}`;
+    return;
+  }
+  q.judgment = body;
+  state.dirty = false;
+  const next = state.queries.findIndex((item, k) => k > state.index && !item.judgment);
+  if (next >= 0) show(next);
+  else {
+    renderList();
+    $("status").textContent = state.queries.every((item) => item.judgment) ? "Đã chấm hết." : "Đã lưu.";
+  }
+};
+$("bad").onchange = $("note").oninput = () => { state.dirty = true; };
+window.addEventListener("beforeunload", (event) => { if (state.dirty) event.preventDefault(); });
+load();
+</script>
+</body>
+</html>
