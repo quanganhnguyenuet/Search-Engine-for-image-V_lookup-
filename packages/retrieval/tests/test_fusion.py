@@ -279,18 +279,25 @@ def test_scoped_visual_fusion_filters_image_candidates_to_scope():
         img_dense,
         FusionSettings(text_candidates=10, img_candidates=3, alpha_attribute=0.1, alpha_plain=0.1),
     )
-    pipe = SearchPipeline(
-        graph,
-        entity_dense,
-        TextEnc(),
-        client,
-        "test",
-        settings=Settings(dense_seed_min=2.0, out_of_scope_max=0.0),
-        image_encoder=ImgEnc(),
-        fusion=fusion,
-        payloads=payloads,
-    )
+    def build(**settings):
+        return SearchPipeline(
+            graph,
+            entity_dense,
+            TextEnc(),
+            client,
+            "test",
+            settings=Settings(dense_seed_min=2.0, out_of_scope_max=0.0, **settings),
+            image_encoder=ImgEnc(),
+            fusion=fusion,
+            payloads=payloads,
+        )
+
     scope = frozenset({"med_blue", "med_red"})
+    # Off by default: no graded query has measured fusion inside a section yet.
+    off = build().search("viên nang màu xanh", scope=scope)
+    assert off["trace"]["channels"]["img"] == "inactive"
+
+    pipe = build(scoped_fusion=True)
     res = pipe.search("viên nang màu xanh", scope=scope)
     assert res["trace"]["channels"]["img"] == "ready"
     assert [r["asset_id"] for r in res["results"]] == ["a_blue", "a_red"]

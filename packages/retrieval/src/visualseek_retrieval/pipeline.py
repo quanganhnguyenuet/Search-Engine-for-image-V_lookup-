@@ -39,6 +39,7 @@ from visualseek_retrieval.qdrant_store import (
     build_request,
     point_id,
     restrict_request,
+    uncut_request,
 )
 from visualseek_retrieval.spotting import EntitySpotter, Spotting, query_words
 from visualseek_retrieval.text import normalize, surface
@@ -148,6 +149,9 @@ class Settings:
     group_prefetch: bool = True
     # P6: S4 visual fusion (bge-m3 doc + SigLIP2 img) for descriptive/category queries.
     visual_fusion: bool = True
+    # S4 inside a section (``scope``), for queries naming a colour, material or shape. Off:
+    # no graded query reaches it (drug-v2 has none), and the weights were tuned unscoped.
+    scoped_fusion: bool = False
     # "thuốc đau dạ dày": show the drugs whose TREATS purposes match the complaint. With
     # fewer matching products than this, the query is answered by content search.
     condition_search: bool = True
@@ -1432,7 +1436,7 @@ class SearchPipeline:
             one_part = len(connectors.segments(query, spans)) < 2
             use_fusion = (
                 s.visual_fusion
-                and (scope is None or has_visual_attribute(query))
+                and (scope is None or (s.scoped_fusion and has_visual_attribute(query)))
                 and self.fusion is not None
                 and self.image_encoder is not None
                 and one_part
@@ -1732,6 +1736,7 @@ class SearchPipeline:
     ) -> list:
         s = self.settings
         if not grouped:
+            # Fetched past the cut so that ties at the cut are settled here, not by Qdrant.
             limit = (
                 max(s.top_k, self.fusion.settings.text_candidates)
                 if use_fusion and self.fusion is not None
@@ -1740,8 +1745,10 @@ class SearchPipeline:
             result = self.client.query_points(
                 self.collection, limit=limit, with_payload=RANK_PAYLOAD, **request
             )
-            kept = self._related(plan, _sort_tied_points(result.points, tie_score))
-            return kept if use_fusion else kept[: s.top_k]
+            points = _sort_tied_points(result.points, tie_score)
+            # Cut before filtering: a result _related drops must not be replaced from below
+            # the cut, where a named drug was filled with unrelated drugs of its category.
+            return self._related(plan, points if use_fusion else points[: s.top_k])
         has_targets = bool(plan.hops or plan.seeds or plan.generic_hits)
         if not has_targets and len(plan.category_groups) >= 2:
             size = max(1, s.top_k // len(plan.category_groups))
@@ -1831,22 +1838,23 @@ class SearchPipeline:
         per_product: int,
         tie_score: Callable[[object], float] | None = None,
     ) -> list:
-        """The best ``products`` products, the query's targets first, with up to
-        ``per_product`` images each."""
-        result = self.client.query_points_groups(
-            self.collection,
-            group_by="entity_ids",
-            limit=products * GROUP_OVERFETCH,
-            group_size=per_product,
-            with_payload=RANK_PAYLOAD,
-            **request,
+        """The products of the channels' candidates, the query's targets first and then by
+        their best image, with up to ``per_product`` images each. The caller keeps the first
+        ``products``.
+
+        Grouped here rather than by ``query_points_groups``: that sends several requests with
+        extra filters and ranks each one's candidates apart, so the RRF scores of one reply
+        do not compare (80 % of them differed from the flat query on drug-v2) and a repeated
+        search returned other products."""
+        request, pool = uncut_request(request)
+        result = self.client.query_points(
+            self.collection, limit=pool, with_payload=RANK_PAYLOAD, **request
         )
+        groups = group_by_entity(_sort_tied_points(result.points, tie_score), per_product)
         targets = {self.review.canonical(e) for e in plan.seeds + plan.hops + plan.generic_hits}
         return self._related(
             plan,
-            merge_groups(
-                result.groups, self.review.canonical, per_product, targets, tie_score=tie_score
-            ),
+            merge_groups(groups, self.review.canonical, per_product, targets, tie_score=tie_score),
         )
 
     def _related(self, plan: Plan, points: list) -> list:
@@ -1939,6 +1947,18 @@ def _sort_tied_keys(
         out.extend(sorted(run, key=group_tie_key) if len(run) > 1 else run)
         idx = end
     return out
+
+
+def group_by_entity(points: list, size: int) -> list:
+    """``points``, best first, grouped by their payload's entity ids: groups in the order of
+    their best point, each with its first ``size`` points."""
+    groups: dict[str, list] = {}
+    for point in points:
+        for entity_id in point.payload.get("entity_ids") or []:
+            hits = groups.setdefault(str(entity_id), [])
+            if len(hits) < size:
+                hits.append(point)
+    return [SimpleNamespace(id=entity_id, hits=hits) for entity_id, hits in groups.items()]
 
 
 def merge_groups(

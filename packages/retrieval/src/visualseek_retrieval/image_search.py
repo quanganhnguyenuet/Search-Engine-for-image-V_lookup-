@@ -154,13 +154,12 @@ def rank_images(
             hits = hits[: s.top_k]
             break
     if len(hits) < s.top_k:  # few products: fill with their remaining images, best first
-        rest = [
-            image
-            for p in order
-            for image in groups[p]
-            if image[0] not in used and not used.add(image[0])
-        ]
-        hits += rest[: s.top_k - len(hits)]
+        for p in order:
+            for image in groups[p]:
+                if image[0] not in used:  # one image can belong to several products
+                    used.add(image[0])
+                    hits.append(image)
+        hits = hits[: s.top_k]
     if not s.group_by_product:
         hits = flat[: s.top_k]
 

@@ -8,10 +8,13 @@ marks, its accented surface form too, so "banh chay" matches both spellings whil
 from __future__ import annotations
 
 import hashlib
+import logging
 from collections import Counter
 from dataclasses import dataclass
 
 from visualseek_retrieval.text import normalize, surface
+
+logger = logging.getLogger(__name__)
 
 K1 = 1.2
 B = 0.75
@@ -47,7 +50,11 @@ def _merge(weights: dict[int, float]) -> SparseVector:
 def document_vector(text: str, avg_length: float) -> SparseVector:
     counts = Counter(tokens(text))
     length = sum(counts.values())
-    norm_avg = avg_length if avg_length > 0 else max(float(length), 1.0)
+    norm_avg = avg_length
+    if avg_length <= 0:
+        # The index manifest lacks the corpus average: score the document as an average one.
+        logger.warning("avg_doc_tokens is %s; the BM25 length norm is skipped", avg_length)
+        norm_avg = max(float(length), 1.0)
     weights: dict[int, float] = {}
     for token, tf in counts.items():
         weight = tf * (K1 + 1) / (tf + K1 * (1 - B + B * length / norm_avg))

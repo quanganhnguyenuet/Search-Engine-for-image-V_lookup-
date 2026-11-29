@@ -403,6 +403,116 @@ def test_spotting_matches_tokens_split_by_unicode_marks_and_checks_tones():
     assert spotter.spot("bánh chày 50µg", None).entities == []
 
 
-def test_lexical_document_vector_handles_zero_avg_length():
+def test_lexical_document_vector_handles_zero_avg_length(caplog):
     doc = lexical.document_vector("thuốc giảm đau hạ sốt", avg_length=0.0)
     assert len(doc.indices) > 0 and all(v > 0 for v in doc.values)
+    assert "avg_doc_tokens" in caplog.text  # said out loud, not silently replaced
+
+
+def _ranked_ungrouped(points: list) -> list[str]:
+    """Asset ids ``_rank`` returns for an ungrouped query that names the Kraken, against a
+    client that returns ``points`` (cut to the requested limit, as Qdrant does)."""
+    from types import SimpleNamespace as NS
+
+    from visualseek_retrieval.pipeline import Plan
+
+    p = pipeline()
+    p.client = NS(query_points=lambda _name, limit, **_: NS(points=points[:limit]))
+    cosines = {point.payload["asset_id"]: point.cosine for point in points}
+    out = p._rank(
+        Plan(seeds=["kraken"], intents=1),
+        False,
+        {},
+        tie_score=lambda hit: cosines[hit.payload["asset_id"]],
+    )
+    return [hit.payload["asset_id"] for hit in out]
+
+
+def _point(asset: str, entity: str, score: float, cosine: float = 0.0):
+    from types import SimpleNamespace as NS
+
+    payload = {"asset_id": asset, "entity_ids": [entity], "categories": []}
+    return NS(id=asset, score=score, cosine=cosine, payload=payload)
+
+
+def test_ungrouped_ranking_never_fills_from_below_the_cut():
+    # Two Kraken images in the top 10; more of them only below it.
+    top = [_point(f"k{i}", "kraken", 1.0 - i / 100) for i in range(2)]
+    top += [_point(f"o{i}", "viper", 0.9 - i / 100) for i in range(8)]
+    below = [_point(f"deep{i}", "kraken", 0.5 - i / 100) for i in range(10)]
+    assert _ranked_ungrouped(top + below) == ["k0", "k1"]
+
+
+def test_ungrouped_ranking_settles_ties_at_the_cut_by_cosine():
+    head = [_point(f"k{i}", "kraken", 1.0 - i / 100) for i in range(9)]
+    low = _point("tie_low", "kraken", 0.5, cosine=0.2)
+    high = _point("tie_high", "kraken", 0.5, cosine=0.8)
+    # Whichever tied image Qdrant lists first, the same one makes the last slot.
+    for tied in ([low, high], [high, low]):
+        assert _ranked_ungrouped(head + tied)[-1] == "tie_high"
+
+
+def test_product_ranking_groups_one_flat_reply_the_same_way_every_time():
+    """The drug section groups the products itself: ``query_points_groups`` ranks each of its
+    several requests apart, so its RRF scores do not compare and change between calls."""
+    from types import SimpleNamespace as NS
+
+    from visualseek_retrieval.pipeline import Plan
+
+    request = build_request(
+        [0.0] * 6,
+        lexical.query_vector("kraken"),
+        EntityBoosts(hops=["mx3"], w_hop=1.0),
+        depth=100,
+    )
+    # Three images tie; the target's only image scores below them.
+    points = [
+        _point("a1", "kraken", 0.5, cosine=0.3),
+        _point("a2", "kraken", 0.5, cosine=0.9),
+        _point("b1", "viper", 0.5, cosine=0.6),
+        _point("a3", "kraken", 0.4),
+        _point("a4", "kraken", 0.3),
+        _point("t1", "mx3", 0.2),
+    ]
+    cosines = {point.payload["asset_id"]: point.cosine for point in points}
+    calls = []
+
+    def reply(order):
+        def query_points(_name, **kwargs):
+            calls.append(kwargs)
+            return NS(points=order)
+
+        p = pipeline()
+        # No query_points_groups: calling it fails the test.
+        p.client = NS(query_points=query_points)
+        out = p._rank_products(
+            Plan(),
+            request,
+            products=10,
+            per_product=3,
+            tie_score=lambda hit: cosines[hit.payload["asset_id"]],
+        )
+        return [hit.payload["asset_id"] for hit in out]
+
+    assert reply(points) == reply([points[i] for i in (2, 0, 1, 3, 4, 5)])
+    # Best product first with at most per_product images, the next product after it.
+    assert reply(points) == ["a2", "a1", "a3", "b1", "t1"]
+    # Every candidate comes back: neither the reply nor the fused prefetch cuts through ties.
+    channels = request["prefetch"][0].prefetch
+    pool = sum(channel.limit for channel in channels)
+    assert calls[0]["limit"] == pool and calls[0]["prefetch"][0].limit == pool
+    assert request["prefetch"][0].limit == 200  # the caller's request is left as it was
+
+
+def test_product_ranking_puts_graph_targets_first():
+    from types import SimpleNamespace as NS
+
+    from visualseek_retrieval.pipeline import Plan
+
+    request = build_request([0.0] * 6, lexical.query_vector("kraken"), EntityBoosts(), depth=100)
+    points = [_point("a1", "kraken", 0.9), _point("t1", "mx3", 0.2)]
+    p = pipeline()
+    p.client = NS(query_points=lambda _name, **_: NS(points=points))
+    out = p._rank_products(Plan(hops=["mx3"]), request, products=10, per_product=3)
+    # A relation query shows only its targets.
+    assert [hit.payload["asset_id"] for hit in out] == ["t1"]

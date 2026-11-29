@@ -246,6 +246,18 @@ def restrict_request(request: dict, entity_ids: list[str]) -> dict:
     }
 
 
+def uncut_request(request: dict) -> tuple[dict, int]:
+    """``request`` with no cut after its channels, and the ``limit`` that returns every
+    candidate. RRF gives many candidates the same score and Qdrant returns those in a random
+    order, so any cut through them keeps a different set each time."""
+    prefetch = request["prefetch"]
+    fused = prefetch[0] if len(prefetch) == 1 and prefetch[0].prefetch else None
+    pool = sum(channel.limit for channel in (fused.prefetch if fused else prefetch))
+    if fused:
+        request = {**request, "prefetch": [fused.model_copy(update={"limit": pool})]}
+    return request, pool
+
+
 def _filter(brand_id: str | None, blocked_assets: list[str] | None) -> models.Filter | None:
     if not brand_id and not blocked_assets:
         return None
