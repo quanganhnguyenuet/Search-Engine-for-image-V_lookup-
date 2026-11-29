@@ -139,6 +139,35 @@ class SearchHit(BaseModel):
     image_url: str
 
 
+class ProductMatch(BaseModel):
+    """A product the query image looks like: its images among the closest ones, scored."""
+
+    entity_id: str
+    name: str
+    score: float  # best cosine + half the mean of its best 3 (not a cosine)
+    best_cosine: float
+    images: int
+    asset_id: str
+    image_url: str
+
+
+class ImageSearchResponse(BaseModel):
+    mode: Literal["image"] = "image"
+    # upload: an image sent by the user; similar: an image of the collection
+    source: Literal["upload", "similar"]
+    source_asset_id: str | None = None
+    # Hit scores are SigLIP2 image-to-image cosines (scores.img).
+    results: list[SearchHit]
+    products: list[ProductMatch]
+    # The best product leads the runner-up clearly, so its images fill the page.
+    confident: bool
+    margin: float | None
+    best_cosine: float | None
+    # Nothing in the collection looks much like the query.
+    weak_match: bool
+    timings: dict[str, float]
+
+
 class TextSearchResponse(BaseModel):
     query: str
     results: list[SearchHit]

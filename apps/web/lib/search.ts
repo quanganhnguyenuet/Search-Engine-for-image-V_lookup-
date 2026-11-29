@@ -138,6 +138,96 @@ export type SearchResponse = {
   graph_fingerprint: string;
 };
 
+/** A product the query image looks like. `score` ranks products; `best_cosine` is a cosine. */
+export type ProductMatch = {
+  entity_id: string;
+  name: string;
+  score: number;
+  best_cosine: number;
+  images: number;
+  asset_id: string;
+  image_url: string;
+};
+
+/** Search by image: hit scores are SigLIP2 image-to-image cosines (`scores.img`). */
+export type ImageSearchResponse = {
+  mode: "image";
+  source: "upload" | "similar";
+  source_asset_id: string | null;
+  results: SearchHit[];
+  products: ProductMatch[];
+  /** The best product clearly leads, so its images fill the page. */
+  confident: boolean;
+  margin: number | null;
+  best_cosine: number | null;
+  /** Nothing in the collection looks much like the query. */
+  weak_match: boolean;
+  timings: Record<string, number>;
+};
+
+export const isImageResponse = (data: SearchResponse | ImageSearchResponse): data is ImageSearchResponse =>
+  (data as ImageSearchResponse).mode === "image";
+
+const IMAGE_ERRORS: Record<string, string> = {
+  invalid_image: "Không đọc được ảnh này. Hãy dùng ảnh JPEG, PNG hoặc WebP, cạnh ngắn từ 32 px.",
+  image_too_large: "Ảnh quá lớn. Hãy chọn ảnh dưới 10 MB.",
+  image_search_unavailable: "Máy chủ chưa nạp vector ảnh nên chưa tìm bằng ảnh được.",
+  not_found: "Ảnh này không còn trong kho tìm kiếm.",
+};
+
+async function imageResult(response: Response): Promise<ImageSearchResponse> {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const code: string | undefined = body?.error?.code;
+    throw new Error((code && IMAGE_ERRORS[code]) ?? body?.error?.message ?? `API trả về mã ${response.status}`);
+  }
+  return response.json();
+}
+
+/** The model sees 224 × 224 pixels: a 512 px JPEG keeps the result and cuts the upload to tens of KB. */
+const UPLOAD_SIDE = 512;
+
+/** The image as the page sends it: rotated per EXIF, longest side at most 512 px, JPEG. A format the
+ * browser cannot decode (e.g. HEIC) is sent as it is, and the API answers whether it can read it. */
+export async function shrinkImage(file: Blob): Promise<Blob> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return file;
+  }
+  const scale = Math.min(1, UPLOAD_SIDE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1 && file.size < 300_000 && /^image\/(jpeg|png|webp)$/.test(file.type)) {
+    bitmap.close();
+    return file;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    return file;
+  }
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  return blob ?? file;
+}
+
+export async function searchImage(image: Blob, signal?: AbortSignal): Promise<ImageSearchResponse> {
+  const form = new FormData();
+  form.append("file", image, image.type === "image/jpeg" ? "query.jpg" : "query");
+  const response = await authFetch(`${API_URL}/api/v1/search/image`, { method: "POST", body: form, signal });
+  return imageResult(response);
+}
+
+export async function searchSimilar(assetId: string, signal?: AbortSignal): Promise<ImageSearchResponse> {
+  const response = await authFetch(`${API_URL}/api/v1/search/similar/${encodeURIComponent(assetId)}`, { signal });
+  return imageResult(response);
+}
+
 export async function searchText(query: string, signal?: AbortSignal): Promise<SearchResponse> {
   const response = await authFetch(`${API_URL}/api/v1/search/text`, {
     method: "POST",

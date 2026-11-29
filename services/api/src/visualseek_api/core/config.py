@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     search_collection: str = "products_v1_images"
     search_embed_device: str = "cuda"
     products_image_root: str = ""
+    # Search by image: largest upload accepted (the web page shrinks photos to ~512 px first).
+    search_image_max_bytes: int = 10 * 1024 * 1024
 
     # /admin: the change log, hidden images and releases (small, kept in git) ...
     admin_dir: str = "graph/admin"

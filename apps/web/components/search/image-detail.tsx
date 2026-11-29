@@ -7,14 +7,25 @@ import { Button } from "@/components/ui/button";
 import { PlanChips } from "@/components/search/plan-chips";
 import { CHANNELS, formatScore, STATUS } from "@/components/search/search-trace";
 import { useSubgraph } from "@/lib/graph";
-import { API_URL, type SearchHit, type SearchResponse, thumbnailOf } from "@/lib/search";
+import {
+  API_URL,
+  type ImageSearchResponse,
+  isImageResponse,
+  type SearchHit,
+  type SearchResponse,
+  thumbnailOf,
+} from "@/lib/search";
 
 type Props = {
-  data: SearchResponse;
+  data: SearchResponse | ImageSearchResponse;
+  /** Search by image: the picture the search started from. */
+  queryImage?: string;
   /** Index of the open image in `data.results`, or null when closed. */
   index: number | null;
   onIndex: (index: number) => void;
   onClose: () => void;
+  /** Starts a search for images that look like this one. */
+  onSimilar?: (hit: SearchHit) => void;
 };
 
 /** The original image. The grid's thumbnail (already cached) stands in until it has loaded. */
@@ -47,7 +58,7 @@ function FullImage({ url, alt }: { url: string; alt: string }) {
   );
 }
 
-export function ImageDetail({ data, index, onIndex, onClose }: Props) {
+export function ImageDetail({ data, queryImage, index, onIndex, onClose, onSimilar }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const open = index !== null;
 
@@ -90,7 +101,19 @@ export function ImageDetail({ data, index, onIndex, onClose }: Props) {
             <p className="text-sm tabular-nums text-muted-foreground">
               Ảnh {index + 1} / {total}
             </p>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {onSimilar && (
+                <Button
+                  variant="brand"
+                  className="h-9 px-3"
+                  onClick={() => {
+                    onClose();
+                    onSimilar(hit);
+                  }}
+                >
+                  Tìm ảnh tương tự
+                </Button>
+              )}
               <Button variant="outline" className="h-9 px-3" onClick={() => go(-1)} aria-label="Ảnh trước (phím ←)">
                 ←
               </Button>
@@ -107,7 +130,15 @@ export function ImageDetail({ data, index, onIndex, onClose }: Props) {
               <FullImage key={hit.asset_id} url={`${API_URL}${hit.image_url}`} alt={hit.entity_names.join(", ")} />
             </div>
             <div className="space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
-              <DetailBody key={hit.asset_id} data={data} hit={hit} rank={index + 1} />
+              {isImageResponse(data) ? (
+                <DetailBody key={hit.asset_id} hit={hit} rank={index + 1}>
+                  <ImageMatch hit={hit} queryImage={queryImage} source={data.source} />
+                </DetailBody>
+              ) : (
+                <DetailBody key={hit.asset_id} hit={hit} rank={index + 1}>
+                  <TextMatch data={data} hit={hit} />
+                </DetailBody>
+              )}
             </div>
           </div>
         </div>
@@ -116,8 +147,80 @@ export function ImageDetail({ data, index, onIndex, onClose }: Props) {
   );
 }
 
-function DetailBody({ data, hit, rank }: { data: SearchResponse; hit: SearchHit; rank: number }) {
+function ImageMatch({
+  hit,
+  queryImage,
+  source,
+}: {
+  hit: SearchHit;
+  queryImage?: string;
+  source: ImageSearchResponse["source"];
+}) {
+  return (
+    <>
+      <Section title={source === "upload" ? "Ảnh bạn đã tìm" : "Ảnh đã chọn để so"}>
+        {queryImage && (
+          // eslint-disable-next-line @next/next/no-img-element -- a local object URL or an API thumbnail
+          <img src={queryImage} alt="Ảnh dùng để tìm" className="max-h-40 rounded-md border bg-white object-contain p-1" />
+        )}
+      </Section>
+      <Section title="Mức độ giống ảnh tìm">
+        <Meter
+          label="Ảnh tìm ↔ ảnh này"
+          model="SigLIP2"
+          value={hit.scores.img}
+          max={1}
+          note="Cosine giữa hai vector ảnh: càng gần 1 càng giống. Thứ tự trên trang còn gom theo sản phẩm, nên ảnh của sản phẩm khớp nhất đứng trước."
+        />
+      </Section>
+    </>
+  );
+}
+
+function TextMatch({ data, hit }: { data: SearchResponse; hit: SearchHit }) {
   const { trace } = data;
+  return (
+    <>
+      <Section title="Câu bạn đã tìm">
+        <p className="text-base font-medium">“{data.query}”</p>
+        <PlanChips data={data} />
+        <p className="text-xs text-muted-foreground">{STATUS[trace.status]}</p>
+      </Section>
+
+      <Section title="Mức độ khớp với câu tìm">
+        {hit.similarity ? (
+          <>
+            <Meter label="Câu truy vấn ↔ mô tả" model="bge-m3" value={hit.similarity.text} max={1} />
+            <Meter
+              label="Câu truy vấn ↔ ảnh"
+              model="SigLIP2"
+              value={hit.similarity.image}
+              max={0.4}
+              note="Thanh vẽ trên thang 0 đến 0,4 vì cosine văn bản–ảnh của SigLIP2 thường thấp."
+            />
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer font-medium text-foreground">Cách đọc các số này</summary>
+              <p className="mt-2 max-w-[70ch]">
+                Cosine nằm trong khoảng −1 đến 1. Hai vector đã chuẩn hoá L2 nên tích vô hướng chính là cosine.
+                Hai số đo bằng hai mô hình khác nhau, không so trực tiếp được: văn bản–văn bản thường 0,4–0,7,
+                văn bản–ảnh thường 0,1–0,3. Dùng chúng để so các ảnh với nhau trong cùng một câu. Thứ hạng cuối
+                không chỉ theo cosine: nó hợp nhất nhiều nhánh rồi cộng điều chỉnh theo đồ thị (bảng dưới). Số “câu
+                truy vấn ↔ mô tả” được đo trên đoạn mô tả sản phẩm ở phía trên.
+              </p>
+            </details>
+          </>
+        ) : (
+          <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+            API chưa trả cosine cho ảnh này. Khởi động lại API để nạp phiên bản mới.
+          </p>
+        )}
+        <ScoreBreakdown hit={hit} channels={trace.channels} />
+      </Section>
+    </>
+  );
+}
+
+function DetailBody({ hit, rank, children }: { hit: SearchHit; rank: number; children: ReactNode }) {
   return (
     <>
       <div>
@@ -159,41 +262,7 @@ function DetailBody({ data, hit, rank }: { data: SearchResponse; hit: SearchHit;
         <FocusGraph hit={hit} />
       </Section>
 
-      <Section title="Câu bạn đã tìm">
-        <p className="text-base font-medium">“{data.query}”</p>
-        <PlanChips data={data} />
-        <p className="text-xs text-muted-foreground">{STATUS[trace.status]}</p>
-      </Section>
-
-      <Section title="Mức độ khớp với câu tìm">
-        {hit.similarity ? (
-          <>
-            <Meter label="Câu truy vấn ↔ mô tả" model="bge-m3" value={hit.similarity.text} max={1} />
-            <Meter
-              label="Câu truy vấn ↔ ảnh"
-              model="SigLIP2"
-              value={hit.similarity.image}
-              max={0.4}
-              note="Thanh vẽ trên thang 0 đến 0,4 vì cosine văn bản–ảnh của SigLIP2 thường thấp."
-            />
-            <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer font-medium text-foreground">Cách đọc các số này</summary>
-              <p className="mt-2 max-w-[70ch]">
-                Cosine nằm trong khoảng −1 đến 1. Hai vector đã chuẩn hoá L2 nên tích vô hướng chính là cosine.
-                Hai số đo bằng hai mô hình khác nhau, không so trực tiếp được: văn bản–văn bản thường 0,4–0,7,
-                văn bản–ảnh thường 0,1–0,3. Dùng chúng để so các ảnh với nhau trong cùng một câu. Thứ hạng cuối
-                không chỉ theo cosine: nó hợp nhất nhiều nhánh rồi cộng điều chỉnh theo đồ thị (bảng dưới). Số “câu
-                truy vấn ↔ mô tả” được đo trên đoạn mô tả sản phẩm ở phía trên.
-              </p>
-            </details>
-          </>
-        ) : (
-          <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-            API chưa trả cosine cho ảnh này. Khởi động lại API để nạp phiên bản mới.
-          </p>
-        )}
-        <ScoreBreakdown hit={hit} channels={trace.channels} />
-      </Section>
+      {children}
     </>
   );
 }

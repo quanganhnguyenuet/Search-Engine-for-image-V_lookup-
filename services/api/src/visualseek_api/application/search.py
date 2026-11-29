@@ -19,6 +19,8 @@ logger = structlog.get_logger(__name__)
 WARMUP_QUERIES = ("chuột không dây", "Shimano", "thuốc giảm đau và tai nghe", "giày hàng hiệu")
 # Below the ~30-40 s after which Qdrant Cloud closes an idle connection.
 KEEPALIVE_INTERVAL_S = 15
+# "Similar images" hides copies of the picture itself re-hosted on other pages.
+SIMILAR_COPY = 0.97
 
 
 def _keep_connections_warm(client, collection: str) -> None:
@@ -85,6 +87,8 @@ class SearchService:
     executor: ThreadPoolExecutor = field(
         default_factory=lambda: ThreadPoolExecutor(max_workers=1, thread_name_prefix="search")
     )
+    # Blocked assets as a set, refreshed per image search (admin replaces the review's list).
+    _blocked: set[str] = field(default_factory=set, repr=False)
 
     @classmethod
     def load(cls, settings: Settings, reuse: SearchService | None = None) -> SearchService:
@@ -193,6 +197,11 @@ class SearchService:
                 executor.submit(pipeline.search, query).result()
             except Exception as error:  # a vector-store stall must not keep the API from starting
                 logger.warning("warmup_query_failed", query=query, error=str(error)[:200])
+        if not reuse and image_encoder is not None:
+            # The image tower's first call sets up its CUDA kernels; pay it before the first user.
+            from PIL import Image
+
+            executor.submit(image_encoder.encode_images, [Image.new("RGB", (224, 224))]).result()
         if not reuse:
             threading.Thread(
                 target=_keep_connections_warm,
@@ -244,6 +253,89 @@ class SearchService:
 
     def search(self, query: str, brand_id: str | None = None) -> dict:
         return self.pipeline.search(query, brand_id=brand_id, with_similarity=True)
+
+    @property
+    def image_search_ready(self) -> bool:
+        pipeline = self.pipeline
+        return pipeline.fusion is not None and pipeline.image_encoder is not None
+
+    def search_image(self, image) -> dict:
+        """Search with a decoded PIL image. Run it on ``executor``: the GPU and the in-memory
+        image matrix (``VisualFusion.extend``) are only touched from that thread."""
+        tick = time.perf_counter()
+        vector = self.pipeline.image_encoder.encode_images([image])[0]
+        embed_ms = (time.perf_counter() - tick) * 1000
+        result = self._rank_image(vector)
+        result["timings"]["embed_image"] = round(embed_ms, 2)
+        return result
+
+    def search_similar(self, asset_id: str) -> dict | None:
+        """Images like one of the collection, from its stored vector (no model call); None for
+        an image that is not searchable. Run it on ``executor``."""
+        fusion = self.pipeline.fusion
+        row = fusion.row.get(asset_id)
+        self._blocked = set(self.pipeline.review.blocked_assets)
+        if row is None or self._product_of(asset_id) is None:
+            return None
+        return self._rank_image(fusion.img[row], exclude=(asset_id,), hide_above=SIMILAR_COPY)
+
+    def _rank_image(self, vector, exclude=(), hide_above: float | None = None) -> dict:
+        from visualseek_retrieval.image_search import rank_images
+        from visualseek_retrieval.pipeline import _public
+
+        pipeline = self.pipeline
+        self._blocked = set(pipeline.review.blocked_assets)
+        tick = time.perf_counter()
+        ranking = rank_images(
+            pipeline.fusion.img,
+            pipeline.fusion.asset_ids,
+            vector,
+            self._product_of,
+            exclude=exclude,
+            hide_above=hide_above,
+        )
+        rank_ms = (time.perf_counter() - tick) * 1000
+        hits = []
+        for asset_id, cosine in ranking.hits:
+            payload = pipeline.payloads.get(asset_id) or {}
+            hits.append(
+                {
+                    "asset_id": asset_id,
+                    "score": cosine,
+                    "scores": {
+                        **dict.fromkeys(("dense", "sparse", "graph_prefetch", "graph", "category")),
+                        "img": cosine,
+                        "rrf": cosine,
+                    },
+                    **_public(payload),
+                    # an admin upload may carry None for these
+                    "categories": payload.get("categories") or [],
+                    "market_tiers": payload.get("market_tiers") or [],
+                    "entity_ids": pipeline.review.result_ids(
+                        asset_id, payload.get("entity_ids") or []
+                    ),
+                }
+            )
+        return {
+            "results": hits,
+            "products": [product.__dict__ for product in ranking.products],
+            "confident": ranking.confident,
+            "margin": ranking.margin,
+            "best_cosine": ranking.best_cosine,
+            "weak_match": ranking.weak,
+            "timings": {"rank": round(rank_ms, 2)},
+        }
+
+    def _product_of(self, asset_id: str) -> str | None:
+        """The product an image is grouped under; None for an image that must not be shown
+        (blocked by the review or hidden in admin, a deleted upload, no product left)."""
+        if asset_id in self._blocked:
+            return None
+        payload = self.pipeline.payloads.get(asset_id)
+        if payload is None:
+            return None
+        ids = self.pipeline.review.result_ids(asset_id, payload.get("entity_ids") or [])
+        return min(ids) if ids else None
 
     def image_file(self, asset_id: str) -> Path | None:
         uploaded = self.upload_paths.get(asset_id)
