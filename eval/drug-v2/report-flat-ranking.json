@@ -1,0 +1,297 @@
+{
+ "config": "drug_medicine",
+ "note": "AI = claude-sonnet-5-5. d21 question changed on 29/11; its grades are all AI.",
+ "grouped": {
+  "expected_product": {
+   "queries": 8,
+   "hit@1": 1.0,
+   "hit@10": 1.0
+  },
+  "graded": {
+   "queries": 30,
+   "right": 4.0,
+   "precision": 0.522,
+   "wrong_use": 0.086,
+   "ndcg": 0.759
+  },
+  "graded:audience": {
+   "queries": 3,
+   "right": 2.0,
+   "precision": 0.2,
+   "wrong_use": 0.5,
+   "ndcg": 0.524
+  },
+  "graded:condition": {
+   "queries": 12,
+   "right": 6.0,
+   "precision": 0.718,
+   "wrong_use": 0.081,
+   "ndcg": 0.89
+  },
+  "graded:form": {
+   "queries": 3,
+   "right": 2.333,
+   "precision": 0.233,
+   "wrong_use": 0.0,
+   "ndcg": 0.622
+  },
+  "graded:ingredient": {
+   "queries": 5,
+   "right": 2.2,
+   "precision": 0.38,
+   "wrong_use": 0.0,
+   "ndcg": 0.645
+  },
+  "graded:multi_hop": {
+   "queries": 3,
+   "right": 2.667,
+   "precision": 0.422,
+   "wrong_use": 0.0,
+   "ndcg": 0.675
+  },
+  "graded:other_drug": {
+   "queries": 4,
+   "right": 4.0,
+   "precision": 0.642,
+   "wrong_use": 0.025,
+   "ndcg": 0.791
+  },
+  "no_answer": {
+   "queries": 4,
+   "clean": 1.0
+  }
+ },
+ "flat": {
+  "expected_product": {
+   "queries": 8,
+   "hit@1": 1.0,
+   "hit@10": 1.0
+  },
+  "graded": {
+   "queries": 30,
+   "right": 4.7,
+   "precision": 0.592,
+   "wrong_use": 0.086,
+   "ndcg": 0.847
+  },
+  "graded:audience": {
+   "queries": 3,
+   "right": 3.0,
+   "precision": 0.3,
+   "wrong_use": 0.433,
+   "ndcg": 0.524
+  },
+  "graded:condition": {
+   "queries": 12,
+   "right": 6.167,
+   "precision": 0.735,
+   "wrong_use": 0.072,
+   "ndcg": 0.898
+  },
+  "graded:form": {
+   "queries": 3,
+   "right": 3.0,
+   "precision": 0.3,
+   "wrong_use": 0.133,
+   "ndcg": 0.733
+  },
+  "graded:ingredient": {
+   "queries": 5,
+   "right": 3.6,
+   "precision": 0.52,
+   "wrong_use": 0.0,
+   "ndcg": 0.887
+  },
+  "graded:multi_hop": {
+   "queries": 3,
+   "right": 2.667,
+   "precision": 0.422,
+   "wrong_use": 0.0,
+   "ndcg": 0.709
+  },
+  "graded:other_drug": {
+   "queries": 4,
+   "right": 5.75,
+   "precision": 0.817,
+   "wrong_use": 0.0,
+   "ndcg": 0.998
+  },
+  "no_answer": {
+   "queries": 4,
+   "clean": 1.0
+  }
+ },
+ "as_graded": {
+  "right": {
+   "grouped": 4.0,
+   "flat": 4.7,
+   "flat_minus_grouped_ci95": [
+    0.7,
+    0.167,
+    1.3
+   ],
+   "queries": 30
+  },
+  "precision": {
+   "grouped": 0.522,
+   "flat": 0.592,
+   "flat_minus_grouped_ci95": [
+    0.07,
+    0.017,
+    0.13
+   ],
+   "queries": 30
+  },
+  "wrong_use": {
+   "grouped": 0.086,
+   "flat": 0.086,
+   "flat_minus_grouped_ci95": [
+    -0.0,
+    -0.03,
+    0.033
+   ],
+   "queries": 30
+  },
+  "ndcg": {
+   "grouped": 0.759,
+   "flat": 0.847,
+   "flat_minus_grouped_ci95": [
+    0.089,
+    0.024,
+    0.163
+   ],
+   "queries": 29
+  }
+ },
+ "ai_strict_like_user": {
+  "right": {
+   "grouped": 4.0,
+   "flat": 4.7,
+   "flat_minus_grouped_ci95": [
+    0.7,
+    0.167,
+    1.3
+   ],
+   "queries": 30
+  },
+  "precision": {
+   "grouped": 0.522,
+   "flat": 0.592,
+   "flat_minus_grouped_ci95": [
+    0.07,
+    0.017,
+    0.13
+   ],
+   "queries": 30
+  },
+  "wrong_use": {
+   "grouped": 0.086,
+   "flat": 0.049,
+   "flat_minus_grouped_ci95": [
+    -0.037,
+    -0.083,
+    -0.007
+   ],
+   "queries": 30
+  },
+  "ndcg": {
+   "grouped": 0.765,
+   "flat": 0.844,
+   "flat_minus_grouped_ci95": [
+    0.079,
+    0.006,
+    0.155
+   ],
+   "queries": 29
+  }
+ },
+ "without_d21": {
+  "right": {
+   "grouped": 4.0,
+   "flat": 4.724,
+   "flat_minus_grouped_ci95": [
+    0.724,
+    0.172,
+    1.345
+   ],
+   "queries": 29
+  },
+  "precision": {
+   "grouped": 0.517,
+   "flat": 0.589,
+   "flat_minus_grouped_ci95": [
+    0.072,
+    0.017,
+    0.134
+   ],
+   "queries": 29
+  },
+  "wrong_use": {
+   "grouped": 0.089,
+   "flat": 0.089,
+   "flat_minus_grouped_ci95": [
+    -0.0,
+    -0.028,
+    0.038
+   ],
+   "queries": 29
+  },
+  "ndcg": {
+   "grouped": 0.75,
+   "flat": 0.842,
+   "flat_minus_grouped_ci95": [
+    0.092,
+    0.022,
+    0.171
+   ],
+   "queries": 28
+  }
+ },
+ "by_section": {
+  "grouped/matched": {
+   "cards": 108,
+   "ai_graded": 6,
+   "right": 86,
+   "partial": 15,
+   "wrong_use": 4,
+   "irrelevant": 3
+  },
+  "grouped/close": {
+   "cards": 142,
+   "ai_graded": 4,
+   "irrelevant": 81,
+   "partial": 10,
+   "wrong_use": 17,
+   "right": 34
+  },
+  "flat/matched": {
+   "cards": 108,
+   "ai_graded": 6,
+   "right": 88,
+   "partial": 14,
+   "wrong_use": 4,
+   "irrelevant": 2
+  },
+  "flat/close": {
+   "cards": 142,
+   "ai_graded": 72,
+   "partial": 9,
+   "irrelevant": 63,
+   "right": 53,
+   "wrong_use": 17
+  }
+ },
+ "calibration": {
+  "independent_human_cards": 42,
+  "exact_agreement": 0.81,
+  "cohen_kappa": 0.67,
+  "right_vs_not_agreement": 1.0,
+  "wrong_use_vs_not_agreement": 0.905,
+  "ai_higher": 5,
+  "ai_lower": 3
+ },
+ "ai_graded_cards_shown": {
+  "flat": 78,
+  "grouped": 10
+ }
+}

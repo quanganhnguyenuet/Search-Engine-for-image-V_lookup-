@@ -28,7 +28,9 @@
   nav ol { list-style: none; margin: 0; padding: 0; }
   nav button { width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 8px; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer; display: flex; gap: 6px; }
   nav button[aria-current="true"] { background: var(--brand-soft); }
-  nav .done { color: var(--right); font-weight: 600; min-width: 1em; }
+  nav .done, nav .todo { font-weight: 600; min-width: 1.6em; flex: none; }
+  nav .done { color: var(--right); }
+  nav .todo { color: var(--part); background: var(--part-soft); border-radius: 4px; text-align: center; align-self: flex-start; }
   main { padding: 20px 24px 110px; max-width: 1280px; }
   h2 { font-size: 22px; margin: 0 0 4px; }
   .expect { border-left: 3px solid var(--brand); background: var(--brand-soft); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 8px 0; }
@@ -97,18 +99,26 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
+// Cards of a query still without a grade: a later pool adds cards to queries graded before.
+const pending = (q) => q.judgment?.flag === "bad_query" ? 0
+  : q.entities.filter((e) => !q.judgment?.grades?.[e.entity_id]).length;
+
 async function load() {
   state.queries = (await (await fetch("/api/state")).json()).queries;
-  const first = state.queries.findIndex((q) => !q.judgment);
+  const first = state.queries.findIndex(pending);
   show(first < 0 ? 0 : first);
 }
 
 function renderList() {
-  const done = state.queries.filter((q) => q.judgment).length;
-  $("progress").textContent = `Đã chấm ${done}/${state.queries.length} câu`;
+  const open = state.queries.filter(pending);
+  const cards = open.reduce((sum, q) => sum + pending(q), 0);
+  $("progress").textContent = open.length
+    ? `Còn ${cards} thẻ chưa chấm ở ${open.length} câu`
+    : `Đã chấm hết ${state.queries.length} câu`;
   $("list").replaceChildren(...state.queries.map((q, i) => {
+    const left = pending(q);
     const button = el("button", { type: "button", onclick: () => show(i) },
-      el("span", { className: "done", textContent: q.judgment ? "✓" : "" }),
+      el("span", { className: left ? "todo" : "done", textContent: left || "✓", title: left ? `${left} thẻ chưa chấm` : "Đã chấm" }),
       el("span", { textContent: `${q.qid} · ${q.query}` }));
     button.setAttribute("aria-current", i === state.index ? "true" : "false");
     return el("li", {}, button);
@@ -202,11 +212,12 @@ $("save").onclick = async () => {
   }
   q.judgment = body;
   state.dirty = false;
-  const next = state.queries.findIndex((item, k) => k > state.index && !item.judgment);
+  let next = state.queries.findIndex((item, k) => k > state.index && pending(item));
+  if (next < 0) next = state.queries.findIndex(pending);
   if (next >= 0) show(next);
   else {
     renderList();
-    $("status").textContent = state.queries.every((item) => item.judgment) ? "Đã chấm hết." : "Đã lưu.";
+    $("status").textContent = "Đã chấm hết.";
   }
 };
 $("bad").onchange = $("note").oninput = () => { state.dirty = true; };

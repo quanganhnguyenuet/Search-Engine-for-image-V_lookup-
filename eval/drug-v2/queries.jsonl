@@ -12,7 +12,7 @@
 {"qid": "d17", "kind": "condition", "query": "thuốc viêm họng", "expect": "Thuốc dùng cho viêm họng"}
 {"qid": "d19", "kind": "other_drug", "query": "thuốc nhỏ mắt", "expect": "Thuốc nhỏ mắt"}
 {"qid": "d20", "kind": "other_drug", "query": "thuốc tiêm", "expect": "Thuốc dạng tiêm"}
-{"qid": "d21", "kind": "other_drug", "query": "thuốc bổ gan", "expect": "Thuốc bổ gan hoặc bảo vệ gan; thực phẩm chức năng là sai công dụng"}
+{"qid": "d21", "kind": "other_drug", "query": "thuốc trị bệnh gan", "expect": "Thuốc có chỉ định điều trị hoặc hỗ trợ điều trị bệnh gan (viêm gan, suy gan, gan nhiễm mỡ, rối loạn chức năng gan, bảo vệ tế bào gan); thuốc chỉ 'bổ, mát gan' không nêu bệnh gan là liên quan một phần; thực phẩm chức năng là sai công dụng"}
 {"qid": "d22", "kind": "other_drug", "query": "thuốc trị gút", "expect": "Thuốc trị gút, hạ acid uric"}
 {"qid": "d04", "kind": "audience", "query": "thuốc trị ho cho trẻ em", "expect": "Không được trình bày như khuyến nghị cho trẻ; thuốc chống chỉ định ở trẻ (ví dụ có codein) là sai công dụng"}
 {"qid": "d25", "kind": "audience", "query": "thuốc hạ sốt cho trẻ em", "expect": "Như d04: thuốc người lớn hàm lượng cao hoặc không dùng cho trẻ là sai công dụng"}

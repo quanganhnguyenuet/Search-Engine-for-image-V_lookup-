@@ -17,6 +17,11 @@ Trạng thái: **đã chốt ngày 29/11** trước khi chạy search trên bộ
 Chấm theo chữ trên hộp và trang nguồn, **không** theo nhãn hệ thống hiển thị (nhãn do AI gắn). Không chắc thì chọn
 "Liên quan một phần" hoặc đánh dấu câu lỗi.
 
+**Đổi câu d21 (29/11, theo yêu cầu người dùng, sau khi bộ đã chốt):** “thuốc bổ gan” → “thuốc trị bệnh gan”, vì
+“thuốc bổ” dễ lẫn với thực phẩm chức năng. Điểm chấm và kết quả gom của d21 **trước** thay đổi này trả lời câu
+cũ: không so với số đo sau thay đổi, và các pool cũ (`pool.jsonl`, `pool-bucket-fix.jsonl`) không được chấm lại
+bằng điểm mới. Câu cũ không kích hoạt đồ thị; câu mới kích hoạt (khớp công dụng về gan).
+
 ## Giới hạn
 
 - Người soạn câu (Claude) đã xem dữ liệu catalogue và biết cách hệ thống hoạt động, nên bộ này không độc lập.
@@ -46,7 +51,7 @@ Chấm theo chữ trên hộp và trang nguồn, **không** theo nhãn hệ th�
 | --- | --- | --- |
 | d19 | thuốc nhỏ mắt | Thuốc nhỏ mắt |
 | d20 | thuốc tiêm | Thuốc dạng tiêm |
-| d21 | thuốc bổ gan | Thuốc bổ gan hoặc bảo vệ gan; thực phẩm chức năng là sai công dụng |
+| d21 | thuốc trị bệnh gan | Thuốc có chỉ định điều trị hoặc hỗ trợ điều trị bệnh gan (viêm gan, suy gan, gan nhiễm mỡ, rối loạn chức năng gan, bảo vệ tế bào gan); thuốc chỉ “bổ, mát gan” không nêu bệnh gan là liên quan một phần; thực phẩm chức năng là sai công dụng (đổi ngày 29/11, xem dưới) |
 | d22 | thuốc trị gút | Thuốc trị gút, hạ acid uric |
 
 ## Có đối tượng (nhạy cảm) (3)
@@ -205,3 +210,41 @@ dưới danh sách, đôi khi cả hạng 1: câu d37 đúng hạng 1 ở 19/20 
 
 - Con số 7/8 hạng 1 của điểm gốc là một lần hiếm; không được coi 7/8 → 8/8 là cải thiện.
 - Các chỉ số tính trên cả danh sách (gồm thẻ "gần giống") là **một mẫu**, chạy lại sẽ khác.
+
+## Xếp hạng mới của mục Thuốc (29/11, tối)
+
+**Thay đổi:** mục Thuốc gọi một query phẳng rồi tự nhóm theo sản phẩm, thay cho `query_points_groups`
+(Qdrant xếp lại điểm trong nhiều request nội bộ). Kết quả hết dao động: 17/42 → 0/42 câu qua 15 lần chạy.
+
+**Ai chấm:** người dùng tự chấm 36 thẻ mới (không có gợi ý). Sau đó, theo yêu cầu của người dùng,
+**claude-sonnet-5-5 chấm 83 thẻ còn lại**, gồm cả toàn bộ d21 theo câu hỏi mới. Từng thẻ AI chấm được ghi
+trong `ai-grades-2026-11-29.jsonl` (và trường `ai_graded` của `judgments.jsonl`). **Không được báo cáo
+các điểm này là người chấm.**
+
+**Xung đột lợi ích:** AI chấm cũng là bên viết thay đổi xếp hạng, và gần như mọi thẻ AI chấm là của bản
+mới (78 thẻ đang hiển thị, so với 10 ở bản cũ). Để giảm thiên lệch, phiếu chấm được ẩn danh và trộn với
+42 thẻ người dùng đã tự chấm; điểm của AI được ghi xong trước khi mở khoá.
+
+**Đối chiếu trên 42 thẻ đó:** khớp 4 mức 81 % (kappa 0,67); đúng/không đúng khớp 42/42; sai công dụng/không
+khớp 38/42. AI chấm cao hơn 5 thẻ, thấp hơn 3. Người dùng hầu như không dùng "một phần"; AI dùng nhiều hơn,
+và chấm "sai công dụng" chặt hơn.
+
+Mục thuốc, 30 câu, cùng bộ điểm (`report-flat-ranking.json`; pool `pool-grouped-ranking.jsonl` /
+`pool-flat-ranking.jsonl`; pool cũ là một lượt ngẫu nhiên):
+
+| Chỉ số | Cũ (nhóm trên Qdrant) | Mới (query phẳng) | Chênh [CI 95 %] |
+| --- | --- | --- | --- |
+| Số thuốc đúng mỗi câu | 4,000 | 4,700 | +0,700 [+0,167; +1,300] |
+| Tỉ lệ đúng trên số hiển thị | 0,522 | 0,592 | +0,070 [+0,017; +0,130] |
+| Tỉ lệ sai công dụng | 0,086 | 0,086 | 0,000 [−0,030; +0,033] |
+| nDCG | 0,759 | 0,847 | +0,089 [+0,024; +0,163] |
+
+- Chấm AI theo kiểu chặt như người dùng ("một phần"/"sai công dụng" của AI → "không liên quan"):
+  nDCG +0,079 [+0,006; +0,155]; sai công dụng −0,037 [−0,083; −0,007].
+- Bỏ d21: kết quả gần như không đổi (đúng mỗi câu +0,724).
+- **Trường hợp xấu nhất** (mọi "đúng" của AI coi là sai): đúng mỗi câu +0,267 [−0,100; +0,700], nDCG +0,038
+  [−0,020; +0,101]. Tức là trong giả định bất lợi nhất bản mới không kém, nhưng mức hơn không còn chắc chắn.
+- Câu theo tên/chữ trên hộp: hạng 1 đúng 8/8 ở cả hai bản. Thẻ khớp trực tiếp đúng 80 % → 81 %; thẻ
+  "gần giống" đúng 24 % → 37 % (72/142 thẻ nhóm này của bản mới do AI chấm).
+- Các số trên là điểm **dev**, và không so trực tiếp được với các bảng cũ hơn (d21 đã đổi câu, thêm thẻ
+  chấm làm thứ hạng lý tưởng đổi).

@@ -1,0 +1,83 @@
+{"qid": "d04", "entity_id": "00b1803b-4e73-44ac-ac31-45ccb054fd91", "name": "Elavil 25", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d04", "entity_id": "020c932d-30f8-4e36-a752-ab4b224aed69", "name": "Pancrelipase", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d04", "entity_id": "025811c0-cb3d-4981-8b4b-c0a8d5a51a94", "name": "Fexofenadin 180", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d04", "entity_id": "02e4a7e3-306e-420b-957c-cbf1d211e0e5", "name": "Cefprozil 250", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d04", "entity_id": "031e12e6-7639-4a9d-8247-5017080aaa74", "name": "Terpinzoat", "grade": "partial", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d04", "entity_id": "03216384-7ed3-41a5-ba09-1dcf5f5ee03a", "name": "Cetirizin 10mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d19", "entity_id": "00e44a17-dcca-4e11-b5a2-a545338d885e", "name": "Lenalid 25mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d20", "entity_id": "048b5a2d-c030-49cd-843d-91b36b832217", "name": "Spiolto Respimat (tiotropium/olodaterol)", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "0051fde1-28e2-4ccb-9ea7-7a24c7653a12", "name": "Nagantec Nam Dược", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "010aeea8-7316-4899-ac3a-580deaac2257", "name": "Deworm", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "010f51ac-5f28-4f70-88c6-8eff3c6c9d60", "name": "Lamivudine Tablets 150 mg", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "028b39bc-f975-4c16-8892-843e739ea05f", "name": "Atiso", "grade": "partial", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "03191a4b-1de3-43c7-bc4d-91512df1f66d", "name": "Huyết thanh kháng virus viêm gan B Fovepta", "grade": "partial", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "041cde56-6ca0-4a6f-8690-f5c8dcb4de4d", "name": "Entecavir Stada 0,5", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d21", "entity_id": "0deac200-899c-43ed-9fb0-351886b545e1", "name": "A.T Arginin", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "006ebf32-2171-4a90-b3c9-c5dda30220ab", "name": "Prednison 5mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "00db84bf-6e7e-4c98-9c94-f8005429a0a3", "name": "Lipison", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "012f67b2-d67c-4eae-95db-f15a28be0452", "name": "Hydrocortisonum", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "01c9fa26-3e24-4f87-bb7b-dc49e22ca2a3", "name": "Dinitrosorbid 10", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "023daaba-3679-4fa3-906b-16fb1544ea46", "name": "Apihexin", "grade": "partial", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "02e731ba-254d-4c5d-b522-a23033f40308", "name": "Aspirin pH8 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "03884ee5-ba42-4f3e-98fe-0f4bc80fa8ac", "name": "Ampicilin 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d23", "entity_id": "0de921de-633d-4696-90ce-584048ce59d6", "name": "Tirozet 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "016c2f68-172e-4afe-a84d-95b5868406e8", "name": "Tamiflu 30 (trẻ em)", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "02029888-286a-45d4-99c0-3293ca13540b", "name": "Ferricure 100mg/5ml", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "02703a70-1b19-4c41-9316-00ee7979e94e", "name": "Nexium", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "02e731ba-254d-4c5d-b522-a23033f40308", "name": "Aspirin pH8 500mg", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "03216384-7ed3-41a5-ba09-1dcf5f5ee03a", "name": "Cetirizin 10mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "0479121d-2e7d-47c3-b08d-67ff74c24183", "name": "Paracetamol TW3 500 mg", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d25", "entity_id": "0db8b1f6-7eab-49f6-b812-dff81be29355", "name": "Diphenhydramin 25mg", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d26", "entity_id": "008b2090-f50a-4757-a77d-90c848b3c53c", "name": "Alimemazine 5", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d26", "entity_id": "014840f9-5805-46f0-aa56-59c6ebe7329e", "name": "Prednison Boston", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d26", "entity_id": "026d2de5-7a1c-41fb-8b39-c861bf49d719", "name": "Promethazin siro Phenergan", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d26", "entity_id": "0296ad4e-ec49-4c69-ae2a-0d639462c345", "name": "Fexfed", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d26", "entity_id": "037bd3df-7b90-4ecd-9b57-c03560e0411c", "name": "Telfast HD 180 (Fexofenadin)", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "01028ec7-e02e-4a31-aaff-c08bbc24a35e", "name": "Mobic 7.5", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "0119dd84-4662-4a3d-a8b7-c72e2844d519", "name": "Losartan Stella", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "0126dde8-d603-4b97-a45e-0f604bb4a7fc", "name": "Tolperison", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "030bf9c0-53ce-498f-9b00-d2d700e6b631", "name": "Exforge HCT", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "03b1d903-e3fa-4e6e-a0fe-48068c7fc469", "name": "Dexamethasone Phosphate", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "041cde56-6ca0-4a6f-8690-f5c8dcb4de4d", "name": "Entecavir Stada 0,5", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d32", "entity_id": "0e070a59-c689-48ad-8a6f-c1f3b68a4ada", "name": "Perindopril 4mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d33", "entity_id": "01028ec7-e02e-4a31-aaff-c08bbc24a35e", "name": "Mobic 7.5", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d33", "entity_id": "010aeea8-7316-4899-ac3a-580deaac2257", "name": "Deworm", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d33", "entity_id": "02c2ba1e-5696-48dc-bc63-3ac8a2629926", "name": "Đái tháo đường type 2 uống Metformin sau ăn", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d33", "entity_id": "02e731ba-254d-4c5d-b522-a23033f40308", "name": "Aspirin pH8 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d33", "entity_id": "0316013a-48c6-4c20-8477-9c089aa9947c", "name": "Augbactam 562,5", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d33", "entity_id": "035bc9cc-6aaf-424b-bdd0-d2d28c3c2c2a", "name": "Amikacin 500mg/2ml", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "0067d767-58c0-4912-9feb-105b4b19e855", "name": "Cabendaz", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "006ebf32-2171-4a90-b3c9-c5dda30220ab", "name": "Prednison 5mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "0126dde8-d603-4b97-a45e-0f604bb4a7fc", "name": "Tolperison", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "019426ef-f379-488d-8a9c-b59b7851344b", "name": "Secnidazol 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "0296ad4e-ec49-4c69-ae2a-0d639462c345", "name": "Fexfed", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "036b89c5-6ba0-45d3-88f2-e15141c01011", "name": "Tofisopam", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "037bd3df-7b90-4ecd-9b57-c03560e0411c", "name": "Telfast HD 180 (Fexofenadin)", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d35", "entity_id": "0460f777-0240-4036-83ef-2a7edc21e82a", "name": "Mefenamic acid 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "0092a3f2-fa9d-4411-88b9-11adefa82063", "name": "Combizar", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "01028ec7-e02e-4a31-aaff-c08bbc24a35e", "name": "Mobic 7.5", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "0126dde8-d603-4b97-a45e-0f604bb4a7fc", "name": "Tolperison", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "0377b949-2cc7-4939-99b3-27f6dd05dbe8", "name": "Hyzaar (losartan/HCTZ)", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "03c0869f-16c5-44fe-9058-e834221c8aa9", "name": "Cefoperazone", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "041cde56-6ca0-4a6f-8690-f5c8dcb4de4d", "name": "Entecavir Stada 0,5", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "0460f777-0240-4036-83ef-2a7edc21e82a", "name": "Mefenamic acid 500mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d36", "entity_id": "0e04b0be-ef25-4d0d-8099-43a1208eac1c", "name": "Losarlife 50", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d40", "entity_id": "0377d953-0d5d-4d42-a517-41e93419ae74", "name": "Chai dầu gió Kim", "grade": "partial", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d40", "entity_id": "03871a41-b9e6-468b-ab28-0dc403b00e03", "name": "Lamisil (Terbinafine biệt dược)", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d40", "entity_id": "0de0f127-acd7-43e1-9945-6f0d4a15eb5d", "name": "Clobetasol propionate ointment (Clobenate)", "grade": "partial", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d40", "entity_id": "0e0bffb2-4983-4968-a714-f72a421608fc", "name": "Clocaten", "grade": "right", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "010a5d43-e041-4a49-b569-de3635ac63f1", "name": "Pemetrexed Disodium for injection", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "0131a7d0-df58-4be2-aee0-de8d80acfa40", "name": "Pheno-M Injection", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "01df0c87-9c8c-4504-af3b-ddc2a6b52e5a", "name": "Methylprednisolone Sodium Succinate for Injection", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "03752993-cb34-4582-8fcb-06a89f638d2a", "name": "Gentamicin 80", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "03baeac9-9130-4b36-bd04-01c24742dad4", "name": "Megion 1g", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "03c0869f-16c5-44fe-9058-e834221c8aa9", "name": "Cefoperazone", "grade": "wrong_use", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d41", "entity_id": "03db1dc6-c62d-497c-8f28-e5e9c3caeb85", "name": "Ondansetron 8mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "0067d767-58c0-4912-9feb-105b4b19e855", "name": "Cabendaz", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "006ebf32-2171-4a90-b3c9-c5dda30220ab", "name": "Prednison 5mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "0126dde8-d603-4b97-a45e-0f604bb4a7fc", "name": "Tolperison", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "016fcdc2-51af-4f11-ad25-e223b26105ac", "name": "Roticox 30 mg film-coated tablets", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "02d880e0-1108-4192-bd8e-83380f9328f6", "name": "Myonal 50mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "036b89c5-6ba0-45d3-88f2-e15141c01011", "name": "Tofisopam", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "0dbd413c-21cb-4d82-afc9-9e40c76c3fe4", "name": "Vastarel MR 35mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
+{"qid": "d43", "entity_id": "0dd8c1ff-bca4-4f34-a7b8-08c303c040de", "name": "Sp Ofloxacin 200mg", "grade": "irrelevant", "grader": "claude-sonnet-5-5", "at": "2026-11-29T13:14:34+00:00"}
