@@ -109,14 +109,14 @@
  "corpus_fingerprint": "861911cb10dd5651e2b2297585230bf8dfe72a2265820011914791f4777e3455",
  "coverage": {
   "by_source": {
-   "gemini": 2077,
-   "human": 210,
+   "gemini": 2068,
+   "human": 219,
    "other": 3
   },
   "canonical_entities": 2290,
   "fashion": 120,
   "labelled": 2290,
-  "needs_review": 141,
+  "needs_review": 132,
   "with_fits": 151,
   "with_form_factor": 660,
   "with_ingredients": 524,
@@ -11607,9 +11607,9 @@
    "src": "01b7d15b-dc09-4b5a-905e-8798768f275b"
   },
   {
-   "dst": "ingredient:paracetamol",
+   "dst": "ingredient:pamidronat",
    "rel": "HAS_INGREDIENT",
-   "source": "gemini",
+   "source": "admin",
    "src": "01b7d15b-dc09-4b5a-905e-8798768f275b"
   },
   {
@@ -46598,9 +46598,9 @@
    "material": "nhựa",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Pin Yamaha 500Wh (e-bike)",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Pin xe đạp điện",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "xe đạp điện"
   },
   "0142e74e-810b-4317-a88a-2c2d24850c96": {
@@ -50076,14 +50076,14 @@
    "confidence": "high",
    "form_factor": "viên nén",
    "ingredients": [
-    "Paracetamol"
+    "pamidronat"
    ],
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Pamisol",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Thuốc hạ sốt giảm đau",
-   "source": "gemini",
+   "source": "human",
    "treats": [
     "hạ sốt",
     "giảm đau",
@@ -50453,9 +50453,9 @@
    "material": "giấy",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Pháo giấy (pháo trang trí)",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Pháo giấy trang trí",
-   "source": "gemini",
+   "source": "human",
    "treats": [
     "trang trí"
    ]
@@ -50659,10 +50659,10 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Bánh bò nướng lá dứa",
-   "needs_review": true,
+   "needs_review": false,
    "origin": "Việt Nam",
    "product_type": "Bánh ngọt truyền thống",
-   "source": "gemini"
+   "source": "human"
   },
   "01c9fa26-3e24-4f87-bb7b-dc49e22ca2a3": {
    "basis": "evidence",
@@ -54075,9 +54075,9 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Bàn xếp dã ngoại Helinox",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Bàn xếp dã ngoại",
-   "source": "gemini",
+   "source": "human",
    "treats": [
     "cắm trại",
     "dã ngoại"
@@ -60633,10 +60633,10 @@
    "material": "thép",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Pháo phản lực BM-21 trên khung Ural",
-   "needs_review": true,
+   "needs_review": false,
    "origin": "Nga",
    "product_type": "Pháo phản lực phóng loạt",
-   "source": "gemini"
+   "source": "human"
   },
   "02f7aa7e-0a90-4519-9bfc-e3b7186d5a40": {
    "basis": "evidence",
@@ -63696,9 +63696,9 @@
    "material": "nhựa",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Plus-Plus Big (khối lớn)",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Đồ chơi xếp hình",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "trẻ em",
    "treats": [
     "xếp hình",
@@ -65600,9 +65600,9 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Quạt làm mát Mahle/Behr",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Quạt làm mát ô tô",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "ô tô"
   },
   "03998a7e-69c2-452c-b652-3d898f3fb9e4": {
@@ -69875,9 +69875,9 @@
    "material": "kim loại",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Paxton NOVI 2200 Supercharger",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Bộ siêu nạp ô tô",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "ô tô",
    "treats": [
     "siêu nạp ô tô"
@@ -79173,6 +79173,7 @@
   "ingredient:oxethazain": "Oxethazain",
   "ingredient:oxycodon": "Oxycodon",
   "ingredient:oxyfluorfen": "Oxyfluorfen",
+  "ingredient:pamidronat": "pamidronat",
   "ingredient:pancreatin": "Pancreatin",
   "ingredient:pancrelipase": "Pancrelipase",
   "ingredient:pantoprazol": "Pantoprazol",
