@@ -48,10 +48,14 @@ STOPWORDS = frozenset(
 TIER_CUES: tuple[tuple[str, re.Pattern, bool], ...] = tuple(
     (tier, re.compile(rf"\b({cues})\b"), alone)
     for tier, cues, alone in (
-        ("luxury", "hang hieu|xa xi|hang sang|luxury|dat tien", True),
-        ("luxury", "cao cap|sang trong|dang cap", False),
-        ("premium", "tam trung|trung cap", False),
-        ("mass", "binh dan|gia re|pho thong", False),
+        (
+            "luxury",
+            "hang hieu|xa xi|hang sang|sieu sang|thuong hieu xa xi|luxury|high end|dat tien",
+            True,
+        ),
+        ("luxury", "cao cap|sang trong|dang cap|thuong luu|quy phai", False),
+        ("premium", "tam trung|trung cap|can cao cap|ban cao cap", False),
+        ("mass", "binh dan|gia re|pho thong|gia mem|tiet kiem|hang cho", False),
     )
 )
 

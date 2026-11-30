@@ -8,9 +8,13 @@ import { PlanChips } from "@/components/search/plan-chips";
 import { CHANNELS, formatScore, STATUS } from "@/components/search/search-trace";
 import { useSubgraph } from "@/lib/graph";
 import {
+  type AnySearchResponse,
   API_URL,
+  type ComposedHit,
+  type ComposedSearchResponse,
   fetchImageSimilarity,
   type ImageSearchResponse,
+  isComposedResponse,
   isImageResponse,
   isSupplement,
   type SearchHit,
@@ -19,7 +23,7 @@ import {
 } from "@/lib/search";
 
 type Props = {
-  data: SearchResponse | ImageSearchResponse;
+  data: AnySearchResponse;
   /** Search by image: the picture the search started from. */
   queryImage?: string;
   /** Index of the open image in `data.results`, or null when closed. */
@@ -36,7 +40,7 @@ type Props = {
 type ImageCosines = { query: string; values: Record<string, number | null> | null };
 
 function useImageCosines(data: Props["data"], open: boolean): ImageCosines | null {
-  const text = isImageResponse(data) ? null : data;
+  const text = isImageResponse(data) || isComposedResponse(data) ? null : data;
   const query = text?.query;
   const missing = text?.results.filter((hit) => hit.similarity?.image === null).map((hit) => hit.asset_id) ?? [];
   const wanted = missing.join(" ");
@@ -164,6 +168,10 @@ export function ImageDetail({ data, queryImage, index, onIndex, onClose, onSimil
                 <DetailBody key={hit.asset_id} hit={hit} rank={index + 1}>
                   <ImageMatch hit={hit} queryImage={queryImage} source={data.source} />
                 </DetailBody>
+              ) : isComposedResponse(data) ? (
+                <DetailBody key={hit.asset_id} hit={hit} rank={index + 1}>
+                  <ComposedMatch data={data} hit={data.results[index]} queryImage={queryImage} />
+                </DetailBody>
               ) : (
                 <DetailBody key={hit.asset_id} hit={hit} rank={index + 1}>
                   <TextMatch data={data} hit={hit} cosines={cosines} onNeedBranchScores={onNeedBranchScores} />
@@ -202,6 +210,44 @@ function ImageMatch({
           max={1}
           note="Cosine giữa hai vector ảnh: càng gần 1 càng giống. Thứ tự trên trang còn gom theo sản phẩm, nên ảnh của sản phẩm khớp nhất đứng trước."
         />
+      </Section>
+    </>
+  );
+}
+
+function ComposedMatch({
+  data,
+  hit,
+  queryImage,
+}: {
+  data: ComposedSearchResponse;
+  hit: ComposedHit;
+  queryImage?: string;
+}) {
+  return (
+    <>
+      <Section title="Ảnh và chữ bạn tìm">
+        {queryImage && (
+          // eslint-disable-next-line @next/next/no-img-element -- a local object URL
+          <img src={queryImage} alt="Ảnh dùng để tìm" className="max-h-40 rounded-md border bg-white object-contain p-1" />
+        )}
+        <p className="text-base font-medium">“{data.query}”</p>
+      </Section>
+      <Section title="Mức độ khớp">
+        <Meter label="Ảnh tìm ↔ ảnh này" model="SigLIP2" value={hit.scores.img} max={1} />
+        <Meter label="Chữ ↔ mô tả" model="bge-m3" value={hit.similarity?.text ?? null} max={1} />
+        <Meter
+          label="Chữ ↔ ảnh"
+          model="SigLIP2"
+          value={hit.similarity?.image ?? null}
+          max={0.4}
+          note="Thanh vẽ trên thang 0 đến 0,4 vì cosine văn bản–ảnh của SigLIP2 thường thấp."
+        />
+        {hit.named && <p className="text-sm">Sản phẩm trong ảnh này được chữ bạn gõ nhắc tới, nên được cộng điểm.</p>}
+        <p className="max-w-[70ch] text-xs text-muted-foreground">
+          Điểm xếp hạng <span className="font-mono tabular-nums">{hit.score.toFixed(4)}</span> là cosine ảnh cộng phần
+          điểm của chữ. Thứ tự trên trang còn gom theo sản phẩm.
+        </p>
       </Section>
     </>
   );

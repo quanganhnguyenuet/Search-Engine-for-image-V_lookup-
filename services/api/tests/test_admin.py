@@ -324,9 +324,10 @@ def test_preview_shows_saved_and_unsaved_edits_without_writing(admin) -> None:
     rows = {(r["rel"], r["label"]): r["change"] for r in result["table"]}
     assert rows["ORIGIN", "Huế"] == "added"  # saved draft
     assert rows["TREATS", "đau họng"] == "added"  # unsaved form value
+    assert rows["TREATS", "viêm họng"] == "added"  # the shared purpose group of that value
     assert rows["TREATS", "ho"] == "removed"
     assert rows["MADE_BY", "Bảo Thanh"] is None
-    assert (result["added"], result["removed"]) == (2, 1)
+    assert (result["added"], result["removed"]) == (3, 1)
     assert {"field": "origin", "before": "", "after": "Huế"} in result["attributes"]
     assert json.dumps(service.categories, sort_keys=True) == before
     assert len(service_admin.store.changes()) == 1
@@ -368,6 +369,140 @@ def test_preview_names_the_form_values_that_remove_or_restore_a_relation(admin) 
     gone = form(service_admin.preview(service, "e1", {"treats": [], "brand": None}, 0))
     assert gone["TREATS", "ho"] == {"field": "treats", "items": ["ho"]}  # restores it
     assert gone["MADE_BY", "Bảo Thanh"] == {"field": "brand", "items": ["brand:bt"]}
+
+
+# ---- reviewing a product: its images and its label -------------------------------------------
+
+
+def queue(service_admin, service) -> list[str]:
+    return [item["id"] for item in service_admin.review_queue(service)["items"]]
+
+
+def test_one_review_approves_the_images_and_leaves_the_queue_at_once(admin) -> None:
+    service_admin, service = admin
+    assert queue(service_admin, service) == ["e1"]
+
+    detail = service_admin.review(service, "e1", user(), approve=[A1, A2], label_reviewed=True)
+
+    assert [(i["asset_id"], i["approved"]) for i in detail["images"]] == [(A1, True), (A2, True)]
+    assert (detail["review"]["needed"], detail["review"]["waiting_release"]) == (False, True)
+    assert detail["pending"] == ["reviewed"]  # the label counts at the next release
+    # Out of the queue and the "needs review" list before any release.
+    assert queue(service_admin, service) == []
+    assert service_admin.review_queue(service)["approved_waiting"] == 1
+    assert service_admin.overview(service)["needs_review"] == 0
+    assert service_admin.list_entities(service, "", "needs_review", 0, 10)["total"] == 0
+    row = service_admin.list_entities(service, "", "all", 1, 1)["items"][0]
+    assert (row["id"], row["approved_images"], row["visible_images"]) == ("e1", 2, 2)
+    assert (row["needs_review"], row["previews"]) == (False, [A1, A2])
+
+
+def test_wrong_images_are_hidden_from_search_and_the_rest_approved(admin) -> None:
+    service_admin, service = admin
+
+    detail = service_admin.review(
+        service, "e1", user(), approve=[A1], hide=[A2], label_reviewed=True
+    )
+
+    assert A2 in service.pipeline.review.blocked_assets
+    assert [(i["hidden"], i["approved"]) for i in detail["images"]] == [
+        (False, True),
+        (True, False),
+    ]
+    assert detail["images"][1]["hidden_reason"] == "Loại khi duyệt ảnh"
+
+
+def test_a_review_is_undone_by_the_opposite_review(admin) -> None:
+    service_admin, service = admin
+    service_admin.review(
+        service,
+        "e1",
+        user(),
+        approve=[A1],
+        hide=[A2],
+        label_reviewed=True,
+        label_changes={"product_type": "Siro trị ho"},
+    )
+
+    detail = service_admin.review(
+        service,
+        "e1",
+        user(),
+        unapprove=[A1],
+        show=[A2],
+        label_reviewed=False,
+        label_changes={"product_type": "Siro ho"},
+    )
+
+    assert [(i["hidden"], i["approved"]) for i in detail["images"]] == [(False, False)] * 2
+    assert A2 not in service.pipeline.review.blocked_assets
+    assert (detail["pending"], detail["draft"]["product_type"]) == ([], "Siro ho")
+    assert queue(service_admin, service) == ["e1"]
+
+
+def test_approving_images_alone_keeps_the_product_in_the_queue(admin) -> None:
+    service_admin, service = admin
+
+    detail = service_admin.review(service, "e1", user(), approve=[A1, A2, A1])
+
+    assert (detail["review"]["needed"], detail["pending"]) == (True, [])
+    assert service_admin.store.changes() == []
+    # asking again writes nothing
+    service_admin.review(service, "e1", user(), approve=[A1])
+    assert len(service_admin.store._read(service_admin.store.reviews_path)) == 1
+
+
+def test_an_image_hidden_later_is_no_longer_approved(admin) -> None:
+    service_admin, service = admin
+    service_admin.review(service, "e1", user(), approve=[A1])
+
+    service_admin.set_hidden(service, A1, True, "", user())
+
+    assert service_admin.entity(service, "e1")["images"][0]["approved"] is False
+    # hidden images are not approved even when asked for
+    service_admin.review(service, "e1", user(), approve=[A1])
+    assert service_admin.entity(service, "e1")["images"][0]["approved"] is False
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ({"approve": [A1, A3]}, "foreign_image"),  # A3 is a picture of e2
+        ({"approve": [A1], "hide": [A1]}, "invalid_admin_request"),
+        ({"hide": [A2], "label_changes": {"treats": "ho"}}, "invalid_admin_request"),
+        (
+            {"hide": [A2], "label_reviewed": True, "label_changes": {"category": "nope"}},
+            "invalid_admin_request",
+        ),
+    ],
+)
+def test_a_refused_review_writes_nothing(admin, body: dict, code: str) -> None:
+    from visualseek_api.core.errors import ApplicationError
+
+    service_admin, service = admin
+
+    with pytest.raises(ApplicationError) as error:
+        service_admin.review(service, "e1", user(), **body)
+
+    assert error.value.code == code
+    store = service_admin.store
+    assert (store.changes(), store.image_events(), store.approved_images()) == ([], [], set())
+    assert service.pipeline.review.blocked_assets == [A3]
+
+
+def test_the_review_routes(client: TestClient, admin) -> None:
+    url = "/api/v1/admin/entities/e1/review"
+    assert client.post(url, json={}, headers=token("user")).status_code == 403
+    assert client.get("/api/v1/admin/review-queue", headers=token("user")).status_code == 403
+    assert client.post(url, json={"approve": ["nope"]}, headers=token()).status_code == 422
+
+    reviewed = client.post(url, json={"approve": [A1, A2], "label_reviewed": True}, headers=token())
+    after = client.get("/api/v1/admin/review-queue", headers=token()).json()
+
+    assert reviewed.status_code == 200 and reviewed.json()["review"]["waiting_release"]
+    assert (after["items"], after["approved_waiting"]) == ([], 1)
+    written = admin[0].store.reviews_path.read_text("utf-8")
+    assert "admin@example.com" not in written and '"admin-1"' not in written
 
 
 def test_vocabulary(client: TestClient) -> None:

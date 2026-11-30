@@ -2,6 +2,8 @@
 
 import io
 import json
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
@@ -9,10 +11,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from visualseek_api.application import import_runner
 from visualseek_api.application import imports as imports_module
 from visualseek_api.application.admin import AdminService
 from visualseek_api.application.graph_view import GraphView
 from visualseek_api.core.config import Settings
+from visualseek_retrieval import verification
 from visualseek_retrieval.entity_review import EntityReview
 
 A1 = "a" * 64
@@ -107,6 +111,32 @@ def fake_service() -> SimpleNamespace:
     return service
 
 
+def reviewer(decide: dict, calls: list | None = None):
+    """A fake second model: ``decide`` maps a field to its verdict, any other is confirmed."""
+
+    def verify(self, items, names):
+        if calls is not None:
+            calls.append([item["pack"]["name"] for item in items])
+        results = {}
+        for item in items:
+            claims = verification.claims_of(item["label"], item["enrich"])
+            verdicts = {
+                c["id"]: {"verdict": decide.get(c["field"], "confirmed"), "reason": "", "fix": ""}
+                for c in claims
+            }
+            label, enrich, checks = verification.apply_verdicts(
+                item["label"], item["enrich"], claims, verdicts, ["food.drink"]
+            )
+            results[item["pack"]["entity_id"]] = {
+                "label": label,
+                "enrich": enrich,
+                "checks": checks,
+            }
+        return results, "9router:ag/test", None
+
+    return verify
+
+
 @pytest.fixture
 def setup(tmp_path, monkeypatch: pytest.MonkeyPatch):
     from visualseek_retrieval import page_context
@@ -143,6 +173,7 @@ def setup(tmp_path, monkeypatch: pytest.MonkeyPatch):
             for p in packs
         },
     )  # fmt: skip
+    monkeypatch.setattr(labeller, "verify", reviewer({}))
     settings = Settings(
         _env_file=None, admin_dir=str(tmp_path / "admin"), admin_data_dir=str(tmp_path / "data")
     )
@@ -397,7 +428,8 @@ def test_an_unlabelled_pending_entity_is_labelled_under_the_same_id(setup, monke
 
 @pytest.mark.parametrize("choice", ["existing", "new"])
 def test_a_decision_made_while_labelling_wins(setup, monkeypatch, choice) -> None:
-    """The admin may change a group while the labeller runs; the old answer is then dropped."""
+    """The admin may change a group while the labeller runs: the old answer is dropped and the
+    run going on applies the new decision."""
     _, imports, _, tmp_path = setup
     created = imports.create("batch.csv", CSV.encode("utf-8"), ACTOR)
     classify, decided = imports_module.Labeller.classify, []
@@ -413,15 +445,452 @@ def test_a_decision_made_while_labelling_wins(setup, monkeypatch, choice) -> Non
 
     monkeypatch.setattr(imports_module.Labeller, "classify", decide_during_labelling)
     imports._run(created["id"])
-    assert registry(tmp_path) == []
 
-    imports._run(created["id"])  # decide() queued the job again
-    pia = by_name(imports.view(created["id"]))[PIA]
+    def outcome():
+        pia = by_name(imports.view(created["id"]))[PIA]
+        rows = [(r["op"], r["entity_id"]) for r in registry(tmp_path)]
+        return pia["status"], pia["target"]["id"], rows
+
+    first = outcome()
+    status, target, rows = first
     if choice == "existing":
-        assert (pia["status"], pia["target"]["id"], registry(tmp_path)) == ("published", "e2", [])
+        assert (status, target, rows) == ("published", "e2", [])
     else:
-        assert pia["status"] == "ready"
-        assert pia["target"]["id"] not in (None, "e2")
-        assert [(r["op"], r["entity_id"]) for r in registry(tmp_path)] == [
-            ("add", pia["target"]["id"])
-        ]
+        assert status == "ready"
+        assert target not in (None, "e2")
+        assert rows == [("add", target)]  # only the answer to the new decision
+
+    imports._run(created["id"])  # decide() queued the job again: nothing is left to do
+    assert outcome() == first
+
+
+# ---- the second model's review and the stage counts ------------------------------------------
+
+
+def stages(view: dict) -> dict:
+    return {s["id"]: s for s in view["pipeline"]["stages"]}
+
+
+def test_only_what_the_reviewer_confirms_enters_the_graph(setup, monkeypatch) -> None:
+    _, imports, _, tmp_path = setup
+    monkeypatch.setattr(imports_module.Labeller, "verify", reviewer({"origin": "rejected"}))
+
+    view = run(imports, PIA_ONE)
+
+    pia = by_name(view)[PIA]
+    assert (pia["status"], pia["verify"]["status"]) == ("ready", "changed")
+    assert [(c["field"], c["outcome"]) for c in pia["verify"]["checks"]] == [
+        ("category", "kept"),
+        ("product_type", "kept"),
+        ("origin", "removed"),
+    ]
+    assert pia["enrich"]["origin"] == ""
+    assert [r["rel"] for r in pia["graph"]["relations"]] == ["IS_A"]
+    assert registry(tmp_path)[0]["enrich"]["origin"] == ""
+    assert stages(view)["verify"]["counts"]["rejected"] == 1
+
+
+@pytest.mark.parametrize("review", ["rejected", "failed"])
+def test_a_refused_brand_does_not_come_back_from_the_source_page(
+    setup, monkeypatch, review
+) -> None:
+    """The release also reads brands from the pages' JSON-LD, so the registered evidence must
+    not offer a brand the review did not confirm."""
+    from visualseek_retrieval import page_context
+
+    _, imports, _, tmp_path = setup
+    page = {"status": "ok", "title": "Bánh pía", "h1": [], "og_title": "", "description": "",
+            "products": [{"type": "Product", "name": PIA, "brand": "Sóc Trăng"}]}  # fmt: skip
+    monkeypatch.setattr(page_context, "fetch_page", lambda url, polite, retries=2: page)
+    monkeypatch.setattr(
+        imports_module.Labeller,
+        "enrich",
+        lambda self, packs, labels, names: {
+            p["entity_id"]: {"brand": "Sóc Trăng", "model": "9router:cx/t"} for p in packs
+        },
+    )
+    verify = reviewer({"brand": "rejected"})
+    if review == "failed":
+        verify = lambda self, items, names: ({}, "9router:ag/test", "quota")  # noqa: E731
+    monkeypatch.setattr(imports_module.Labeller, "verify", verify)
+
+    view = run(imports, f"Tên entity,URL ảnh,URL trang nguồn\n{PIA},https://shop.vn/pia-1.png,"
+               "https://shop.vn/p2\n")  # fmt: skip
+
+    assert [r["rel"] for r in by_name(view)[PIA]["graph"]["relations"]] == ["IS_A"]
+    kinds = [s["kind"] for s in registry(tmp_path)[-1]["pack"]["snippets"]]
+    assert "brand" not in kinds
+
+
+def test_a_failed_review_holds_the_relations_and_a_retry_only_reviews(setup, monkeypatch) -> None:
+    _, imports, service, tmp_path = setup
+    classify, asked = imports_module.Labeller.classify, []
+
+    def counting(self, packs):
+        asked.append(len(packs))
+        return classify(self, packs)
+
+    monkeypatch.setattr(imports_module.Labeller, "classify", counting)
+    monkeypatch.setattr(
+        imports_module.Labeller,
+        "verify",
+        lambda self, items, names: ({}, "9router:ag/test", "quota"),
+    )
+    view = run(imports, PIA_ONE)
+
+    pia = by_name(view)[PIA]
+    assert (view["status"], pia["status"]) == ("waiting_release", "verify_failed")
+    assert (pia["enrich"], pia["verify"]["error"]) == (None, "quota")
+    assert stages(view)["verify"]["status"] == "failed"
+    assert registry(tmp_path)[-1]["enrich"] is None
+    assert imports.pending_new_entities(service)[0]["unverified"] is True
+
+    monkeypatch.setattr(imports_module.Labeller, "verify", reviewer({}))
+    imports.retry(view["id"], pia["key"])
+    imports._run(view["id"])
+    pia = by_name(imports.view(view["id"]))[PIA]
+
+    assert asked == [1]  # the labels were kept; only the review ran again
+    assert (pia["status"], pia["verify"]["status"]) == ("ready", "passed")
+    category = service.admin_index.category_names["food.drink"][0]
+    assert [(r["rel"], r["label"]) for r in pia["graph"]["relations"]] == [
+        ("IS_A", category),
+        ("ORIGIN", "Sóc Trăng"),
+    ]
+    assert registry(tmp_path)[-1]["enrich"]["origin"] == "Sóc Trăng"
+    assert "draft" not in registry(tmp_path)[-1]
+
+
+def test_a_run_that_stopped_after_labelling_does_not_ask_again_unless_it_failed(
+    setup, monkeypatch
+) -> None:
+    _, imports, _, _ = setup
+    classify, asked = imports_module.Labeller.classify, []
+
+    def counting(self, packs):
+        asked.append(len(packs))
+        return classify(self, packs)
+
+    register = imports_module.ImportService._register_batch
+
+    def crash(self, *args):
+        raise RuntimeError("stopped")
+
+    monkeypatch.setattr(imports_module.Labeller, "classify", counting)
+    monkeypatch.setattr(imports_module.ImportService, "_register_batch", crash)
+    view = run(imports, PIA_ONE)
+    assert (view["status"], view["pipeline"]["active"]) == ("failed", [])
+    assert by_name(view)[PIA]["phase"] is None
+    assert view["pipeline"]["events"][-1]["level"] == "error"
+
+    monkeypatch.setattr(imports_module.ImportService, "_register_batch", register)
+    imports.retry(view["id"])
+    imports._run(view["id"])
+    assert (by_name(imports.view(view["id"]))[PIA]["status"], asked) == ("ready", [1])
+
+    group = imports.states[view["id"]]["groups"][0]
+    group.update(registered=False, draft={"label": None, "enrich": None, "error": "quota"})
+    imports.retry(view["id"])
+    assert group["draft"] is None
+
+
+def test_an_engine_without_a_second_model_skips_the_review(setup, monkeypatch) -> None:
+    _, imports, _, _ = setup
+    monkeypatch.setattr(imports_module.Labeller, "verifies", property(lambda self: False))
+
+    view = run(imports, PIA_ONE)
+
+    assert by_name(view)[PIA]["verify"] is None
+    assert (stages(view)["verify"]["status"], stages(view)["verify"]["total"]) == ("skipped", 0)
+
+
+def test_the_stages_count_images_and_products_until_the_release(setup) -> None:
+    _, imports, service, _ = setup
+    created = imports.create("batch.csv", CSV.encode("utf-8"), ACTOR)
+
+    before = stages(imports.view(created["id"]))
+    assert (before["read"]["status"], before["fetch"]["status"]) == ("done", "pending")
+    assert before["enrich"]["status"] == "pending"
+    # names are matched in the run: until then no product is counted as new
+    assert before["enrich"]["total"] == 0
+
+    imports._run(created["id"])
+    view = imports.view(created["id"])
+    now = stages(view)
+    assert (now["fetch"]["done"], now["fetch"]["total"]) == (6, 6)
+    assert now["fetch"]["counts"] == {"downloaded": 4, "duplicate": 1, "failed": 1}
+    assert (now["ocr"]["done"], now["ocr"]["total"]) == (4, 4)
+    assert now["match"]["status"] == "waiting"
+    assert now["match"]["counts"] == {
+        "existing": 1,
+        "new": 1,
+        "waiting": 1,
+        "waiting_images": 1,
+    }
+    assert (now["dedupe"]["done"], now["dedupe"]["counts"]["held"]) == (3, 1)
+    assert (now["publish"]["done"], now["publish"]["total"]) == (1, 1)
+    assert (now["enrich"]["done"], now["enrich"]["total"]) == (1, 1)
+    assert (now["verify"]["status"], now["verify"]["counts"]["claims"]) == ("done", 3)
+    assert (now["graph"]["status"], now["graph"]["counts"]["unreleased"]) == ("waiting", 1)
+    assert now["graph"]["counts"]["by_relation"] == {"IS_A": 1, "ORIGIN": 1}
+    assert (now["publish_new"]["done"], now["publish_new"]["total"]) == (0, 2)
+    assert view["pipeline"]["current"] == "match"
+    assert (view["pipeline"]["active"], view["pipeline"]["running"]) == ([], [])
+    assert view["pipeline"]["elapsed"] >= 0
+    assert [e["step"] for e in view["pipeline"]["events"]] == [
+        "read", "match", "fetch", "ocr", "dedupe", "publish", "enrich", "verify", "graph"
+    ]  # fmt: skip
+    assert [s["id"] for s in view["stages"]] == list(now)
+
+    release(service, by_name(view)[PIA]["target"]["id"], PIA)
+    dua = by_name(view)["Nước dừa xiêm Bến Tre"]
+    imports.decide(created["id"], dua["key"], "e2", False, ACTOR)
+    imports._run(created["id"])
+    done = stages(imports.view(created["id"]))
+    assert {s["status"] for s in done.values()} == {"done"}
+    assert done["graph"]["counts"]["live"] == 1
+
+
+def test_the_stages_show_the_batch_a_model_is_working_on(setup, monkeypatch) -> None:
+    _, imports, _, _ = setup
+    created = imports.create("b.csv", PIA_ONE.encode("utf-8"), ACTOR)
+    seen: dict = {}
+
+    def watching(self, items, names):
+        seen.update(imports.view(created["id"]))
+        return reviewer({})(self, items, names)
+
+    monkeypatch.setattr(imports_module.Labeller, "verify", watching)
+    imports._run(created["id"])
+
+    assert (seen["pipeline"]["current"], seen["pipeline"]["running"]) == ("verify", ["verify"])
+    assert [(b["step"], b["names"]) for b in seen["pipeline"]["active"]] == [("verify", [PIA])]
+    assert stages(seen)["verify"]["status"] == "running"
+    assert stages(seen)["enrich"]["status"] == "done"
+    assert by_name(seen)[PIA]["phase"] == "verifying"
+
+
+TWO_NEW = PIA_ONE + "Mứt gừng Huế,https://shop.vn/pia-2.png\n"
+
+
+def test_products_finish_a_batch_at_a_time_while_the_job_runs(setup, monkeypatch) -> None:
+    _, imports, _, _ = setup
+    monkeypatch.setattr(import_runner, "LABEL_BATCH", 1)
+    imports.settings.admin_label_parallel = 1
+    created = imports.create("b.csv", TWO_NEW.encode("utf-8"), ACTOR)
+    seen: list[dict] = []
+
+    def watching(self, items, names):
+        seen.append(imports.view(created["id"]))
+        return reviewer({})(self, items, names)
+
+    monkeypatch.setattr(imports_module.Labeller, "verify", watching)
+    imports._run(created["id"])
+
+    during = stages(seen[1])  # the second product is being reviewed, the first is finished
+    assert (during["verify"]["done"], during["graph"]["done"]) == (1, 1)
+    assert during["graph"]["counts"]["unreleased"] == 1
+    assert during["graph"]["status"] == "pending"  # applying is not asked for while it runs
+    assert [len(b["names"]) for b in seen[1]["pipeline"]["active"]] == [1]
+    assert stages(imports.view(created["id"]))["graph"]["status"] == "waiting"
+
+
+# ---- the pipeline: steps and batches at once -------------------------------------------------
+
+
+def test_the_models_work_on_several_batches_at_once(setup, monkeypatch) -> None:
+    _, imports, _, _ = setup
+    monkeypatch.setattr(import_runner, "LABEL_BATCH", 1)
+    both = threading.Barrier(2, timeout=10)  # passes only with two calls in flight
+    classify, views = imports_module.Labeller.classify, []
+    created = imports.create("b.csv", TWO_NEW.encode("utf-8"), ACTOR)
+
+    def meet(self, packs):
+        if both.wait() == 0:
+            time.sleep(0.2)  # let the other thread leave the barrier before looking
+            views.append(imports.view(created["id"]))
+        else:
+            time.sleep(0.8)
+        return classify(self, packs)
+
+    monkeypatch.setattr(imports_module.Labeller, "classify", meet)
+    imports._run(created["id"])
+
+    view = imports.view(created["id"])
+    assert [by_name(view)[name]["status"] for name in (PIA, "Mứt gừng Huế")] == ["ready"] * 2
+    assert [(b["step"], len(b["names"])) for b in views[0]["pipeline"]["active"]] == [
+        ("enrich", 1),
+        ("enrich", 1),
+    ]
+
+
+def test_every_ready_product_is_queued_before_a_batch_is_filled(setup, monkeypatch) -> None:
+    """A product deduplicated in a pass is queued in that pass: otherwise the last batch leaves
+    without it and the models are asked more often than needed."""
+    _, imports, _, _ = setup
+    queued: list[int] = []
+    start = import_runner.ImportRun._start_batches
+
+    def watch(self):
+        if self._images_read() and not queued:
+            queued.append(len(self.to_enrich))
+        start(self)
+
+    monkeypatch.setattr(import_runner.ImportRun, "_start_batches", watch)
+
+    run(imports, TWO_NEW)
+
+    assert queued == [2]
+
+
+def test_images_are_read_and_labelled_while_others_still_download(setup, monkeypatch) -> None:
+    from visualseek_retrieval import page_context
+
+    _, imports, _, _ = setup
+    monkeypatch.setattr(import_runner, "LABEL_BATCH", 1)
+    read, labelled = threading.Event(), threading.Event()
+    waits: dict[str, bool] = {}
+    fetch, classify = page_context.fetch_image, imports_module.Labeller.classify
+
+    def slow_second(url, max_bytes=0, referer=None):
+        if url.endswith("pia-2.png"):  # arrives only after the first product moved on
+            waits["read"] = read.wait(10)
+            waits["labelled"] = labelled.wait(10)
+        return fetch(url, max_bytes, referer)
+
+    def reading(self, path):
+        read.set()
+        return []
+
+    def labelling(self, packs):
+        labelled.set()
+        return classify(self, packs)
+
+    monkeypatch.setattr(page_context, "fetch_image", slow_second)
+    monkeypatch.setattr(imports_module.ImportService, "_ocr_file", reading)
+    monkeypatch.setattr(imports_module.Labeller, "classify", labelling)
+
+    view = run(imports, TWO_NEW)
+
+    assert waits == {"read": True, "labelled": True}
+    assert (view["status"], {g["status"] for g in view["groups"]}) == (
+        "waiting_release",
+        {"ready"},
+    )
+
+
+def test_a_failing_step_stops_the_run_and_names_it(setup, monkeypatch) -> None:
+    _, imports, service, _ = setup
+
+    def broken(collection, points, wait=True):
+        raise RuntimeError("Qdrant is down")
+
+    monkeypatch.setattr(service.pipeline.client, "upsert", broken)
+    view = run(imports, "Tên entity,URL ảnh\nSiro ho Bảo Thanh,https://shop.vn/siro-1.png\n")
+
+    assert (view["status"], view["error"]) == ("failed", "Qdrant is down")
+    assert stages(view)["publish"]["status"] == "failed"
+    assert (view["pipeline"]["running"], view["pipeline"]["active"]) == ([], [])
+
+
+def test_a_verifying_engine_never_registers_unreviewed_relations(setup) -> None:
+    """Whatever leads to registration, a label without a review goes in without relations."""
+    _, imports, service, tmp_path = setup
+    view = run(imports, PIA_ONE)
+    state = imports.states[view["id"]]
+    group = state["groups"][0]
+    group.update(registered=False, draft={"label": group["label"], "enrich": group["enrich"],
+                                          "error": None})  # fmt: skip
+    packs = {group["target"]: {"entity_id": group["target"], "name": PIA, "snippets": []}}
+
+    imports._register_batch(
+        state, service, [(group, group["decision"], group["target"])], packs, {}
+    )
+
+    assert (group["verify"]["status"], group["enrich"]) == ("failed", None)
+    assert registry(tmp_path)[-1]["enrich"] is None
+
+
+def test_an_import_saved_before_the_stages_still_counts(setup) -> None:
+    _, imports, _, _ = setup
+    view = run(imports, PIA_ONE)
+    state = imports.states[view["id"]]
+    for key in ("timeline", "events", "active", "running", "clock", "failed_stage"):
+        state.pop(key)
+    for row in state["rows"]:
+        row.pop("ocr", None)
+    for group in state["groups"]:
+        for key in ("draft", "verify", "graph", "phase"):
+            group.pop(key, None)
+
+    old = stages(imports.view(view["id"]))
+
+    assert (old["ocr"]["status"], old["ocr"]["done"]) == ("done", 1)
+    assert (old["enrich"]["status"], old["verify"]["status"]) == ("done", "skipped")
+    assert old["graph"]["counts"]["relations"] == 0
+
+
+# ---- the verifier through 9router, with the model's reply faked ------------------------------
+
+
+def verify_items() -> list[dict]:
+    return [
+        {
+            "pack": {
+                "entity_id": entity_id,
+                "name": name,
+                "snippets": [{"id": "n1", "kind": "name", "text": name}],
+            },
+            "label": {"category": "food.dish", "product_type": "Bánh"},
+            "enrich": {"origin": "Sóc Trăng", "ingredients": ["Paracetamol"]},
+        }
+        for entity_id, name in (("x1", "Bánh pía"), ("x2", "Bánh ít"))
+    ]
+
+
+def answer(key: str, ingredient: str) -> dict:
+    verdicts = [{"id": f"c{i}", "verdict": "confirmed"} for i in (1, 2, 3)]
+    verdicts.append({"id": "c4", "verdict": ingredient, "reason": "không có trong bánh"})
+    return {"key": key, "verdicts": verdicts}
+
+
+def router_labeller(monkeypatch, replies: list[str]):
+    from visualseek_api.application.llm_router import RouterClient
+
+    sent: list[str] = []
+
+    def chat(self, model, system, user, schema=None, effort=""):
+        sent.append(user)
+        return replies[len(sent) - 1], {}
+
+    monkeypatch.setattr(RouterClient, "chat", chat)
+    settings = Settings(_env_file=None, nine_router_api="test-key")
+    return imports_module.Labeller(settings), sent
+
+
+def test_the_verifier_reads_a_loose_reply_and_asks_again_for_what_is_missing(monkeypatch) -> None:
+    # What Antigravity really does through 9router: a code fence, and the name as the key.
+    fence = "`" * 3
+    first = f"{fence}json\n{json.dumps({'results': [answer('Bánh pía', 'rejected')]})}\n{fence}"
+    second = json.dumps({"results": [answer("e1", "unsure")]})
+    labeller, sent = router_labeller(monkeypatch, [first, second])
+
+    results, model, error = labeller.verify(verify_items(), {"food.dish": ("Món ăn", "food")})
+
+    assert (model, error) == (f"9router:{labeller.settings.admin_router_verify_model}", None)
+    assert [results[k]["enrich"]["ingredients"] for k in ("x1", "x2")] == [[], []]
+    assert [results[k]["enrich"]["origin"] for k in ("x1", "x2")] == ["Sóc Trăng"] * 2
+    assert results["x1"]["checks"][-1]["outcome"] == "removed"
+    assert results["x2"]["checks"][-1]["outcome"] == "held"
+    assert "### e2" in sent[0] and "[c4] ingredients = Paracetamol" in sent[0]
+    assert "Bánh pía" not in sent[1] and "Bánh ít" in sent[1]
+
+
+def test_a_reply_without_json_is_a_failed_review_not_a_stripped_one(monkeypatch) -> None:
+    labeller, sent = router_labeller(monkeypatch, ["I cannot help with that.", "still no"])
+
+    results, _, error = labeller.verify(verify_items(), {})
+
+    assert results == {}
+    assert "JSON" in error
+    assert len(sent) == 2

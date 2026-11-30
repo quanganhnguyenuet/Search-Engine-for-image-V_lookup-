@@ -77,8 +77,36 @@ export function relationLabel(relation: string | null): string {
   return RELATION_LABEL[relation] ?? relation;
 }
 
+/** A query for medicine without a substance ("thuốc không chứa codein"). */
+export type Without = {
+  ingredients: string[];
+  /** False: the condition could not be checked, so nothing is returned. */
+  verified: boolean;
+  /** Drugs left out because none of their ingredients is recorded. */
+  unlisted: number;
+};
+
+/** What every list answering "không chứa" must say: it never proves a drug is free of it. */
+export function withoutNotice(without: Without): { title: string; body: string } {
+  const names = without.ingredients.join(", ");
+  if (!without.verified) {
+    return {
+      title: "Không kiểm tra được điều kiện “không chứa” nên không trả kết quả",
+      body: "Hệ thống chỉ kiểm tra được hoạt chất cụ thể, ví dụ “thuốc ho không chứa codein”. Nó không kiểm tra được nhóm chất (kháng sinh, penicillin), tá dược (đường, cồn), tên biệt dược hay phần câu chưa hiểu. Hãy hỏi bác sĩ hoặc dược sĩ.",
+    };
+  }
+  const unlisted =
+    without.unlisted > 0 ? ` ${without.unlisted} sản phẩm bị loại vì chưa có dữ liệu thành phần.` : "";
+  return {
+    title: `Chỉ là “không thấy ghi ${names}”, chưa phải xác nhận không chứa`,
+    body: `Hệ thống loại sản phẩm có nhắc ${names} trong tên, dữ liệu thành phần hoặc mô tả ảnh. Dữ liệu chưa được dược sĩ duyệt, có thể thiếu hoặc sai, và không xét hết tên gọi khác của chất này.${unlisted} Hãy đọc thành phần trên hộp và hỏi bác sĩ hoặc dược sĩ trước khi dùng.`,
+  };
+}
+
 export type SearchTrace = {
   version: 1;
+  /** Absent from an older API. */
+  without?: Without | null;
   relation: string | null;
   cue: string | null;
   mode: "shared_value" | "value_filter" | null;
@@ -96,6 +124,8 @@ export type SearchTrace = {
     cue: string;
     applied: boolean;
     reason: "no_targets" | "no_origin" | "not_searched" | null;
+    /** Excluded items that matched no target. Absent when every item matched one. */
+    unapplied?: string[];
   } | null;
   category: {
     source: "lexicon" | "knn" | "mixed" | null;
@@ -171,17 +201,44 @@ export type ImageSearchResponse = {
   timings: Record<string, number>;
 };
 
-export const isImageResponse = (data: SearchResponse | ImageSearchResponse): data is ImageSearchResponse =>
+export type ComposedHit = SearchHit & {
+  /** The image shows a product the words name. */
+  named: boolean;
+};
+
+/** Search by image and words: `scores.img` is the cosine to the query picture, `similarity` the
+ * cosines of the words, `score` the fused value the page is ordered by. */
+export type ComposedSearchResponse = Pick<
+  ImageSearchResponse,
+  "products" | "confident" | "margin" | "best_cosine" | "weak_match" | "timings"
+> & {
+  mode: "composed";
+  query: string;
+  results: ComposedHit[];
+  /** Products, brands and graph values the words point at. */
+  named: { id: string; label: string }[];
+  named_products: number;
+  excluded_products: number;
+  without: Without | null;
+};
+
+export type AnySearchResponse = SearchResponse | ImageSearchResponse | ComposedSearchResponse;
+
+export const isImageResponse = (data: AnySearchResponse): data is ImageSearchResponse =>
   (data as ImageSearchResponse).mode === "image";
 
+export const isComposedResponse = (data: AnySearchResponse): data is ComposedSearchResponse =>
+  (data as ComposedSearchResponse).mode === "composed";
+
 const IMAGE_ERRORS: Record<string, string> = {
+  empty_query: "Hãy gõ vài chữ về ảnh, hoặc tìm chỉ bằng ảnh.",
   invalid_image: "Không đọc được ảnh này. Hãy dùng ảnh JPEG, PNG hoặc WebP, cạnh ngắn từ 32 px.",
   image_too_large: "Ảnh quá lớn. Hãy chọn ảnh dưới 10 MB.",
   image_search_unavailable: "Máy chủ chưa nạp vector ảnh nên chưa tìm bằng ảnh được.",
   not_found: "Ảnh này không còn trong kho tìm kiếm.",
 };
 
-async function imageResult(response: Response): Promise<ImageSearchResponse> {
+async function imageResult<T = ImageSearchResponse>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const code: string | undefined = body?.error?.code;
@@ -222,11 +279,23 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
   return blob ?? file;
 }
 
-export async function searchImage(image: Blob, signal?: AbortSignal): Promise<ImageSearchResponse> {
+function imageForm(image: Blob): FormData {
   const form = new FormData();
   form.append("file", image, image.type === "image/jpeg" ? "query.jpg" : "query");
-  const response = await authFetch(`${API_URL}/api/v1/search/image`, { method: "POST", body: form, signal });
+  return form;
+}
+
+export async function searchImage(image: Blob, signal?: AbortSignal): Promise<ImageSearchResponse> {
+  const body = imageForm(image);
+  const response = await authFetch(`${API_URL}/api/v1/search/image`, { method: "POST", body, signal });
   return imageResult(response);
+}
+
+export async function searchComposed(image: Blob, query: string, signal?: AbortSignal): Promise<ComposedSearchResponse> {
+  const body = imageForm(image);
+  body.append("query", query);
+  const response = await authFetch(`${API_URL}/api/v1/search/composed`, { method: "POST", body, signal });
+  return imageResult<ComposedSearchResponse>(response);
 }
 
 export async function searchSimilar(assetId: string, signal?: AbortSignal): Promise<ImageSearchResponse> {

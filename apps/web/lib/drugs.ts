@@ -1,5 +1,5 @@
 import { authFetch } from "@/lib/api";
-import { API_URL } from "@/lib/search";
+import { API_URL, type Without } from "@/lib/search";
 
 // Types of /api/v1/drugs (services/api/src/visualseek_api/schemas/drugs.py).
 
@@ -31,7 +31,7 @@ export type DrugImage = {
   description: string | null;
 };
 
-export type Reason = "name" | "purpose" | "ingredient" | "relation" | "content" | "image";
+export type Reason = "name" | "purpose" | "ingredient" | "relation" | "without" | "content" | "image";
 
 export type Audience = "children" | "pregnancy" | "lactation" | "elderly";
 
@@ -88,6 +88,8 @@ export type DrugSearchResponse = {
   out_of_scope: boolean;
   no_target: boolean;
   clarification: { text: string; options: { entity_id: string; name: string }[] }[] | null;
+  /** For "thuốc không chứa X"; absent from an older API. */
+  without?: Without | null;
   timings: Record<string, number>;
 };
 

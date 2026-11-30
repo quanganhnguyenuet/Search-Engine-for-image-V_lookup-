@@ -13,7 +13,7 @@ import {
   type Section,
   SECTION_LABEL,
 } from "@/lib/drugs";
-import { API_URL, thumbnailOf } from "@/lib/search";
+import { API_URL, thumbnailOf, withoutNotice } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const NOUN: Record<Section, string> = { medicine: "thuốc", supplement: "sản phẩm" };
@@ -77,6 +77,14 @@ export function TextResults({
     </Note>
   );
 
+  const without = data.without ? withoutNotice(data.without) : null;
+  const withoutNote = without && (
+    <Note tone="warn">
+      <p className="font-semibold">{without.title}</p>
+      <p className="mt-1">{without.body}</p>
+    </Note>
+  );
+
   if (data.clarification) {
     return (
       <div className="flex flex-col gap-3">
@@ -114,6 +122,7 @@ export function TextResults({
         <h2 className="text-lg font-semibold sm:text-xl">
           Chưa có {noun} nào cho “{data.query}”
         </h2>
+        {withoutNote}
         {warning}
         {outside}
         <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
@@ -131,7 +140,9 @@ export function TextResults({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold sm:text-xl">
-          {who
+          {data.without && !who
+            ? `${direct.length} ${noun} không thấy ghi ${data.without.ingredients.join(", ")}`
+            : who
             ? direct.length > 0
               ? `${direct.length} ${noun} cần kiểm tra cho “${data.query}”`
               : `Chưa có ${noun} nào để đề xuất cho “${data.query}”`
@@ -139,6 +150,7 @@ export function TextResults({
               ? `${direct.length} ${noun} khớp “${data.query}”`
               : `Chưa có ${noun} khớp trực tiếp với “${data.query}”`}
         </h2>
+        {withoutNote}
         {warning}
         {direct.length + flagged.length > 0 && data.relation && data.matched.length > 0 && (
           <p className="text-sm text-muted-foreground">

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ErrorBox, PageTitle, PendingBadge } from "@/components/admin/admin-shell";
-import { Button } from "@/components/ui/button";
-import { admin, ENTITY_FILTERS, type EntityFilter, type EntityRow, FIELD_LABEL, type FieldName, thumbUrl } from "@/lib/admin";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { admin, ENTITY_FILTERS, type EntityFilter, type EntityRow, FIELD_LABEL, type FieldName, REVIEW_REASON, thumbUrl } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
 const PAGE = 30;
@@ -24,6 +24,81 @@ function readUrl(): { q: string; filter: EntityFilter; page: number } {
     filter: filter && ENTITY_FILTERS.some(([id]) => id === filter) ? filter : "all",
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
   };
+}
+
+function pendingText(row: EntityRow): string {
+  if (row.pending.includes("reviewed") && !row.needs_review) return "Đã duyệt, chờ áp dụng";
+  return row.pending.map((f) => FIELD_LABEL[f as FieldName] ?? f).join(", ");
+}
+
+/** What "needs review" means and the way in. ``startId`` begins at a searched or later page. */
+function ReviewIntro({ total, startId }: { total: number; startId: string | null }) {
+  return (
+    <section aria-labelledby="review-intro-title" className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-brand/30 bg-brand-soft p-4 text-sm">
+      <div className="min-w-0 flex-1 basis-80">
+        <h2 id="review-intro-title" className="text-base font-semibold">
+          Cần duyệt là gì?
+        </h2>
+        <p className="mt-1 max-w-[70ch]">
+          Loại hàng và loại sản phẩm của các sản phẩm này do AI gán, chưa ai xem. Duyệt từng sản phẩm: bấm “Loại” ở ảnh sai, xem lại
+          nhãn, rồi bấm “Duyệt tất cả”. Sản phẩm rời danh sách ngay. Duyệt xong cả đợt thì áp dụng vào tìm kiếm một lần.
+        </p>
+      </div>
+      <Link
+        href={startId ? `/admin/review?id=${encodeURIComponent(startId)}` : "/admin/review"}
+        className={cn(buttonVariants({ variant: "brand", size: "lg" }), "w-full px-5 text-base sm:w-auto")}
+      >
+        {startId ? "Duyệt từ đầu trang này" : `Bắt đầu duyệt ${total.toLocaleString("vi-VN")} sản phẩm`}
+      </Link>
+    </section>
+  );
+}
+
+/** A product waiting for review: its pictures and why it waits, one click from reviewing. */
+function ReviewRow({ row }: { row: EntityRow }) {
+  // An API from before the review screen sends only the thumbnail.
+  const previews = row.previews ?? (row.thumb ? [row.thumb] : []);
+  const visible = row.visible_images ?? row.images;
+  return (
+    <li>
+      <Link
+        href={`/admin/review?id=${encodeURIComponent(row.id)}`}
+        className="flex flex-col gap-2 p-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand lg:flex-row lg:items-center lg:gap-4"
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-medium [overflow-wrap:anywhere]">{row.name}</span>
+          <span className="text-xs text-muted-foreground">
+            {[row.category || "chưa có loại hàng", row.product_type, row.brand || "chưa có hãng"].filter(Boolean).join(" · ")}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(row.review_reasons ?? []).map((reason) => (
+              <span key={reason} className="rounded bg-warn-soft px-1.5 py-0.5 font-medium text-warn">
+                {REVIEW_REASON[reason]?.short ?? reason}
+              </span>
+            ))}
+            <span className="tabular-nums text-muted-foreground">
+              {visible === 0 ? "không có ảnh" : `${visible} ảnh`}
+              {(row.approved_images ?? 0) > 0 && ` · ${row.approved_images} đã duyệt`}
+              {row.hidden_images > 0 && ` · ${row.hidden_images} ẩn`}
+            </span>
+          </span>
+        </span>
+        {previews.length > 0 && (
+          <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+            {previews.map((assetId, index) => (
+              <span key={assetId} className={cn("size-12 overflow-hidden rounded border bg-white sm:size-14", index >= 4 && "hidden sm:block")}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, sizes vary */}
+                <img src={thumbUrl(assetId)} alt="" width={56} height={56} loading="lazy" className="size-full object-contain" />
+              </span>
+            ))}
+            {visible > previews.length && <span className="text-xs tabular-nums text-muted-foreground max-sm:hidden">+{visible - previews.length}</span>}
+            {visible > Math.min(4, previews.length) && <span className="text-xs tabular-nums text-muted-foreground sm:hidden">+{visible - Math.min(4, previews.length)}</span>}
+          </span>
+        )}
+        <span className="shrink-0 text-sm font-semibold text-brand">Duyệt →</span>
+      </Link>
+    </li>
+  );
 }
 
 export function EntityList() {
@@ -116,6 +191,10 @@ export function EntityList() {
         </div>
       </div>
 
+      {filter === "needs_review" && state.kind === "done" && state.items.length > 0 && (
+        <ReviewIntro total={total} startId={query || page ? state.items[0].id : null} />
+      )}
+
       <p aria-live="polite" className="mb-2 text-sm text-muted-foreground">
         {state.kind === "done" && `${total.toLocaleString("vi-VN")} sản phẩm`}
         {state.kind === "loading" && "Đang tải…"}
@@ -133,10 +212,19 @@ export function EntityList() {
       )}
       {state.kind === "done" && state.items.length === 0 && (
         <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-          Không có sản phẩm nào khớp. Thử bỏ bộ lọc hoặc gõ ít chữ hơn.
+          {filter === "needs_review" && !query
+            ? "Không còn sản phẩm nào chờ duyệt. Sản phẩm vừa duyệt nằm ở bộ lọc “Chờ áp dụng” cho tới khi bạn áp dụng."
+            : "Không có sản phẩm nào khớp. Thử bỏ bộ lọc hoặc gõ ít chữ hơn."}
         </p>
       )}
-      {state.kind === "done" && state.items.length > 0 && (
+      {state.kind === "done" && state.items.length > 0 && filter === "needs_review" && (
+        <ul className="divide-y rounded-lg border bg-surface">
+          {state.items.map((row) => (
+            <ReviewRow key={row.id} row={row} />
+          ))}
+        </ul>
+      )}
+      {state.kind === "done" && state.items.length > 0 && filter !== "needs_review" && (
         <ul className="divide-y rounded-lg border bg-surface">
           {state.items.map((row) => (
             <li key={row.id}>
@@ -162,11 +250,7 @@ export function EntityList() {
                   {row.needs_review && (
                     <span className="rounded border border-warn/50 px-1.5 py-0.5 text-warn">Cần duyệt</span>
                   )}
-                  {row.pending.length > 0 && (
-                    <PendingBadge>
-                      {row.pending.map((f) => FIELD_LABEL[f as FieldName] ?? f).join(", ")}
-                    </PendingBadge>
-                  )}
+                  {row.pending.length > 0 && <PendingBadge>{pendingText(row)}</PendingBadge>}
                   <span className="tabular-nums text-muted-foreground">
                     {row.images} ảnh
                     {row.hidden_images > 0 && ` · ${row.hidden_images} ẩn`}

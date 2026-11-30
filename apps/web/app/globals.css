@@ -80,6 +80,10 @@
     .trace-step {
       animation: trace-show 300ms ease-out both;
     }
+    /* Nodes of the graph overview fade in when their parent opens. */
+    .graph-appear {
+      animation: trace-show 180ms ease-out;
+    }
   }
   @keyframes trace-grow {
     from {

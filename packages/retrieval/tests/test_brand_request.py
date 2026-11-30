@@ -359,3 +359,84 @@ def test_an_entity_name_with_a_separator_is_not_cut_into_generic_intents():
     # A real "&" between two things still separates them.
     p = plan("Bugi Bosch Super Plus & dây chuyền vàng", type_expand=False)
     assert p.generic_hits == ["chuyen"] and p.intents == 2
+
+
+def test_chinh_hang_does_not_trigger_brand_sibling_expansion():
+    p = plan("Bugi Bosch Super Plus chính hãng")
+    assert not p.relation
+    assert p.seeds == ["bugi"]
+    assert p.hops == []
+
+
+def test_unaccented_brand_relation_cues_expand_siblings():
+    p = plan("san pham khac cua hang lam bugi bosch super plus")
+    assert p.relation and p.relation_name == "MADE_BY" and p.negation
+    assert p.anchors == ["bugi"]
+    assert sorted(p.hops) == ["acquy", "catco", "locdau"]
+
+    p2 = plan("ngoai redmi note 11 ra hang do con dien thoai nao")
+    assert p2.relation and p2.negation
+    assert p2.anchors == ["redmi1"]
+    assert p2.hops == ["redmi2"]
+
+
+def test_product_lines_work_after_brand_or_type_prefix_and_without_other_brands():
+    extra_items = [
+        *ITEMS,
+        product(
+            "ult1",
+            "Shimano Ultegra ST-R8000",
+            "brand:shimano",
+            ["shimano ultegra st r8000"],
+            "Tay đề lắc xe đạp",
+            "bike.drivetrain",
+        ),
+        product(
+            "ult2",
+            "Cùi đề sau Shimano Ultegra RD-R8150",
+            "brand:shimano",
+            ["cui de sau shimano ultegra rd r8150"],
+            "Cùi đề sau",
+            "bike.drivetrain",
+        ),
+        product(
+            "clar",
+            "Shimano Claris FC-R2000",
+            "brand:shimano",
+            ["shimano claris fc r2000"],
+            "Giò đĩa xe đạp",
+            "bike.drivetrain",
+        ),
+    ]
+    graph = {
+        "fingerprint": "test-lines",
+        "entities": [e for e, _ in extra_items],
+        "brands": [
+            *GRAPH["brands"],
+            {"id": "brand:shimano", "name": "Shimano", "aliases": ["shimano"]},
+        ],
+        "edges": [
+            {"src": e["id"], "rel": "MADE_BY", "dst": e["brand_id"]}
+            for e, _ in extra_items
+            if e["brand_id"]
+        ],
+    }
+    cats = {"category_names": {}, "entities": {e["id"]: lbl for e, lbl in extra_items}}
+    pipe = SearchPipeline(
+        graph, np.eye(len(extra_items), dtype=np.float32), None, None, categories=cats
+    )
+    assert pipe.product_lines["ultegra"] == "brand:shimano"
+    planned = pipe.plan("cùi đề Ultegra", pipe.spotter.spot("cùi đề Ultegra", None))
+    assert planned.hops == ["ult2"]
+
+
+def test_contextual_voi_and_kem_split_brand_and_entity_intents():
+    p1 = plan("bugi Bosch với nhớt Mobil")
+    assert sorted(p1.hops) == ["bugi", "mobil"] and p1.intents == 2
+
+    p2 = plan("Bugi Bosch Super Plus kèm dây chuyền vàng", type_expand=False)
+    assert p2.seeds == ["bugi"] and p2.generic_hits == ["chuyen"] and p2.intents == 2
+
+    p3 = plan("trang sức PNJ chứ không phải nhẫn")
+    assert sorted(p3.anchors) == ["nhan1", "nhan2"]
+    assert p3.hops == ["chuyen"]

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ErrorBox, PageTitle } from "@/components/admin/admin-shell";
-import { IMPORT_STATUS, STEP_LABEL, StatusBadge } from "@/components/admin/import-status";
+import { StageStrip } from "@/components/admin/import-pipeline";
+import { IMPORT_STATUS, StatusBadge } from "@/components/admin/import-status";
 import { Button } from "@/components/ui/button";
 import { admin, formatTime, type ImportSummary } from "@/lib/admin";
 
@@ -60,7 +61,7 @@ export function ImportList() {
     <>
       <PageTitle
         title="Nhập ảnh từ CSV"
-        description="Mỗi dòng là một ảnh đã duyệt. Tải tệp lên là hệ thống tự chạy: tải ảnh, đọc trang nguồn, đọc chữ trên ảnh, bỏ ảnh trùng rồi so khớp tên. Sản phẩm có sẵn nhận ảnh ngay; tên gần giống chờ bạn chọn; sản phẩm mới được AI phân loại, bổ sung thông tin và vào đồ thị khi bạn áp dụng."
+        description="Mỗi dòng là một ảnh đã duyệt. Tải tệp lên là hệ thống tự chạy: tải ảnh, đọc trang nguồn, đọc chữ trên ảnh, bỏ ảnh trùng rồi so khớp tên. Sản phẩm có sẵn nhận ảnh ngay; tên gần giống chờ bạn chọn; sản phẩm mới được một mô hình làm giàu thông tin, một mô hình khác kiểm chứng, và vào đồ thị khi bạn áp dụng."
       />
 
       <form onSubmit={(e) => void upload(e)} className="mb-8 rounded-lg border bg-surface p-4 sm:p-5" aria-labelledby="upload-title">
@@ -153,7 +154,14 @@ export function ImportList() {
                       <span className="text-xs text-muted-foreground">
                         {formatTime(item.created_at)}
                         {item.actor && ` · ${item.actor}`}
-                        {ACTIVE.has(item.status) && ` · ${STEP_LABEL[item.step] ?? item.step} ${item.progress.done}/${item.progress.total}`}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2">
+                        {item.stages && <StageStrip stages={item.stages} />}
+                        {item.status === "running" && (
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {item.progress.done}/{item.progress.total} ảnh đã đọc
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">

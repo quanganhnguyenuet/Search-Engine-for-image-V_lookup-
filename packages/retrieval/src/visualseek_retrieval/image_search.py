@@ -96,9 +96,23 @@ def rank_images(
     drops images at least that close to the query: copies of the query picture re-hosted on
     other pages.
     """
+    scores = img @ query.astype(img.dtype, copy=False)
+    return rank_scores(scores, asset_ids, product_of, settings, exclude, hide_above)
+
+
+def rank_scores(
+    scores: np.ndarray,
+    asset_ids: list[str],
+    product_of: Callable[[str], str | Iterable[str] | None],
+    settings: ImageSearchSettings | None = None,
+    exclude: Iterable[str] = (),
+    hide_above: float | None = None,
+) -> ImageRanking:
+    """``rank_images`` from one score per row, already computed: the cosines of the query
+    picture, or those cosines steered by words (``composed_search``). Every "cosine" of the
+    ranking is then that score."""
     s = settings or ImageSearchSettings()
     skip = set(exclude)
-    scores = img @ query.astype(img.dtype, copy=False)
     hidden = int((scores >= hide_above).sum()) if hide_above is not None else 0
     # Over-fetch: blocked, excluded or hidden rows are dropped after the cut.
     k = min(len(scores), s.depth + len(skip) + hidden + 64)

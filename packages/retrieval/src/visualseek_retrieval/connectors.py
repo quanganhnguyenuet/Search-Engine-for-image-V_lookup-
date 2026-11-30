@@ -34,28 +34,55 @@ def _compile(words: str) -> re.Pattern:
 # kinds are tried in dict order and an earlier kind wins an overlap.
 CONNECTORS: dict[str, tuple[re.Pattern, re.Pattern]] = {
     "additive": (
-        _compile("ngoài ra|bên cạnh đó|đồng thời|thêm vào đó|không chỉ"),
-        _compile("ngoai ra|ben canh do|dong thoi|them vao do|khong chi"),
+        _compile(
+            "ngoài ra|bên cạnh đó|đồng thời|thêm vào đó|thêm cả|kèm thêm|cộng thêm|cộng với|"
+            "không chỉ"
+        ),
+        _compile(
+            "ngoai ra|ben canh do|dong thoi|them vao do|them ca|kem them|cong them|cong voi|"
+            "khong chi"
+        ),
     ),
     "except": (
         _compile(
-            "ngoại trừ|không bao gồm|không gồm|không lấy|không cần|không phải|chứ không|"
-            "loại trừ|loại bỏ|trừ"
+            "ngoại trừ|không bao gồm|không gồm|không tính đến|không tính|không kể đến|không kể|"
+            "không lấy|không cần|không chọn|không xem|không tìm|không hiện|đừng lấy|"
+            "mà không phải|không phải|chứ không|loại trừ|loại bỏ|bỏ qua|trừ ra|"
+            r"(?<!thuốc )(?<!phòng )(?<!diệt )(?<!bù )(?<!khấu )trừ"
+            r"(?!\s+(?:sâu|nấm|cỏ|bệnh|mối|muỗi|rầy|côn trùng|khuẩn|tà)(?!\w))"
         ),
         _compile(
-            "ngoai tru|khong bao gom|khong gom|khong lay|khong can|khong phai|chu khong|"
-            "loai tru|loai bo"
+            "ngoai tru|khong bao gom|khong gom|khong tinh den|khong tinh|khong ke den|khong ke|"
+            "khong lay|khong can|khong chon|khong xem|khong tim|khong hien|dung lay|"
+            "ma khong phai|khong phai|chu khong|loai tru|loai bo|bo qua|tru ra"
         ),
     ),
     "besides": (
-        _compile(r"ngoài(?!\s+ra(?!\w))"),
-        _compile(r"ngoai(?!\s+ra(?!\w))"),
+        _compile(
+            r"(?<!bôi )(?<!dùng )(?<!đi )(?<!nước )(?<!bên )(?<!vỏ )(?<!mặt )(?<!lớp )"
+            r"(?<!phía )(?<!ở )(?<!ra )(?<!tê )(?<!xoa )ngoài"
+            r"(?!\s+(?:ra|da|trời|khơi|quốc|ý|luồng|bì)(?!\w))"
+        ),
+        _compile(
+            r"(?<!boi )(?<!dung )(?<!di )(?<!nuoc )(?<!ben )(?<!vo )(?<!mat )(?<!lop )"
+            r"(?<!phia )(?<!o )(?<!ra )(?<!te )(?<!xoa )(?<!hang )(?<!do )(?<!thuoc )"
+            r"(?<!xe )(?<!may )ngoai"
+            r"(?!\s+(?:ra|da|troi|khoi|quoc|y|luong|bi|nhap|that|khoa|o|te|giao|hinh|le)(?!\w))"
+        ),
     ),
-    "contrast": (_compile("nhưng|tuy nhiên|song"), _compile("tuy nhien")),
-    "or": (_compile("hoặc là|hoặc|hay là|hay"), _compile("hoac la|hoac|hay la")),
+    "contrast": (
+        _compile("nhưng mà|nhưng|tuy nhiên|mặc dù vậy|có điều"),
+        _compile("tuy nhien|mac du vay"),
+    ),
+    "or": (
+        _compile(r"hoặc là|hoặc|hay là|hay(?!\s*(?:không|nhất|hơn|$))"),
+        _compile("hoac la|hoac|hay la"),
+    ),
     "and": (
-        _compile("cùng với|cũng như|lẫn|và"),
-        _compile("cung voi|cung nhu|va"),
+        _compile(
+            "cùng với|cũng như|với cả|với lại|kèm theo|đi kèm với|kèm với|kết hợp với|lẫn|và"
+        ),
+        _compile("cung voi|cung nhu|voi ca|voi lai|kem theo|di kem voi|kem voi|ket hop voi|va"),
     ),
 }
 # Kinds that end one intent and start the next one.

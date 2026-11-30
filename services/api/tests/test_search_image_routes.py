@@ -130,6 +130,94 @@ def test_search_by_image_needs_a_signed_in_user(client: TestClient) -> None:
     assert response.status_code == 401
 
 
+def composed_pipeline(monkeypatch, **plan_fields) -> SimpleNamespace:
+    """The fake service plus what a search with words needs. The words point away from the
+    picture: their vectors match B1 only."""
+    srv = service()
+    ids = srv.pipeline.fusion.asset_ids
+    doc = np.stack([unit(0, 1) if a == B1 else unit(1, 0) for a in ids])
+    srv.pipeline.fusion = VisualFusion(ids, doc, srv.pipeline.fusion.img)
+    srv.pipeline.image_encoder.encode = lambda texts: np.stack([unit(0, 1) for _ in texts])
+    srv.pipeline.encoder = SimpleNamespace(
+        encode=lambda texts: np.stack([unit(0, 1) for _ in texts])
+    )
+    srv.pipeline.spotter = SimpleNamespace(spot=lambda query, vector: None)
+    plan = dict(
+        seeds=[], hops=[], generic_hits=[], anchors=[], value_ids=[], negation=False,
+        without=None, dense_seed=False,
+    )
+    plan.update(plan_fields)
+    srv.pipeline.plan = lambda query, spotting: SimpleNamespace(**plan)
+    srv.pipeline.entities = {e["id"]: e for e in srv.pipeline.graph["entities"]}
+    srv.pipeline.brands = {}
+    srv.pipeline.enrichment = SimpleNamespace(nodes={})
+    monkeypatch.setattr(app.state, "search", srv)
+    return srv.pipeline
+
+
+def ask(client: TestClient, query: str = " nước dừa "):
+    return client.post(
+        "/api/v1/search/composed",
+        files={"file": ("q.jpg", jpeg(), "image/jpeg")},
+        data={"query": query},
+    )
+
+
+def test_composed_search_steers_the_image_results_with_words(client, monkeypatch) -> None:
+    composed_pipeline(monkeypatch, seeds=["e2"])
+
+    response = ask(client)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mode"] == "composed" and body["query"] == "nước dừa"
+    first = body["results"][0]
+    # B1 looks least like the picture; the words and the product they name put it first.
+    assert first["asset_id"] == B1 and first["named"] is True
+    assert first["scores"]["img"] == pytest.approx(float(unit(1, 0.9)[0]), abs=1e-3)
+    assert first["similarity"]["text"] == pytest.approx(1.0)
+    assert HIDDEN not in [hit["asset_id"] for hit in body["results"]]
+    assert body["named"] == [{"id": "e2", "label": "Nước dừa"}]
+    assert body["named_products"] == 1
+    product = body["products"][0]
+    assert product["name"] == "Nước dừa"
+    assert product["best_cosine"] == first["scores"]["img"]
+    assert {"decode", "embed_image", "embed_query", "embed_text_image", "rank", "total"} <= set(
+        body["timings"]
+    )
+
+
+def test_composed_search_keeps_the_without_rule(client, monkeypatch) -> None:
+    without = {"ingredients": ["codein"], "verified": False, "unlisted": 0}
+    composed_pipeline(monkeypatch, without=without)
+
+    body = ask(client, "thuốc không chứa codein").json()
+
+    assert body["results"] == [] and body["products"] == []
+    assert body["without"] == without
+
+
+def test_composed_search_needs_words_and_a_readable_image(client, monkeypatch) -> None:
+    composed_pipeline(monkeypatch)
+
+    blank = ask(client, "   ")
+    assert blank.status_code == 422 and blank.json()["error"]["code"] == "empty_query"
+    junk = client.post(
+        "/api/v1/search/composed",
+        files={"file": ("q.jpg", b"nope", "image/jpeg")},
+        data={"query": "chuột"},
+    )
+    assert junk.status_code == 400
+    assert ask(client, "x" * 301).status_code == 422
+
+
+def test_composed_search_needs_a_signed_in_user(client: TestClient) -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, supabase_url="https://project.supabase.co"
+    )
+    assert ask(client).status_code == 401
+
+
 def test_service_ranks_all_entities_of_shared_image_without_mutating_state() -> None:
     srv = service()
     srv.pipeline.payloads[A1]["entity_ids"] = ["e1", "e2"]

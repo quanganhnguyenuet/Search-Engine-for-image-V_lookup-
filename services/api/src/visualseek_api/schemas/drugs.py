@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from visualseek_api.schemas.search import TraceWithout
+
 Section = Literal["medicine", "supplement"]
 Audience = Literal["children", "pregnancy", "lactation", "elderly"]
 
@@ -61,7 +63,8 @@ class DrugCard(BaseModel):
     # Why the product is listed: it is named, it carries the asked purpose or ingredient, it
     # is related through the graph, or only its text and images are close to the query.
     # "image": found by a photo, ``score`` is then the image cosine.
-    reason: Literal["name", "purpose", "ingredient", "relation", "content", "image"]
+    # "without": nothing written about it names the substance the query leaves out.
+    reason: Literal["name", "purpose", "ingredient", "relation", "without", "content", "image"]
     ingredients: list[DrugValue]
     purposes: list[DrugValue]
     images: list[DrugImage]
@@ -87,6 +90,8 @@ class DrugSearchResponse(BaseModel):
     out_of_scope: bool
     no_target: bool
     clarification: list[dict[str, Any]] | None
+    # Only for "thuốc không chứa X": the page must say what the list does not prove.
+    without: TraceWithout | None = None
     timings: dict[str, float]
 
 

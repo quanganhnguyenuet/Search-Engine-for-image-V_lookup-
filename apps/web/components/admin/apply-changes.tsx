@@ -109,9 +109,9 @@ export function ApplyBox({ apply, entityId }: { apply: Apply; entityId?: string 
   }
   if (state.kind === "done") {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-brand/40 bg-brand-soft p-3" role="status">
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-brand/40 bg-brand-soft px-3 py-2 text-sm" role="status">
         <p className="min-w-0 flex-1 font-medium text-brand">Đã áp dụng. Người dùng tìm kiếm đã thấy dữ liệu mới.</p>
-        <Button variant="outline" onClick={apply.close}>Đóng</Button>
+        <Button variant="outline" className="h-8 px-3 text-xs" onClick={apply.close}>Đóng</Button>
       </div>
     );
   }
@@ -179,6 +179,7 @@ export function ApplyBox({ apply, entityId }: { apply: Apply; entityId?: string 
                       <li key={row.entity_id}>
                         {row.name}
                         {!row.labelled && <span className="text-danger"> (chưa có nhãn loại hàng)</span>}
+                        {row.unverified && <span className="text-danger"> (chưa kiểm chứng, vào đồ thị không có quan hệ)</span>}
                       </li>
                     ))}
                   </ul>

@@ -61,15 +61,52 @@ FORMS = (
 BUCKET_NAMES = frozenset(surface(name) for name, _ in PURPOSE_RULES)
 # Buckets a complaint also reaches although its words alone put no product there: whoever asks
 # for a painkiller is served by the pain-and-fever drugs, while a drug that only eases pain
-# must not be filed under a name that says it lowers fever.
-QUERY_BUCKETS = {"giảm đau": "giảm đau hạ sốt"}
+# must not be filed under a name that says it lowers fever. Regional/colloquial synonyms
+# ("đau bao tử" -> "dạ dày", "máu nhiễm mỡ" -> "hạ mỡ máu") also bridge here at query time.
+QUERY_BUCKETS = {
+    "giảm đau": "giảm đau hạ sốt",
+    "đau bao tử": "dạ dày",
+    "viêm bao tử": "dạ dày",
+    "loét bao tử": "dạ dày",
+    "bao tử": "dạ dày",
+    "viêm dạ dày": "dạ dày",
+    "trào ngược": "dạ dày",
+    "ợ chua": "dạ dày",
+    "máu nhiễm mỡ": "hạ mỡ máu",
+    "mỡ trong máu": "hạ mỡ máu",
+    "huyết áp cao": "hạ huyết áp",
+    "ổn định huyết áp": "hạ huyết áp",
+    "huyết áp": "hạ huyết áp",
+    "đường huyết cao": "tiểu đường",
+    "ổn định đường huyết": "tiểu đường",
+    "khó ngủ": "an thần",
+    "đau nhức xương khớp": "xương khớp",
+    "đau khớp": "xương khớp",
+    "thoái hóa cột sống": "xương khớp",
+    "suy giảm trí nhớ": "bổ não",
+    "thiểu năng tuần hoàn não": "bổ não",
+    "nóng gan": "bổ gan",
+    "men gan cao": "bổ gan",
+    "gan nhiễm mỡ": "bổ gan",
+    "nổi mề đay": "dị ứng",
+    "ngứa dị ứng": "dị ứng",
+    "đau họng": "viêm họng",
+    "rát họng": "viêm họng",
+    "sổ mũi": "cảm cúm",
+    "nghẹt mũi": "cảm cúm",
+}
 # Words between "thuốc" and the complaint. Stripped one at a time, and only while the phrase
 # still does not match, so "giảm đau" stays whole.
 LEADING_WORDS = (
-    "đặc trị", "điều trị", "hỗ trợ", "trị", "chữa", "giảm", "chống", "phòng", "dùng", "uống",
-    "cho", "người", "bị", "bệnh", "chứng", "khi", "để",
+    "đặc trị", "điều trị", "chuyên trị", "hỗ trợ", "ngăn ngừa", "làm giảm", "cải thiện",
+    "trị", "chữa", "giảm", "chống", "phòng", "ngừa", "dùng", "uống", "dành cho", "cho",
+    "ở", "người", "bị", "mắc", "bệnh", "chứng", "hội chứng", "triệu chứng", "cơn",
+    "khi", "để",
 )  # fmt: skip
-TRAILING_WORDS = ("loại nào", "nào", "gì", "tốt nhất", "tốt", "hiệu quả")
+TRAILING_WORDS = (
+    "loại nào", "nào", "gì", "tốt nhất", "nhanh nhất", "tốt", "nhanh", "hiệu quả",
+    "an toàn", "hiện nay", "không", "vậy", "ạ", "nhỉ",
+)  # fmt: skip
 # Purpose buckets that name a dosage form, not a complaint: filtering by them would drop every
 # product of that form whose label happens not to say it.
 FORM_BUCKETS = frozenset({"nhỏ mắt"})
@@ -129,7 +166,7 @@ def condition_phrase(query: str) -> str | None:
     excluded = (*NOT_HUMAN_MEDICINE, *AUDIENCE, *FORMS)
     if audiences(query) or any(re.search(rf"\b{re.escape(term)}\b", text) for term in excluded):
         return None
-    found = re.search(r"\bthuốc\b(.*)$", text)
+    found = re.search(r"\b(?:thuốc|dược phẩm|đông dược)\b(.*)$", text)
     if not found:
         return None
     phrase = found.group(1).strip()
@@ -162,7 +199,9 @@ def match_purposes(phrase: str, purposes: dict[str, str]) -> list[list[str]]:
 
     # The complaint without its leading verbs first: "trị ho" and "chống dị ứng" must find
     # what "ho" and "dị ứng" find. A verb is kept when what is left is too vague ("giảm đau").
-    wider = bucket_of(variants[0]) if variants else set()
+    wider: set[str] = set()
+    for variant in variants:
+        wider |= bucket_of(variant)
     for variant in reversed(variants):
         if variant in TOO_VAGUE or len(normalize(variant)) < 2:
             continue

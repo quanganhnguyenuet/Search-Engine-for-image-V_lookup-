@@ -275,3 +275,20 @@ def test_the_complaint_lifts_the_gate_the_audience_words_closed() -> None:
     assert gated("thuốc chóng mặt cho bà bầu", frozenset(DRUGS)).out_of_scope
     assert gated("thuốc đau dạ dày cho bà bầu", None).out_of_scope
     assert gated("thuốc đau dạ dày", frozenset(DRUGS)).out_of_scope
+
+
+def test_regional_complaint_synonyms_and_condition_exclusions() -> None:
+    # Southern/colloquial synonyms ("đau bao tử" -> "dạ dày") with leading treatment verbs.
+    assert sorted(plan("thuốc trị đau bao tử", DRUGS).hops) == sorted(DRUGS)
+    assert sorted(plan("dược phẩm điều trị trào ngược", DRUGS).hops) == sorted(DRUGS)
+
+    # Condition hop combined with exclusion ("khác ngoài X", "ngoài X ra còn ...").
+    excluded = plan("thuốc đau dạ dày khác ngoài Famotidin", DRUGS)
+    assert excluded.relation_name == "TREATS"
+    assert excluded.anchors == ["famo"]
+    assert sorted(excluded.hops) == ["nexi", "omic"]
+
+    flipped = plan("ngoài Nexium ra còn thuốc đau dạ dày nào khác", DRUGS)
+    assert flipped.relation_name == "TREATS"
+    assert flipped.anchors == ["nexi"]
+    assert sorted(flipped.hops) == ["famo", "omic"]

@@ -69,6 +69,7 @@ async def search_drugs(body: DrugSearchRequest, request: Request) -> dict:
         "out_of_scope": result["out_of_scope"],
         "no_target": trace["status"] == "no_target",
         "clarification": result["clarification"],
+        "without": trace.get("without"),
         "timings": result["timings"],
     }
 

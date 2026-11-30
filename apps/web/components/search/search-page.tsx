@@ -21,17 +21,20 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SearchTracePanel } from "@/components/search/search-trace";
 import {
   API_URL,
+  type ComposedSearchResponse,
   type ImageSearchResponse,
   isSupplement,
   type ProductMatch,
   type SearchHit,
   type SearchResponse,
+  searchComposed,
   searchImage,
   searchSimilar,
   searchText,
   shrinkImage,
   thumbnailOf,
   withBranchScores,
+  withoutNotice,
 } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -50,16 +53,30 @@ const IMAGE_STAGES: [string, string][] = [
   ["total", "tổng"],
 ];
 
+const COMPOSED_STAGES: [string, string][] = [
+  ["decode", "đọc ảnh"],
+  ["embed_image", "SigLIP2 ảnh"],
+  ["embed_query", "embed chữ"],
+  ["embed_text_image", "SigLIP2 chữ"],
+  ["understand", "S1+S2"],
+  ["rank", "so khớp"],
+  ["total", "tổng"],
+];
+
 /** The image a search started from: the user's file, or an image of the collection. */
 type QueryImage = { preview: string; label: string };
+
+/** The user's picture, kept at the search box so that words can be added to it. */
+type Attached = { file: Blob; preview: string };
 
 type State =
   | { kind: "idle" }
   | { kind: "loading"; query: string }
-  | { kind: "loading-image"; image: QueryImage }
+  | { kind: "loading-image"; image: QueryImage; words?: string }
   | { kind: "error"; query: string; message: string; retry: () => void }
   | { kind: "done"; data: SearchResponse; clientMs: number }
-  | { kind: "done-image"; data: ImageSearchResponse; clientMs: number; image: QueryImage };
+  | { kind: "done-image"; data: ImageSearchResponse; clientMs: number; image: QueryImage }
+  | { kind: "done-composed"; data: ComposedSearchResponse; clientMs: number; image: QueryImage };
 
 function failure(error: unknown): string {
   return error instanceof TypeError
@@ -74,6 +91,7 @@ export function SearchPage() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [attached, setAttached] = useState<Attached | null>(null);
   const controller = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -121,6 +139,7 @@ export function SearchPage() {
       return;
     }
     const signal = begin();
+    setAttached(null);
     setQuery(trimmed);
     setState({ kind: "loading", query: trimmed });
     setUrl("q", trimmed);
@@ -143,6 +162,7 @@ export function SearchPage() {
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     objectUrl.current = URL.createObjectURL(file);
     const image = { preview: objectUrl.current, label: "ảnh của bạn" };
+    setAttached({ file, preview: objectUrl.current });
     setQuery("");
     setState({ kind: "loading-image", image });
     setUrl(null);
@@ -156,8 +176,25 @@ export function SearchPage() {
     }
   }, []);
 
+  const runComposed = useCallback(async (picture: Attached, words: string) => {
+    const signal = begin();
+    const image = { preview: picture.preview, label: "ảnh của bạn" };
+    setQuery(words);
+    setState({ kind: "loading-image", image, words });
+    setUrl(null);
+    const started = performance.now();
+    try {
+      const data = await searchComposed(await shrinkImage(picture.file), words, signal);
+      setState({ kind: "done-composed", data, clientMs: performance.now() - started, image });
+    } catch (error) {
+      if (signal.aborted) return;
+      setState({ kind: "error", query: words, message: failure(error), retry: () => void runComposed(picture, words) });
+    }
+  }, []);
+
   const runSimilar = useCallback(async (assetId: string) => {
     const signal = begin();
+    setAttached(null);
     const image = { preview: thumbnailOf(imageUrlOf(assetId)), label: "ảnh đã chọn" };
     setQuery("");
     setState({ kind: "loading-image", image });
@@ -208,6 +245,7 @@ export function SearchPage() {
 
   const reset = () => {
     controller.current?.abort();
+    setAttached(null);
     setQuery("");
     setOpenIndex(null);
     setState({ kind: "idle" });
@@ -226,7 +264,15 @@ export function SearchPage() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    void run(query);
+    if (!attached) return void run(query);
+    // With a picture attached, words make it a text + image search.
+    const words = query.trim();
+    void (words ? runComposed(attached, words) : runImage(attached.file));
+  };
+
+  const detach = () => {
+    setAttached(null);
+    input.current?.focus();
   };
 
   const idle = state.kind === "idle";
@@ -291,7 +337,7 @@ export function SearchPage() {
                 maxLength={300}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Tên, mô tả, hãng hoặc đặc sản…"
+                placeholder={attached ? "Thêm chữ về ảnh này: loại hàng, hãng, màu sắc…" : "Tên, mô tả, hãng hoặc đặc sản…"}
                 className={cn(
                   "w-full min-w-0 rounded-md border bg-surface px-4 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand",
                   idle ? "min-h-14 sm:text-lg" : "min-h-12",
@@ -335,13 +381,15 @@ export function SearchPage() {
                 {state.kind === "loading" ? "Đang tìm…" : "Tìm kiếm"}
               </Button>
             </div>
+            {attached && <AttachedImage image={attached} words={query.trim()} onRemove={detach} />}
             {idle && (
               <p className="text-sm text-muted-foreground">
                 <span className="hidden sm:inline">
                   Mẹo: nhấn phím <kbd className="rounded border bg-surface px-1.5">/</kbd> để gõ vào ô tìm
                   kiếm.{" "}
                 </span>
-                Có ảnh sản phẩm? Kéo thả vào đây hoặc dán (Ctrl+V) để tìm sản phẩm giống nó.
+                Có ảnh sản phẩm? Kéo thả vào đây hoặc dán (Ctrl+V) để tìm sản phẩm giống nó, rồi gõ thêm chữ
+                nếu muốn tìm bằng cả ảnh và chữ.
               </p>
             )}
           </form>
@@ -363,7 +411,11 @@ export function SearchPage() {
           {state.kind === "loading-image" && (
             <>
               <QueryImageHeading image={state.image}>
-                <p className="text-muted-foreground">Đang tìm ảnh giống {state.image.label}…</p>
+                <p className="text-muted-foreground">
+                  {state.words
+                    ? `Đang tìm bằng ${state.image.label} và “${state.words}”…`
+                    : `Đang tìm ảnh giống ${state.image.label}…`}
+                </p>
               </QueryImageHeading>
               <ResultSkeleton />
             </>
@@ -396,6 +448,20 @@ export function SearchPage() {
             <>
               <ImageResults data={state.data} image={state.image} onPick={run} onOpen={setOpenIndex} />
               <Timings stages={IMAGE_STAGES} timings={state.data.timings} clientMs={state.clientMs} />
+              <ImageDetail
+                data={state.data}
+                queryImage={state.image.preview}
+                index={openIndex}
+                onIndex={setOpenIndex}
+                onClose={() => setOpenIndex(null)}
+                onSimilar={similarTo}
+              />
+            </>
+          )}
+          {state.kind === "done-composed" && (
+            <>
+              <ComposedResults data={state.data} image={state.image} onPick={run} onOpen={setOpenIndex} />
+              <Timings stages={COMPOSED_STAGES} timings={state.data.timings} clientMs={state.clientMs} />
               <ImageDetail
                 data={state.data}
                 queryImage={state.image.preview}
@@ -447,6 +513,7 @@ function Results({
       </div>
     );
   }
+  const without = data.trace.without ? withoutNotice(data.trace.without) : null;
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -457,8 +524,18 @@ function Results({
           <p className="text-sm text-muted-foreground">Hệ thống hiểu là:</p>
           <PlanChips data={data} />
         </div>
+        {without && (
+          <div role="note" className="max-w-[75ch] rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
+            <p className="font-semibold">{without.title}</p>
+            <p className="mt-1">{without.body}</p>
+          </div>
+        )}
       </div>
-      {data.results.length === 0 && data.trace.status === "no_target" ? (
+      {data.results.length === 0 && without ? (
+        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+          Không có ảnh nào được hiển thị cho câu này.
+        </p>
+      ) : data.results.length === 0 && data.trace.status === "no_target" ? (
         <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
           Trong kho, {data.trace.values.map((value) => value.label).join(", ") || "hãng này"} chưa có sản
           phẩm nào khác ngoài {data.trace.origins.map((node) => node.label).join(", ")}.
@@ -593,10 +670,102 @@ function ImageResults({
   );
 }
 
-function ProductList({ products, onPick }: { products: ProductMatch[]; onPick: (text: string) => void }) {
+function AttachedImage({ image, words, onRemove }: { image: Attached; words: string; onRemove: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-brand/40 bg-brand-soft p-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL */}
+      <img
+        src={image.preview}
+        alt="Ảnh đang gắn kèm"
+        className="h-11 w-11 shrink-0 rounded border bg-white object-contain"
+      />
+      <p className="min-w-0 flex-1 basis-48 text-sm">
+        <span className="block font-semibold">Chế độ: {words ? "chữ + ảnh → ảnh" : "ảnh → ảnh"}</span>
+        <span className="block text-muted-foreground">
+          {words
+            ? "Nhấn Tìm kiếm để tìm bằng cả ảnh và chữ."
+            : "Gõ thêm loại hàng, hãng hoặc màu sắc để tìm bằng cả ảnh và chữ."}
+        </span>
+      </p>
+      <Button type="button" variant="outline" className="h-11 shrink-0 focus-visible:ring-brand" onClick={onRemove}>
+        Bỏ ảnh
+      </Button>
+    </div>
+  );
+}
+
+function ComposedResults({
+  data,
+  image,
+  onPick,
+  onOpen,
+}: {
+  data: ComposedSearchResponse;
+  image: QueryImage;
+  onPick: (text: string) => void;
+  onOpen: (index: number) => void;
+}) {
+  const without = data.without ? withoutNotice(data.without) : null;
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <QueryImageHeading image={image}>
+          <h2 className="text-lg font-semibold sm:text-2xl">
+            {data.results.length} ảnh cho {image.label} và “{data.query}”
+          </h2>
+          <p className="text-sm text-muted-foreground">So cả ảnh lẫn chữ với mọi ảnh trong kho, rồi gom theo sản phẩm.</p>
+        </QueryImageHeading>
+        {data.named.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Chữ bạn gõ nhắc tới{" "}
+            <span className="font-medium text-foreground">{data.named.map((node) => node.label).join(", ")}</span>: ảnh
+            của {data.named_products} sản phẩm liên quan được ưu tiên.
+          </p>
+        )}
+        {data.excluded_products > 0 && (
+          <p className="text-sm text-muted-foreground">Đã bỏ {data.excluded_products} sản phẩm theo yêu cầu loại trừ.</p>
+        )}
+        {without && (
+          <div role="note" className="max-w-[75ch] rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
+            <p className="font-semibold">{without.title}</p>
+            <p className="mt-1">{without.body}</p>
+          </div>
+        )}
+        {data.results.length > 0 && data.weak_match && (
+          <p role="note" className="max-w-[75ch] rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
+            Chưa thấy ảnh nào trong kho thật sự giống ảnh này (cosine ảnh cao nhất {cosine(data.best_cosine)}). Kết quả
+            có thể dựa nhiều vào chữ bạn gõ.
+          </p>
+        )}
+        {data.products.length > 0 && (
+          <ProductList products={data.products} onPick={onPick} note="Xếp theo cả ảnh và chữ; cosine chỉ đo độ giống ảnh." />
+        )}
+      </div>
+      {data.results.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+          Không có ảnh nào được hiển thị cho ảnh và chữ này.
+        </p>
+      ) : (
+        <ResultGrid hits={data.results} onOpen={onOpen} badge={(hit) => cosine(hit.scores.img)} />
+      )}
+    </>
+  );
+}
+
+function ProductList({
+  products,
+  onPick,
+  note,
+}: {
+  products: ProductMatch[];
+  onPick: (text: string) => void;
+  /** How the list is ordered, when it is not by the cosine each product shows. */
+  note?: string;
+}) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">Sản phẩm khớp nhất</h3>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
       <ol className="flex flex-wrap gap-2" aria-label="Sản phẩm khớp nhất, xếp theo độ giống">
         {products.map((product, index) => (
           <li key={product.entity_id}>

@@ -42,17 +42,19 @@ export function AccountBar() {
   };
 
   return (
-    <nav aria-label="Tài khoản" className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
-      <span className="hidden min-w-0 truncate text-muted-foreground sm:inline">{email}</span>
+    <nav aria-label="Tài khoản" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm lg:flex-nowrap">
+      <span title={email} className="hidden max-w-40 min-w-0 truncate text-muted-foreground sm:inline xl:max-w-56">
+        {email}
+      </span>
       {isAdmin && !pathname.startsWith("/admin") && (
         <Link href="/admin" className={linkClass}>
           Quản trị
         </Link>
       )}
-      <Link href="/account/password" className={linkClass}>
+      <Link href="/account/password" className={`${linkClass} whitespace-nowrap`}>
         Đổi mật khẩu
       </Link>
-      <Button variant="outline" className="h-11" onClick={() => void signOut()} disabled={leaving}>
+      <Button variant="outline" className="h-9 px-3 sm:h-9" onClick={() => void signOut()} disabled={leaving}>
         {leaving ? "Đang đăng xuất…" : "Đăng xuất"}
       </Button>
       {failed && (

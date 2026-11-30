@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorBox, PageTitle } from "@/components/admin/admin-shell";
 import { ApplyBox, useApply } from "@/components/admin/apply-changes";
-import { GROUP_STATUS, IMPORT_STATUS, STEP_LABEL, StatusBadge } from "@/components/admin/import-status";
+import { PipelinePanel } from "@/components/admin/import-pipeline";
+import { GraphDraftView, ReviewResult } from "@/components/admin/import-review";
+import { GROUP_STATUS, IMPORT_STATUS, StatusBadge, modelName } from "@/components/admin/import-status";
 import { Button } from "@/components/ui/button";
 import {
   admin,
@@ -172,8 +174,16 @@ function MatchCard({
   );
 }
 
+/** A product waiting for its labels says which model has it, or that its batch has not started. */
+function groupBadge(group: ImportGroup): (typeof GROUP_STATUS)["ready"] {
+  if (group.status !== "labelling") return GROUP_STATUS[group.status] ?? [group.status, "muted"];
+  if (group.phase === "enriching") return ["Đang làm giàu", "warn"];
+  if (group.phase === "verifying") return ["Đang kiểm chứng", "warn"];
+  return ["Chờ tới lượt AI", "muted"];
+}
+
 function GroupHeader({ group }: { group: ImportGroup }) {
-  const [label, tone] = GROUP_STATUS[group.status] ?? [group.status, "muted"];
+  const [label, tone] = groupBadge(group);
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
@@ -190,12 +200,15 @@ function GroupHeader({ group }: { group: ImportGroup }) {
   );
 }
 
+const PHASE_TEXT = { enriching: "Đang làm giàu thông tin…", verifying: "Đang kiểm chứng từng khẳng định…" };
+const CONFIDENCE: Record<string, string> = { high: "cao", medium: "trung bình", low: "thấp" };
+
 function Relations({ group }: { group: ImportGroup }) {
   const e = group.enrich;
   if (!e) {
     return (
       <p className="text-sm text-muted-foreground">
-        {group.status === "labelling" ? "AI đang bổ sung thông tin…" : "Chưa có"}
+        {group.phase ? PHASE_TEXT[group.phase] : group.status === "labelling" ? "Đang chờ tới lượt AI…" : "Chưa có"}
       </p>
     );
   }
@@ -243,29 +256,46 @@ function NewEntityCard({
       <Thumbs ids={group.thumbs} name={group.name} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="text-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Phân loại</p>
+          <p className="text-sm font-medium">Phân loại</p>
           {group.label ? (
             <p className="mt-0.5">
               <span className="font-medium">{group.label.category_name ?? group.label.category}</span>
               {group.label.product_type && ` · ${group.label.product_type}`}
               <span className="block text-xs text-muted-foreground">
-                {group.label.model} · {group.label.basis === "knowledge" ? "theo hiểu biết của AI" : "theo bằng chứng"} · tin cậy {group.label.confidence}
+                {modelName(group.label.model)}, {group.label.basis === "knowledge" ? "theo hiểu biết của AI" : "theo bằng chứng"}, tin cậy{" "}
+                {CONFIDENCE[group.label.confidence ?? ""] ?? group.label.confidence}
               </span>
             </p>
           ) : (
-            <p className="mt-0.5 text-muted-foreground">{group.status === "labelling" ? "AI đang phân loại…" : "Chưa có nhãn"}</p>
+            <p className="mt-0.5 text-muted-foreground">
+              {group.phase ? PHASE_TEXT[group.phase] : group.status === "labelling" ? "Đang chờ tới lượt AI…" : "Chưa có nhãn"}
+            </p>
           )}
         </div>
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Quan hệ do AI bổ sung</p>
-          <div className="mt-0.5">
-            <Relations group={group} />
-          </div>
+          {group.graph ? (
+            <GraphDraftView graph={group.graph} live={!!group.target?.live} />
+          ) : (
+            <>
+              <p className="text-sm font-medium">Quan hệ do AI bổ sung</p>
+              <div className="mt-0.5">
+                <Relations group={group} />
+              </div>
+            </>
+          )}
         </div>
       </div>
+      {group.verify && (
+        <ReviewResult
+          review={group.verify}
+          busy={busy}
+          canRetry={!group.target?.live}
+          onRetry={onRetry}
+        />
+      )}
       {group.error && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md bg-danger-soft p-3 text-sm">
-          <span className="min-w-0 flex-1">{group.error}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{group.error}</span>
           <Button variant="outline" disabled={busy} onClick={onRetry}>
             Gán nhãn lại
           </Button>
@@ -278,7 +308,7 @@ function NewEntityCard({
           </Link>
         ) : (
           <span className="text-muted-foreground">
-            {group.status === "ready" || group.status === "ready_unlabelled"
+            {["ready", "ready_unlabelled", "verify_failed"].includes(group.status)
               ? "Vào đồ thị và tìm kiếm ở lần áp dụng kế tiếp. Sau đó vẫn sửa được như mọi sản phẩm."
               : ""}
           </span>
@@ -349,11 +379,54 @@ export function ImportDetailView({ id }: { id: string }) {
 
   if (error && !data) return <ErrorBox message={error} onRetry={load} />;
   if (!data) return <div className="h-64 animate-pulse rounded-lg bg-muted" role="status" aria-label="Đang tải" />;
+  // The web can be updated before the API is restarted.
+  if (!data.pipeline) {
+    return <ErrorBox message="Máy chủ đang chạy bản cũ nên chưa gửi tiến độ. Khởi động lại API rồi thử lại." onRetry={load} />;
+  }
 
   const [statusLabel, statusTone] = IMPORT_STATUS[data.status] ?? [data.status, "muted"];
   const c = data.counts;
   const running = data.status === "queued" || data.status === "running";
-  const percent = data.progress.total ? Math.round((100 * data.progress.done) / data.progress.total) : 0;
+  const openTab = (key: Tab) => {
+    setTab(key);
+    window.requestAnimationFrame(() => document.getElementById(`tab-${key}`)?.focus());
+  };
+  const rerun = (label: string) => (
+    <Button variant="outline" disabled={busy || running} onClick={() => void act(() => admin.retryImport(id))} className="mt-2 bg-surface">
+      {label}
+    </Button>
+  );
+  const stageStatus = new Map(data.pipeline.stages.map((s) => [s.id, s.status]));
+  const actions: Parameters<typeof PipelinePanel>[0]["actions"] = {
+    match:
+      c.waiting_match > 0 ? (
+        <Button variant="brand" onClick={() => openTab("match")} className="mt-2">
+          Chọn sản phẩm cho {c.waiting_match} tên
+        </Button>
+      ) : null,
+    enrich: stageStatus.get("enrich") === "failed" ? rerun("Làm giàu lại phần lỗi") : null,
+    verify: c.verify_failed > 0 ? rerun("Kiểm chứng lại phần lỗi") : null,
+    graph:
+      (c.ready > 0 && !running) || apply.state.kind !== "idle" ? (
+        <div className="mt-2 text-sm">
+          {c.ready > 0 && !running && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="brand"
+                disabled={apply.state.kind === "confirm" || apply.state.kind === "running"}
+                onClick={apply.open}
+              >
+                Áp dụng vào tìm kiếm
+              </Button>
+              <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+                Đưa {c.ready} sản phẩm mới vào đồ thị; ảnh của chúng được nạp ngay sau đó.
+              </p>
+            </div>
+          )}
+          <ApplyBox apply={apply} />
+        </div>
+      ) : null,
+  };
   const tabs: [Tab, string, number][] = [
     ["match", "Cần so khớp", groups.match.length],
     ["new", "Sản phẩm mới", groups.new.length],
@@ -374,27 +447,11 @@ export function ImportDetailView({ id }: { id: string }) {
         actions={<StatusBadge label={statusLabel} tone={statusTone} live />}
       />
 
-      {running && (
-        <section aria-label="Tiến độ" className="mb-6 rounded-lg border bg-surface p-4">
-          <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <span className="font-medium">{STEP_LABEL[data.step] ?? data.step}</span>
-            <span className="tabular-nums text-muted-foreground">
-              {data.progress.done.toLocaleString("vi-VN")} / {data.progress.total.toLocaleString("vi-VN")}
-            </span>
-          </div>
-          <div
-            className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            aria-label={STEP_LABEL[data.step] ?? data.step}
-          >
-            <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${percent}%` }} />
-          </div>
-        </section>
+      {error && (
+        <div className="mb-4">
+          <ErrorBox message={`Chưa cập nhật được tiến độ: ${error}`} onRetry={load} />
+        </div>
       )}
-
       {data.error && (
         <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-danger/40 bg-danger-soft p-4 text-sm">
           <span className="min-w-0 flex-1">Lần chạy dừng vì lỗi: {data.error}</span>
@@ -414,43 +471,7 @@ export function ImportDetailView({ id }: { id: string }) {
         </div>
       )}
 
-      <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {(
-          [
-            ["Ảnh mới", c.images],
-            ["Đã nạp vào tìm kiếm", c.published_images],
-            ["Trùng ảnh", c.duplicates],
-            ["Lỗi tải / bỏ qua", c.failed + c.skipped],
-            ["Sản phẩm mới chờ áp dụng", c.ready],
-            ["Cần so khớp tay", c.waiting_match],
-          ] as [string, number][]
-        ).map(([label, value]) => (
-          <div key={label} className="rounded-lg border bg-surface p-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value.toLocaleString("vi-VN")}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {(c.ready > 0 || apply.state.kind !== "idle") && (
-        <section aria-label="Áp dụng sản phẩm mới" className="mb-4 rounded-lg border bg-surface p-4 text-sm">
-          {c.ready > 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="min-w-0 flex-1">
-                {c.ready} sản phẩm mới đang chờ. Áp dụng để đưa chúng vào đồ thị; ảnh của chúng được nạp ngay sau đó.
-              </p>
-              <Button
-                variant="brand"
-                disabled={running || apply.state.kind === "confirm" || apply.state.kind === "running"}
-                onClick={apply.open}
-              >
-                Áp dụng vào tìm kiếm
-              </Button>
-            </div>
-          )}
-          <ApplyBox apply={apply} />
-        </section>
-      )}
+      <PipelinePanel data={data} actions={actions} />
 
       <div role="tablist" aria-label="Nhóm kết quả" className="mb-4 flex gap-1 overflow-x-auto border-b">
         {tabs.map(([key, label, count]) => (

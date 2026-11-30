@@ -1,4 +1,4 @@
-import type { GroupStatus, ImportStatus } from "@/lib/admin";
+import type { GroupStatus, ImportStatus, StageId, StageStatus } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
 type Tone = "brand" | "warn" | "danger" | "muted";
@@ -28,21 +28,42 @@ export const GROUP_STATUS: Record<GroupStatus, [string, Tone]> = {
   published: ["Đã nạp ảnh", "brand"],
   labelling: ["Đang gán nhãn", "warn"],
   label_failed: ["Gán nhãn lỗi", "danger"],
+  verify_failed: ["Chờ áp dụng, chưa kiểm chứng", "danger"],
   ready: ["Chờ áp dụng", "warn"],
   ready_unlabelled: ["Chờ áp dụng · chưa có nhãn", "danger"],
   released: ["Đã lên tìm kiếm", "brand"],
 };
 
-export const STEP_LABEL: Record<string, string> = {
-  queued: "Đang chờ",
+export const STAGE_TITLE: Record<StageId, string> = {
+  read: "Đọc file CSV",
   fetch: "Tải ảnh và đọc trang nguồn",
   ocr: "Đọc chữ trên ảnh",
-  match: "So khớp tên với sản phẩm có sẵn",
+  match: "So khớp tên sản phẩm",
   dedupe: "Khử ảnh gần trùng",
-  publish: "Nạp ảnh vào tìm kiếm",
-  label: "AI phân loại và bổ sung thông tin sản phẩm mới",
-  done: "Xong",
+  publish: "Nạp ảnh sản phẩm có sẵn",
+  enrich: "Làm giàu thông tin",
+  verify: "Kiểm chứng chất lượng",
+  graph: "Sinh đồ thị quan hệ",
+  publish_new: "Nạp ảnh sản phẩm mới",
 };
+
+export const STAGE_STATUS: Record<StageStatus, [string, Tone]> = {
+  pending: ["Chưa tới", "muted"],
+  running: ["Đang chạy", "brand"],
+  done: ["Đã xong", "brand"],
+  waiting: ["Chờ bạn", "warn"],
+  failed: ["Có lỗi", "danger"],
+  skipped: ["Bỏ qua", "muted"],
+};
+
+/** "9router:cx/gpt-6.2-sol" -> "Codex gpt-6.2-sol (qua 9router)". */
+export function modelName(model: string | null | undefined): string | null {
+  if (!model) return null;
+  const id = model.replace(/^9router:/, "");
+  const routed = /^(cx|ag)\//.exec(id);
+  if (routed) return `${routed[1] === "cx" ? "Codex" : "agy"} ${id.slice(3)}, qua 9router`;
+  return id.startsWith("agy:") ? `agy ${id.slice(4)}` : id;
+}
 
 export function StatusBadge({ label, tone, live }: { label: string; tone: Tone; live?: boolean }) {
   return (

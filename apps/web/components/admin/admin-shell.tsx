@@ -11,7 +11,10 @@ import { cn } from "@/lib/utils";
 const NAV: [string, string][] = [
   ["/admin", "Tổng quan"],
   ["/admin/entities", "Sản phẩm"],
+  ["/admin/review", "Duyệt"],
+  ["/admin/graph", "Đồ thị"],
   ["/admin/imports", "Nhập CSV"],
+  ["/admin/settings", "Cài đặt"],
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -22,21 +25,23 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       <header className="border-b bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <Link href="/" className="rounded text-lg font-bold tracking-tight text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-            V-Lookup
-          </Link>
-          <span className="rounded bg-brand-soft px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-brand">
-            Quản trị
-          </span>
-          <nav aria-label="Quản trị" className="order-last flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:flex-nowrap">
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/" className="rounded text-lg font-bold tracking-tight text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              V-Lookup
+            </Link>
+            <span className="rounded bg-brand-soft px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-brand">
+              Quản trị
+            </span>
+          </div>
+          <nav aria-label="Quản trị" className="order-last flex w-full gap-1 overflow-x-auto lg:order-none lg:w-auto lg:min-w-0">
             {NAV.map(([href, label]) => (
               <Link
                 key={href}
                 href={href}
                 aria-current={current(href) ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                  "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                   current(href) ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -45,18 +50,21 @@ export function AdminShell({ children }: { children: ReactNode }) {
             ))}
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              Về trang tìm kiếm
+              <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 3.5 5.5 8l4.5 4.5" />
+              </svg>
+              Tìm kiếm
             </Link>
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2.5">
             <ThemeToggle />
             <AccountBar />
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6 sm:py-5">{children}</main>
     </div>
   );
 }

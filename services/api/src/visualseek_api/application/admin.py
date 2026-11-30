@@ -6,10 +6,14 @@ What takes effect when:
     search keeps serving the released graph meanwhile;
   * hiding an image is immediate: its asset joins the identity review's blocked assets, which
     every Qdrant query and the visual re-ranking already exclude;
+  * approving an image only records that a person checked it shows the product;
+  * reviewing a product (``review``) approves and hides its images at once and saves
+    ``reviewed`` as a graph edit: the product leaves the "needs review" queue right away, and
+    its label counts as a human label from the next release;
   * an uploaded image is embedded (bge-m3 doc text + SigLIP2 image) and upserted at once.
 
-Files: <admin_dir>/changes.jsonl, images.jsonl, releases.jsonl (small, in git) and
-<admin_data_dir>/uploads.jsonl, uploads/, vectors/, release-logs/ (data).
+Files: <admin_dir>/changes.jsonl, images.jsonl, image_reviews.jsonl, releases.jsonl (small,
+in git) and <admin_data_dir>/uploads.jsonl, uploads/, vectors/, release-logs/ (data).
 """
 
 from __future__ import annotations
@@ -46,6 +50,10 @@ UPLOAD_PREFIX = "admin-uploads"
 UPLOAD_DOMAIN = "admin-upload"
 HISTORY_LIMIT = 50
 LOG_TAIL = 60
+# What a review may change in the label while it approves it.
+REVIEW_LABEL_FIELDS = ("category", "product_type")
+REVIEW_HIDE_REASON = "Loại khi duyệt ảnh"
+LIST_PREVIEWS = 6
 
 
 def _now() -> str:
@@ -85,6 +93,7 @@ class AdminStore:
         self.data_dir = data_dir
         self.changes_path = admin_dir / "changes.jsonl"
         self.images_path = admin_dir / "images.jsonl"
+        self.reviews_path = admin_dir / "image_reviews.jsonl"
         self.releases_path = admin_dir / "releases.jsonl"
         self.uploads_path = data_dir / "uploads.jsonl"
         self.uploads_dir = data_dir / "uploads"
@@ -131,9 +140,28 @@ class AdminStore:
         return {asset: row for asset, row in latest.items() if row["hidden"]}
 
     def append_image_event(self, row: dict) -> None:
+        self.append_image_events([row])
+
+    def append_image_events(self, rows: list[dict]) -> None:
+        with self.lock:
+            self._append(
+                self.images_path,
+                [{**row, "actor": self.actors.public(row.get("actor"))} for row in rows],
+            )
+
+    def approved_images(self) -> set[str]:
+        """Asset ids a person has checked as pictures of their product."""
+        approved: set[str] = set()
+        for row in self._read(self.reviews_path):
+            approved.update(row.get("approved") or ())
+            approved.difference_update(row.get("unapproved") or ())
+        return approved
+
+    def append_image_review(self, row: dict) -> None:
+        """One review action: {"at", "actor", "entity_id", "approved", "unapproved"}."""
         with self.lock:
             row = {**row, "actor": self.actors.public(row.get("actor"))}
-            self._append(self.images_path, [row])
+            self._append(self.reviews_path, [row])
 
     def named(self, row: dict) -> dict:
         """A log row for the admin pages, with the e-mail behind its actor alias."""
@@ -189,19 +217,22 @@ class AdminService:
         # Set by the application: swaps app.state.search after a release.
         self.on_reload = None
         from visualseek_api.application.imports import ImportService
+        from visualseek_api.application.search_settings import SearchSettingsStore
 
         self.imports = ImportService(self, settings)
+        self.search_settings = SearchSettingsStore(self.store.admin_dir, self.store.lock)
 
     # ---------------------------------------------------------------- service preparation
 
     def prepare(self, service) -> None:
-        """Lay uploads and hidden images over a freshly loaded search service."""
+        """Lay uploads, hidden images and runtime search settings over a loaded search service."""
         index = EntityIndex(service)
         service.admin_index = index
         uploads = self.store.uploads()
         if uploads:
             service.executor.submit(self._attach_uploads, service, uploads).result()
         self._apply_hidden(service)
+        self.search_settings.apply_saved(service)
 
     def _attach_uploads(self, service, uploads: dict[str, dict]) -> None:
         """Runs on the search thread: fusion rows and payloads are read there."""
@@ -309,7 +340,7 @@ class AdminService:
             "with_brand": sum(bool(index.brand_of(e)) for e in index.entities),
             "without_category": sum(e not in index.labels for e in index.entities),
             "needs_review": sum(
-                bool(index.labels.get(e, {}).get("needs_review")) for e in index.entities
+                _needs_review(index.labels.get(e), state.get(e)) for e in index.entities
             ),
             "images": len(service.image_paths),
             "hidden_images": len(self.store.hidden()),
@@ -347,7 +378,7 @@ class AdminService:
                 "images": len(images),
                 "hidden_images": sum(a in hidden for a in images),
                 "uploaded_images": sum(a in uploads for a in images),
-                "needs_review": bool(label.get("needs_review")),
+                "needs_review": _needs_review(label, state.get(entity_id)),
                 "imported": bool(label.get("imported")),
                 "pending": sorted(pending.get(entity_id, {})),
                 "thumb": next(
@@ -356,7 +387,93 @@ class AdminService:
             }
             if _matches(flt, row, label, entity_id in state):
                 items.append(row)
-        return {"total": len(items), "items": items[offset : offset + limit]}
+        page = items[offset : offset + limit]
+        approved = self.store.approved_images()
+        for row in page:
+            label = index.labels.get(row["id"]) or {}
+            visible = [a for a in index.images.get(row["id"], []) if a not in hidden]
+            row.update(
+                product_type=label.get("product_type"),
+                review_reasons=_review_reasons(label) if row["needs_review"] else [],
+                visible_images=len(visible),
+                approved_images=sum(a in approved for a in visible),
+                previews=visible[:LIST_PREVIEWS],
+            )
+        return {"total": len(items), "items": page}
+
+    def review_queue(self, service) -> dict:
+        """The products whose label waits for a person, in the order of the product list, and
+        how many are approved but wait for the next release."""
+        index: EntityIndex = service.admin_index
+        state, released = self._states()
+        pending = _pending(state, released, index)
+        return {
+            "items": [
+                {"id": e, "name": index.name(e)}
+                for e in index.order
+                if _needs_review(index.labels.get(e), state.get(e))
+            ],
+            "approved_waiting": sum(fields.get("reviewed") is True for fields in pending.values()),
+        }
+
+    def review(
+        self,
+        service,
+        entity_id: str,
+        user: AuthUser,
+        approve: list[str] = (),
+        unapprove: list[str] = (),
+        hide: list[str] = (),
+        show: list[str] = (),
+        label_reviewed: bool | None = None,
+        label_changes: dict | None = None,
+    ) -> dict:
+        """One review action on a product: its pictures (approve; hide the wrong ones) and its
+        label (``label_reviewed``, with an optional fix of category or product type). Calling
+        it with the opposite lists and the earlier label values undoes it. Everything is checked
+        before anything is written."""
+        index: EntityIndex = service.admin_index
+        entity_id = service.pipeline.review.canonical(entity_id)
+        if entity_id not in index.entities:
+            raise _not_found("Unknown entity.")
+        images = set(index.images.get(entity_id, ()))
+        asked = {*approve, *unapprove, *hide, *show}
+        if asked - images:
+            raise _bad("An image does not belong to this product.", code="foreign_image")
+        if set(approve) & set(hide):
+            raise _bad("An image cannot be approved and hidden at once.")
+        changes = dict(label_changes or {})
+        if unknown := sorted(set(changes) - set(REVIEW_LABEL_FIELDS)):
+            raise _bad(f"A review cannot change {', '.join(unknown)}.")
+        if label_reviewed is not None:
+            changes["reviewed"] = label_reviewed
+        if changes:  # first, as it is the part that can be refused
+            note = "duyệt" if label_reviewed else "hoàn tác duyệt"
+            self.edit(service, entity_id, changes, note, user)
+        self._set_hidden_many(service, hide, True, REVIEW_HIDE_REASON, user)
+        self._set_hidden_many(service, show, False, "", user)
+        hidden = self.store.hidden()
+        before = self.store.approved_images()
+        added = [a for a in dict.fromkeys(approve) if a not in hidden and a not in before]
+        dropped = [a for a in dict.fromkeys([*unapprove, *hide]) if a in before]
+        if added or dropped:
+            self.store.append_image_review(
+                {
+                    "at": _now(),
+                    "actor": _actor(user),
+                    "entity_id": entity_id,
+                    "approved": added,
+                    "unapproved": dropped,
+                }
+            )
+        logger.info(
+            "admin_review",
+            entity_id=entity_id,
+            approved=len(added),
+            hidden=len(hide),
+            label=label_reviewed,
+        )
+        return self.entity(service, entity_id)
 
     def entity(self, service, entity_id: str) -> dict:
         index: EntityIndex = service.admin_index
@@ -387,9 +504,17 @@ class AdminService:
             }
             for (rel, dst), meta in sorted(view.out.get(entity_id, {}).items())
         ]
+        approved = self.store.approved_images()
+        waiting = _needs_review(label, state.get(entity_id))
         return {
             "id": entity_id,
             "name": index.name(entity_id),
+            "review": {
+                "needed": waiting,
+                "reasons": _review_reasons(label) if label.get("needs_review") else [],
+                # approved, and the label becomes a human one at the next release
+                "waiting_release": bool(label.get("needs_review")) and not waiting,
+            },
             "members": [
                 {"id": m, "name": index.graph_entities[m]["name"]} for m in index.members(entity_id)
             ],
@@ -418,6 +543,7 @@ class AdminService:
                     "asset_id": asset_id,
                     "hidden": asset_id in hidden,
                     "hidden_reason": (hidden.get(asset_id) or {}).get("reason"),
+                    "approved": asset_id in approved and asset_id not in hidden,
                     "uploaded": asset_id in uploads,
                     "description": (service.details.get(asset_id) or {}).get("description"),
                     "page_url": (service.details.get(asset_id) or {}).get("page_url"),
@@ -566,9 +692,19 @@ class AdminService:
     def set_hidden(self, service, asset_id: str, hidden: bool, reason: str, user: AuthUser) -> dict:
         if asset_id not in service.image_paths:
             raise _not_found("Unknown image.")
-        currently = asset_id in self.store.hidden()
-        if currently != hidden:
-            self.store.append_image_event(
+        self._set_hidden_many(service, [asset_id], hidden, reason, user)
+        return {"asset_id": asset_id, "hidden": hidden}
+
+    def _set_hidden_many(
+        self, service, asset_ids: list[str], hidden: bool, reason: str, user: AuthUser
+    ) -> None:
+        """Hide or show images, logging only those whose state changes."""
+        current = self.store.hidden()
+        changed = [a for a in dict.fromkeys(asset_ids) if (a in current) != hidden]
+        if not changed:
+            return
+        self.store.append_image_events(
+            [
                 {
                     "at": _now(),
                     "actor": _actor(user),
@@ -576,10 +712,12 @@ class AdminService:
                     "hidden": hidden,
                     "reason": reason[:200],
                 }
-            )
-            self._apply_hidden(service)
-            logger.info("admin_image_hidden" if hidden else "admin_image_shown", asset_id=asset_id)
-        return {"asset_id": asset_id, "hidden": hidden}
+                for asset_id in changed
+            ]
+        )
+        self._apply_hidden(service)
+        event = "admin_image_hidden" if hidden else "admin_image_shown"
+        logger.info(event, assets=changed[:5], count=len(changed))
 
     def upload(self, service, entity_id: str, data: bytes, caption: str, user: AuthUser) -> dict:
         from PIL import Image, UnidentifiedImageError
@@ -1070,6 +1208,26 @@ def _pending(state: dict, released: dict, index: EntityIndex) -> dict:
         return index.live_fields(entity_id) if entity_id in index.entities else {}
 
     return pending_fields(state, released, live)
+
+
+def _needs_review(label: dict | None, drafts: dict | None) -> bool:
+    """Waiting for a person to check the label. A saved "reviewed" that only waits for the next
+    release already counts, so a reviewed product leaves the queue at once."""
+    return bool((label or {}).get("needs_review")) and (drafts or {}).get("reviewed") is not True
+
+
+def _review_reasons(label: dict) -> list[str]:
+    """Why the label asks for a person (codes the admin pages put into words)."""
+    reasons = []
+    if label.get("imported"):
+        reasons.append("imported")
+    if label.get("basis") == "knowledge":
+        reasons.append("knowledge")
+    if label.get("source") not in ("gemini", "human", None):
+        reasons.append("other_model")
+    if label.get("confidence") in ("low", "medium"):
+        reasons.append("low_confidence")
+    return reasons
 
 
 def _matches(flt: str, row: dict, label: dict, edited: bool) -> bool:

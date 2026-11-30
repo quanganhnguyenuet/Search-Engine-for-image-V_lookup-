@@ -138,6 +138,13 @@ def extract(
     cue = connectors.has_negation(text)
     if cue is not None:
         begin = _word_index(text, cue.end) + 1
+        if (
+            cue.text in ("chứ không", "chu khong")
+            and begin < len(keys)
+            and normalize(keys[begin]) == "phai"
+        ):
+            consumed[begin] = True
+            begin += 1
         end = len(keys)
         if cue.kind == "besides":
             end = next(

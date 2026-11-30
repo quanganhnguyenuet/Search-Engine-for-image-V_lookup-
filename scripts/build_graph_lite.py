@@ -453,10 +453,15 @@ def add_admin_entities(graph: dict, rows: list[dict]) -> list[str]:
         pack_brands = [
             s["text"] for s in (row.get("pack") or {}).get("snippets", ()) if s["kind"] == "brand"
         ]
+        # The edge names the model that proposed the brand; a row without one is from Gemini.
+        model = str(enrich.get("model") or "")
+        llm = "claude" if "claude" in model else "gemini"
+        if model and "gemini" not in model and llm == "gemini":
+            llm = "other"
         brand_id = brand_key = None
         source = None
         for origin, value in [
-            ("gemini", enrich.get("brand") or ""),
+            (llm, enrich.get("brand") or ""),
             *(("jsonld", b) for b in pack_brands),
         ]:
             key = normalize(value)
@@ -491,7 +496,7 @@ def add_admin_entities(graph: dict, rows: list[dict]) -> list[str]:
                     "rel": "MADE_BY",
                     "dst": brand_id,
                     "source": source,
-                    "confidence": 0.8 if source == "gemini" else 0.7,
+                    "confidence": 0.7 if source == "jsonld" else 0.8,
                     "reviewed": False,
                 }
             )

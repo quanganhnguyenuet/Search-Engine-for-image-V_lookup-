@@ -15,6 +15,7 @@ def load(name: str):
 
 judge = load("drug_judge_server")
 score = load("evaluate_drug")
+bench = load("bench_drug_vs_general")
 
 POOL = {"qid": "d01", "entities": [{"entity_id": "a"}, {"entity_id": "b"}]}
 
@@ -87,3 +88,47 @@ def test_the_report_scores_each_kind_its_own_way() -> None:
     assert (old["expected_product"]["hit@1"], new["expected_product"]["hit@1"]) == (0.0, 1.0)
     assert (old["no_answer"]["clean"], new["no_answer"]["clean"]) == (0.0, 1.0)
     assert report["new minus old"]["wrong_use"][0] == -0.5
+
+
+def test_bench_scores_keep_new_cards_as_lower_bound_and_separate_warned_wrong_use() -> None:
+    grades = {"a": "right", "b": "wrong_use", "c": "right"}
+
+    scored = bench.score_with_coverage(["a", "b", "unseen"], grades, cautioned={"b"})
+
+    assert scored["shown"] == 3.0 and scored["ungraded"] == 1.0
+    assert scored["right"] == 1.0
+    assert scored["precision"] == 1 / 3
+    assert scored["precision_judged"] == 0.5
+    assert scored["recall@10"] == 0.5
+    assert scored["recall_uncapped"] == 0.5
+    assert scored["wrong_use"] == 1 / 3
+    assert scored["wrong_use_unwarned"] == 0.0
+    assert bench.score_with_coverage(["b"], {"b": "wrong_use"})["recall@10"] is None
+
+    big_pool = {f"r{i}": "right" for i in range(15)}
+    capped = bench.score_with_coverage([f"r{i}" for i in range(8)], big_pool)
+    assert capped["recall@10"] == 0.8  # min(|Rel|=15, 10) == 10
+    assert capped["recall_uncapped"] == 8 / 15
+
+
+def test_bench_contamination_and_dedup_expose_non_medicine_and_duplicate_slots() -> None:
+    labels = {
+        "m1": {"category": "drug.oral"},
+        "s1": {"category": "drug.supplement"},
+        "v1": {"category": "drug.veterinary"},
+        "c1": {"category": "beauty.skincare"},
+    }
+    contam = bench.contamination_stats(["m1", "s1", "v1", "c1"], labels)
+    assert contam["medicine"] == 1.0
+    assert contam["supplement"] == 1.0
+    assert contam["veterinary"] == 1.0
+    assert contam["non_drug"] == 1.0
+    assert contam["medicine_share"] == 0.25
+    assert bench.contamination_stats([], labels)["medicine_share"] is None
+
+    hits = [{"entity_ids": ["m1"]}, {"entity_ids": ["m1"]}, {"entity_ids": ["s1"]}]
+    dedup = bench.dedup_stats(hits, lambda x: x)
+    assert dedup["image_slots"] == 3.0
+    assert dedup["unique_products"] == 2.0
+    assert dedup["duplicate_slots"] == 1.0
+

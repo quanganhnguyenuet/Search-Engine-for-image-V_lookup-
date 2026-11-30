@@ -118,3 +118,39 @@ def test_merge_groups_by_category_keeps_both_intents():
     ]
     out = merge_groups(groups, str, 2, {"moto.tyres", "fashion.bags"})
     assert [h.id for h in out] == ["a", "b", "d"]
+
+
+def test_domain_compounds_with_ngoai_and_tru_are_not_negations():
+    for non_negated in (
+        "thuốc bôi ngoài da",
+        "thuốc kem bôi ngoài da",
+        "kem gây tê ngoài da",
+        "thuốc dùng ngoài da",
+        "thuốc trị đi ngoài",
+        "bàn thờ đá ngoài trời",
+        "cáp điện ngoài trời",
+        "nâng cấp từ trong ra ngoài",
+        "hàng nước ngoài",
+        "thuoc boi ngoai da",
+        "hang ngoai nhap",
+        "thuoc ngoai",
+        "do ngoai that",
+        "thuốc trừ sâu cho cây",
+        "thuốc trừ nấm bệnh Ridomil",
+        "thuốc trừ cỏ",
+        "áo phao bù trừ",
+    ):
+        assert has_negation(non_negated) is None, non_negated
+
+
+def test_expanded_connectors_and_exclusions():
+    assert segments("vợt tennis với cả giày chạy bộ") == ["vợt tennis", "giày chạy bộ"]
+    assert segments("máy ảnh kèm theo ống kính") == ["máy ảnh", "ống kính"]
+    assert segments("tai nghe, thêm cả bàn phím cơ") == ["tai nghe", "bàn phím cơ"]
+    assert segments("cửa sổ song sắt") == ["cửa sổ song sắt"]
+    assert segments("loa nghe nhạc hay") == ["loa nghe nhạc hay"]
+    assert segments("thuốc này có tốt hay không") == ["thuốc này có tốt hay không"]
+    assert has_negation("trang sức PNJ không tính nhẫn").text == "không tính"
+    assert has_negation("phụ tùng Bosch bỏ qua bugi").text == "bỏ qua"
+    assert has_negation("do bosch khong tinh bugi").text == "khong tinh"
+    assert has_negation("lop schwalbe khac ngoai magic mary").text == "ngoai"

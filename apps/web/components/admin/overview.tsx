@@ -25,8 +25,8 @@ export function AdminOverview() {
         {
           label: "Cần duyệt nhãn",
           value: data.needs_review,
-          href: "/admin/entities?filter=needs_review",
-          hint: "Nhãn do AI gán, chưa có người kiểm",
+          href: "/admin/review",
+          hint: "Nhãn do AI gán, chưa có người kiểm. Bấm để duyệt",
           tone: data.needs_review ? "warn" : undefined,
         },
         { label: "Chưa có loại hàng", value: data.without_category, href: "/admin/entities?filter=no_category" },

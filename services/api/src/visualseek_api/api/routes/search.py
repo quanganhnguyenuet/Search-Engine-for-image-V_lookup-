@@ -2,13 +2,14 @@ import asyncio
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
 from visualseek_api.application.search import SearchService
 from visualseek_api.core.config import Settings, get_settings
 from visualseek_api.core.errors import ApplicationError
 from visualseek_api.schemas.search import (
+    ComposedSearchResponse,
     ImageSearchResponse,
     SimilarityRequest,
     SimilarityResponse,
@@ -115,6 +116,33 @@ async def read_upload(file: UploadFile, settings: Settings) -> tuple:
     except InvalidImage as error:
         raise ApplicationError(str(error), code="invalid_image", status_code=400) from error
     return image, (time.perf_counter() - tick) * 1000
+
+
+@router.post(
+    "/search/composed",
+    response_model=ComposedSearchResponse,
+    summary="Text + image to image search",
+)
+async def search_composed(
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    query: Annotated[str, Form(max_length=300)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict:
+    started = time.perf_counter()
+    service = image_ready(request)
+    words = query.strip()
+    if not words:
+        raise ApplicationError(
+            "Add words about the image, or search by the image alone.",
+            code="empty_query",
+            status_code=422,
+        )
+    image, decode_ms = await read_upload(file, settings)
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(service.executor, service.search_composed, image, words)
+    result["timings"]["decode"] = round(decode_ms, 2)
+    return image_response(service, result, started)
 
 
 @router.get(

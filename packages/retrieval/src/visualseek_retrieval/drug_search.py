@@ -105,6 +105,8 @@ def drug_cards(
             reason = "name"
         elif matched:
             reason = {"TREATS": "purpose", "HAS_INGREDIENT": "ingredient"}.get(relation, "relation")
+        elif result["trace"].get("without") and entity_id in targets:
+            reason = "without"
         else:
             reason = "content"
         asset_ids = [hit["asset_id"] for hit in hits]

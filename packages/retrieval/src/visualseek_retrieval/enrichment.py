@@ -53,6 +53,11 @@ PURPOSE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("bổ não", ("bổ não", "tuần hoàn não", "tăng cường trí nhớ", "hoạt huyết")),
     ("xương khớp", ("xương khớp", "loãng xương", "giãn cơ")),
     ("nhỏ mắt", ("nhỏ mắt", "khô mắt", "mỏi mắt", "viêm kết mạc")),
+    ("viêm họng", ("viêm họng", "đau họng", "rát họng", "viêm amidan")),
+    ("viêm phế quản", ("viêm phế quản", "nhiễm khuẩn đường hô hấp")),
+    ("cảm cúm", ("cảm cúm", "cảm lạnh", "sổ mũi", "nghẹt mũi")),
+    ("nấm da", ("nấm da", "hắc lào", "lang ben", "nấm móng", "kháng nấm")),
+    ("viêm da", ("viêm da", "viêm da cơ địa", "chàm", "eczema", "vảy nến")),
     ("trị mụn", ("trị mụn", "ngừa mụn", "giảm mụn")),
     ("dưỡng ẩm", ("dưỡng ẩm", "cấp ẩm", "dưỡng da", "phục hồi da")),
     ("chống nắng", ("chống nắng", "kem chống nắng")),
@@ -62,29 +67,36 @@ PURPOSE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 VEHICLE_MODELS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Honda Air Blade", ("air blade", "airblade")),
+    ("Honda Air Blade", ("air blade", "airblade", "ab 125", "ab 150", "ab 160")),
     ("Honda Vision", ("honda vision", "xe vision")),
-    ("Honda Winner", ("honda winner", "winner x")),
-    ("Honda Wave", ("honda wave", "wave alpha", "wave rsx")),
+    ("Honda Winner", ("honda winner", "winner x", "winner 150")),
+    ("Honda Wave", ("honda wave", "wave alpha", "wave rsx", "wave 110")),
     ("Honda SH", ("honda sh", "sh 125", "sh 150", "sh 350", "sh mode")),
     ("Honda Lead", ("honda lead", "xe lead")),
     ("Honda Vario", ("honda vario", "vario 125", "vario 150", "vario 160")),
     ("Honda Dream", ("honda dream", "super dream")),
     ("Honda Future", ("honda future", "future 125")),
-    ("Honda Civic", ("honda civic",)),
-    ("Honda CR-V", ("honda cr-v", "honda crv")),
+    ("Honda Civic", ("honda civic", "xe civic")),
+    ("Honda Accord", ("honda accord", "xe accord")),
+    ("Honda CR-V", ("honda cr-v", "honda crv", "xe crv", "xe cr-v")),
     ("Honda City", ("honda city",)),
-    ("Honda BR-V", ("honda br-v", "honda brv")),
+    ("Honda BR-V", ("honda br-v", "honda brv", "xe brv", "xe br-v")),
     ("Yamaha Exciter", ("exciter", "exciter 135", "exciter 150", "exciter 155")),
     ("Yamaha Sirius", ("yamaha sirius", "xe sirius")),
     ("Yamaha Grande", ("yamaha grande",)),
-    ("Yamaha NVX", ("yamaha nvx", "nvx 155")),
+    ("Yamaha NVX", ("yamaha nvx", "nvx 155", "xe nvx")),
+    ("Yamaha NMAX", ("yamaha nmax", "nmax 155")),
     ("Suzuki Raider", ("suzuki raider", "raider 150")),
     ("Suzuki Satria", ("suzuki satria", "satria f150")),
+    ("Suzuki Wagon R+", ("suzuki wagon r", "wagon r")),
     ("Ford EcoSport", ("ford ecosport", "ecosport")),
     ("Ford Ranger", ("ford ranger", "ranger wildtrak")),
     ("Ford Everest", ("ford everest",)),
     ("Ford Transit", ("ford transit",)),
+    ("Peugeot 3008", ("peugeot 3008",)),
+    ("Peugeot 5008", ("peugeot 5008",)),
+    ("BMW X1", ("bmw x1",)),
+    ("BMW X5", ("bmw x5",)),
     ("Toyota Vios", ("toyota vios", "xe vios")),
     ("Toyota Innova", ("toyota innova", "innova")),
     ("Toyota Fortuner", ("toyota fortuner", "fortuner")),
@@ -101,11 +113,16 @@ VEHICLE_MODELS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Kia Cerato", ("kia cerato", "kia k3")),
     ("Kia Sorento", ("kia sorento",)),
     ("Mazda 3", ("mazda 3", "mazda3")),
-    ("Mazda CX-5", ("mazda cx-5", "mazda cx5")),
+    ("Mazda CX-5", ("mazda cx-5", "mazda cx5", "cx-5", "cx5")),
     ("Mitsubishi Xpander", ("mitsubishi xpander", "xpander")),
     ("Mitsubishi Triton", ("mitsubishi triton",)),
     ("VinFast Fadil", ("vinfast fadil", "fadil")),
     ("VinFast VF8", ("vinfast vf8", "vf 8", "vf5", "vf9", "vfe34")),
+    ("Surron Light Bee", ("surron light bee", "surron")),
+    ("Shimano Ultegra", ("shimano ultegra",)),
+    ("Shimano Deore XT", ("shimano deore xt", "deore xt")),
+    ("Shimano 105", ("shimano 105",)),
+    ("iPhone", ("iphone",)),
 )
 
 KNOWN_INGREDIENTS: tuple[str, ...] = (
@@ -121,6 +138,7 @@ KNOWN_INGREDIENTS: tuple[str, ...] = (
     "ibuprofen",
     "meloxicam",
     "celecoxib",
+    "etoricoxib",
     "diclofenac",
     "aspirin",
     "morphin",
@@ -129,6 +147,9 @@ KNOWN_INGREDIENTS: tuple[str, ...] = (
     "ampicillin",
     "cefuroxim",
     "cefixim",
+    "cefpodoxim",
+    "cefotaxim",
+    "cefadroxil",
     "ceftriaxon",
     "cephalexin",
     "azithromycin",
@@ -136,6 +157,7 @@ KNOWN_INGREDIENTS: tuple[str, ...] = (
     "spiramycin",
     "metronidazol",
     "levofloxacin",
+    "ofloxacin",
     "ciprofloxacin",
     "doxycyclin",
     "clindamycin",
@@ -143,6 +165,7 @@ KNOWN_INGREDIENTS: tuple[str, ...] = (
     "amlodipin",
     "losartan",
     "valsartan",
+    "irbesartan",
     "telmisartan",
     "perindopril",
     "enalapril",
@@ -151,6 +174,7 @@ KNOWN_INGREDIENTS: tuple[str, ...] = (
     "metoprolol",
     "atenolol",
     "indapamid",
+    "hydrochlorothiazid",
     "furosemid",
     "spironolacton",
     "nifedipin",
@@ -195,46 +219,77 @@ KNOWN_INGREDIENTS: tuple[str, ...] = (
     "cinnarizin",
     "flunarizin",
     "betahistin",
+    "lidocain",
+    "menthol",
+    "terpin hydrat",
+    "fluoride",
+    "dha",
     "ginkgo biloba",
     "silymarin",
+    "atiso",
     "lactulose",
     "loperamid",
     "acarbose",
     "clopidogrel",
     "warfarin",
     "rivaroxaban",
+    "acid clavulanic",
+    "vitamin b1",
+    "vitamin b6",
+    "vitamin b12",
     "vitamin c",
     "vitamin d3",
     "vitamin e",
     "acid folic",
     "glucosamin",
     "collagen",
+    "hyaluronic acid",
     "retinol",
     "niacinamide",
 )
 
 PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Hà Nội", ("hà nội", "thủ đô hà nội", "hà thành")),
+    ("Sài Gòn", ("sài gòn", "tp hcm", "tphcm", "hồ chí minh")),
     ("Bến Tre", ("bến tre",)),
     ("Phú Quốc", ("phú quốc",)),
     ("Bát Tràng", ("bát tràng",)),
     ("Thái Nguyên", ("thái nguyên",)),
     ("Bắc Giang", ("bắc giang",)),
+    ("Bắc Ninh", ("bắc ninh", "kinh bắc")),
+    ("Phú Thọ", ("phú thọ",)),
     ("Tây Ninh", ("tây ninh",)),
-    ("Đà Lạt", ("đà lạt",)),
+    ("Đà Lạt", ("đà lạt", "lâm đồng")),
     ("Cà Mau", ("cà mau",)),
     ("An Giang", ("an giang", "châu đốc")),
     ("Sóc Trăng", ("sóc trăng",)),
     ("Đồng Tháp", ("đồng tháp",)),
     ("Cần Thơ", ("cần thơ",)),
+    ("Cần Giờ", ("cần giờ",)),
     ("Miền Tây", ("miền tây", "nam bộ")),
-    ("Huế", ("cố đô huế", "đặc sản huế", "xứ huế")),
+    ("Tây Bắc", ("tây bắc",)),
+    ("Điện Biên", ("điện biên",)),
+    ("Huế", ("cố đô huế", "đặc sản huế", "xứ huế", "bún bò huế", "mè xửng huế")),
     ("Hội An", ("hội an",)),
     ("Quảng Nam", ("quảng nam", "mỹ sơn")),
+    ("Quảng Ngãi", ("quảng ngãi", "lý sơn")),
+    ("Quảng Trị", ("quảng trị",)),
     ("Đà Nẵng", ("đà nẵng",)),
     ("Nha Trang", ("nha trang", "khánh hòa")),
     ("Phan Thiết", ("phan thiết", "bình thuận")),
-    ("Bình Định", ("bình định",)),
+    ("Bình Định", ("bình định", "quy nhơn")),
+    ("Bình Dương", ("bình dương",)),
+    ("Buôn Ma Thuột", ("buôn ma thuột", "đắk lắk", "ban mê")),
+    ("Gia Lai", ("gia lai", "pleiku")),
     ("Hà Giang", ("hà giang",)),
+    ("Cao Bằng", ("cao bằng",)),
+    ("Tuyên Quang", ("tuyên quang",)),
+    ("Lạng Sơn", ("lạng sơn",)),
+    ("Hải Phòng", ("hải phòng",)),
+    ("Quảng Ninh", ("quảng ninh", "hạ long")),
+    ("Ninh Bình", ("ninh bình",)),
+    ("Thanh Hóa", ("thanh hóa",)),
+    ("Nghệ An", ("nghệ an",)),
     ("Sapa", ("sapa", "sa pa", "lào cai")),
     ("Đông Hồ", ("đông hồ",)),
     ("Hàng Trống", ("hàng trống",)),
@@ -242,6 +297,10 @@ PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Đông Sơn", ("đông sơn",)),
     ("Phù Lãng", ("phù lãng",)),
     ("Sơn Đồng", ("sơn đồng",)),
+    ("Lái Thiêu", ("lái thiêu",)),
+    ("Phước Kiều", ("phước kiều",)),
+    ("Phú Vinh", ("phú vinh",)),
+    ("Thổ Hà", ("thổ hà",)),
 )
 
 MATERIAL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -306,24 +365,41 @@ MATERIAL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     ("inox", ("bằng inox", "inox 304", "inox 316", "thép không gỉ")),
     ("thép", ("bằng thép", "hợp kim thép", "thép hợp kim")),
-    ("nhôm", ("bằng nhôm", "hợp kim nhôm")),
+    ("nhôm", ("bằng nhôm", "hợp kim nhôm", "vỏ nhôm")),
+    ("gang", ("bằng gang", "đúc gang")),
+    ("carbon", ("bằng carbon", "sợi carbon", "khung carbon")),
     ("vàng", ("vàng 18k", "vàng 24k", "vàng 14k", "vàng 10k", "vàng 9999", "bằng vàng", "mạ vàng")),
     ("bạc", ("bạc 925", "bạc ta", "bằng bạc")),
     ("thủy tinh", ("bằng thủy tinh", "bằng thuỷ tinh", "pha lê")),
     ("da", ("bằng da", "dây da", "da bò", "da thật", "da cá sấu")),
     ("nhựa", ("bằng nhựa", "nhựa abs", "nhựa pp", "nhựa hdpe", "nhựa pvc")),
-    ("mây tre", ("mây tre", "bằng tre", "bằng mây", "bằng cói")),
+    ("cao su", ("bằng cao su", "cao su tự nhiên")),
+    ("silicone", ("bằng silicon", "bằng silicone", "silicon y tế")),
+    ("sơn mài", ("sơn mài", "khảm trai", "khảm xà cừ")),
+    ("mây tre", ("mây tre", "bằng tre", "bằng mây", "bằng cói", "lục bình")),
+    ("vải", ("bằng vải", "vải canvas", "vải bố", "bằng lụa", "bằng len", "bằng nhung")),
 )
 
 # Explicit query-time material phrase triggers ("bằng đồng", "đồ đồng", "bằng gỗ", "bằng đá"...).
 QUERY_MATERIAL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("đồng", ("bằng đồng", "đúc đồng", "đồ đồng", "đồng đỏ", "đồng thau")),
-    ("đá", ("bằng đá", "đá tự nhiên")),
-    ("gỗ", ("bằng gỗ", "gỗ mít", "gỗ hương", "gỗ sồi", "gỗ gụ")),
-    ("gốm sứ", ("bằng sứ", "bằng gốm", "gốm sứ", "men lam", "đất nung")),
-    ("inox", ("bằng inox", "inox")),
-    ("nhựa", ("bằng nhựa",)),
-    ("da", ("bằng da", "dây da", "da thật", "da bò")),
+    ("đá", ("bằng đá", "đá tự nhiên", "đá nguyên khối")),
+    ("gỗ", ("bằng gỗ", "gỗ mít", "gỗ hương", "gỗ sồi", "gỗ gụ", "gỗ trắc")),
+    ("gốm sứ", ("bằng sứ", "bằng gốm", "gốm sứ", "men lam", "men rạn", "đất nung")),
+    ("inox", ("bằng inox", "inox 304", "thép không gỉ", "inox")),
+    ("thép", ("bằng thép", "thép hợp kim", "hợp kim thép")),
+    ("nhôm", ("bằng nhôm", "hợp kim nhôm", "vỏ nhôm")),
+    ("gang", ("bằng gang", "đúc gang")),
+    ("carbon", ("bằng carbon", "sợi carbon", "khung carbon")),
+    ("thủy tinh", ("bằng thủy tinh", "bằng thuỷ tinh", "bằng pha lê", "pha lê")),
+    ("vàng", ("bằng vàng", "vàng 18k", "vàng 24k", "vàng 9999")),
+    ("bạc", ("bằng bạc", "bạc 925", "bạc ta")),
+    ("nhựa", ("bằng nhựa", "nhựa abs", "nhựa pp")),
+    ("cao su", ("bằng cao su",)),
+    ("silicone", ("bằng silicon", "bằng silicone")),
+    ("da", ("bằng da", "dây da", "da thật", "da bò", "da cá sấu")),
+    ("mây tre", ("bằng mây tre", "mây tre đan", "bằng tre", "bằng mây", "bằng cói")),
+    ("sơn mài", ("sơn mài",)),
 )
 
 
@@ -401,15 +477,22 @@ MATERIAL_ALIASES: dict[str, str] = {
     "đất nung": "gốm sứ",
     "sành": "gốm sứ",
     "thép không gỉ": "inox",
+    "thép hợp kim": "thép",
+    "hợp kim thép": "thép",
+    "hợp kim nhôm": "nhôm",
+    "sợi carbon": "carbon",
+    "silicon": "silicone",
     "pha lê": "thủy tinh",
     "thuỷ tinh": "thủy tinh",
     "mây": "mây tre",
     "tre": "mây tre",
     "cói": "mây tre",
+    "lục bình": "mây tre",
     "đồng thau": "đồng",
     "đồng đỏ": "đồng",
     "da thật": "da",
     "da bò": "da",
+    "da cá sấu": "da",
 }
 
 
@@ -439,18 +522,124 @@ def purpose_buckets(labels: list[str]) -> list[str]:
     return out
 
 
+INGREDIENT_SPELLING_ALIASES: dict[str, str] = {
+    "amoxicilin": "amoxicillin",
+    "ampicilin": "ampicillin",
+    "spyramycin": "spiramycin",
+    "cinarizin": "cinnarizin",
+    "aciclovir": "acyclovir",
+    "cefotaxime": "cefotaxim",
+    "cefpodoxime": "cefpodoxim",
+    "cefuroxime": "cefuroxim",
+    "hydrochlorothiazid": "hydrochlorothiazide",
+    "acetaminophen": "paracetamol",
+    "thit lon": "thit heo",
+}
+
+INORGANIC_BASES = frozenset(
+    {
+        "natri",
+        "kali",
+        "calci",
+        "canxi",
+        "magnesi",
+        "nhom",
+        "sat",
+        "kem",
+        "dong",
+        "bac",
+        "sodium",
+        "potassium",
+        "calcium",
+        "magnesium",
+        "stannous",
+        "selenium",
+        "cetylpyridinium",
+        "povidone",
+    }
+)
+
+PLACE_ALIASES: dict[str, tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = {
+    "place:sai-gon": (
+        (("tp", "hcm"), ("tp", "hcm")),
+        (("tphcm",), ("tphcm",)),
+        (("ho", "chi", "minh"), ("hồ", "chí", "minh")),
+        (("thanh", "pho", "ho", "chi", "minh"), ("thành", "phố", "hồ", "chí", "minh")),
+    ),
+    "place:sapa": ((("sa", "pa"), ("sa", "pa")),),
+    "place:sa-pa": ((("sapa",), ("sapa",)),),
+    "place:buon-ma-thuot": (
+        (("dak", "lak"), ("đắk", "lắk")),
+        (("ban", "me"), ("ban", "mê")),
+    ),
+}
+
+ENTITY_HEAD_STOP = frozenset(
+    {
+        "thuoc",
+        "vien",
+        "kem",
+        "gel",
+        "siro",
+        "dung",
+        "dich",
+        "bot",
+        "goi",
+        "ong",
+        "chai",
+        "lo",
+        "hop",
+        "may",
+        "bo",
+        "cay",
+        "con",
+        "banh",
+        "mon",
+        "do",
+        "san",
+        "pham",
+        "hang",
+        "chinh",
+        "thay",
+        "chua",
+        "giam",
+        "tang",
+        "chong",
+        "phong",
+        "dieu",
+        "genuine",
+        "pro",
+        "max",
+        "mini",
+        "plus",
+        "ultra",
+        "super",
+    }
+)
+
+
 def normalize_ingredient(raw: str) -> str:
     return _normalize_ingredient(raw)
 
 
 def _normalize_ingredient(raw: str) -> str:
     folded = normalize(raw).strip()
-    # Strip pharmaceutical salt suffixes so "Metformin Hydrochloride" and "Metformin" share one node.
+    folded = INGREDIENT_SPELLING_ALIASES.get(folded, folded)
+    # Strip pharmaceutical salt/ester suffixes so "Metformin Hydrochloride", "Losartan Kali"
+    # and "Fexofenadin hydrochlorid" share one node with their active base molecule.
     for salt in (
+        " dihydrochloride",
+        " dihydrochlorid",
+        " dihydroclorid",
         " hydrochloride",
+        " hydrochlorid",
+        " hydroclorid",
+        " clorhidrat",
         " hcl",
         " potassium",
+        " kali",
         " sodium",
+        " natri",
         " maleate",
         " maleat",
         " tartrate",
@@ -465,25 +654,56 @@ def _normalize_ingredient(raw: str) -> str:
         " citrat",
         " acetate",
         " acetat",
+        " axetat",
         " fumarate",
         " fumarat",
         " succinate",
         " succinat",
         " phosphate",
         " phosphat",
+        " propionat",
+        " propionate",
+        " dipropionat",
+        " dipropionate",
+        " valerat",
+        " valerate",
+        " benzoat",
+        " benzoate",
+        " axetil",
+        " axetyl",
+        " acetonid",
+        " acetonide",
+        " epolamin",
+        " epolamine",
+        " arginin",
+        " clorid",
+        " nitrat",
         " calcium",
+        " calci",
+        " canxi",
         " magnesium",
+        " magnesi",
         " dihydrate",
+        " dihydrat",
         " monohydrate",
+        " monohydrat",
         " trihydrate",
+        " trihydrat",
+        " hemihydrate",
+        " hemihydrat",
+        " extract",
     ):
         if folded.endswith(salt) and len(folded) > len(salt) + 3:
-            folded = folded[: -len(salt)].strip()
-            break
+            base = folded[: -len(salt)].strip()
+            if base not in INORGANIC_BASES and len(base) >= 4:
+                folded = base
+                break
+    folded = INGREDIENT_SPELLING_ALIASES.get(folded, folded)
     for suffix in ("ine", "ole", "one", "ate"):
         if folded.endswith(suffix) and len(folded) > 6 and not folded.endswith("clone"):
             folded = folded[:-1]
             break
+    folded = INGREDIENT_SPELLING_ALIASES.get(folded, folded)
     return folded.capitalize()
 
 
@@ -554,6 +774,10 @@ class RelationIndex:
     form_factors: dict[str, str] = field(default_factory=dict)
     audiences: dict[str, str] = field(default_factory=dict)
     ingredient_lookup: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
+    ingredient_nodes: dict[tuple[str, ...], list[str]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    entity_head_lookup: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
     model_lookup: dict[str, str] = field(default_factory=dict)
     # Folded words of a Vietnamese place -> (node id, its accented words), for place queries.
     place_forms: dict[tuple[str, ...], tuple[str, tuple[str, ...]]] = field(default_factory=dict)
@@ -595,6 +819,9 @@ class RelationIndex:
             folded = normalize(label)
             if entity_id not in self.ingredient_lookup[folded]:
                 self.ingredient_lookup[folded].append(entity_id)
+            words = tuple(folded.split())
+            if words and node_id not in self.ingredient_nodes[words]:
+                self.ingredient_nodes[words].append(node_id)
         elif rel == "FITS":
             self.model_lookup.setdefault(normalize(label), node_id)
 
@@ -621,6 +848,15 @@ class RelationIndex:
             table = node_tables.get(rel) or {}
             raw_id = dst.removeprefix("category:") if rel == "IS_A" else dst
             label = edge.get("label") or table.get(raw_id) or table.get(dst) or raw_id
+            reviewed_flag = edge_reviewed(edge, cat_entities.get(eid))
+            if rel == "HAS_INGREDIENT" and not reviewed_flag and len(normalize(label)) >= 4:
+                canon_ing = _normalize_ingredient(label)
+                if canon_ing and (canon_dst := slug_id("ingredient", canon_ing)):
+                    # The canonical form has no marks. Where it only differs by them, keep the
+                    # label as written: "trứng" is not "Trung", and the pages show it.
+                    if normalize(canon_ing) == normalize(label):
+                        canon_ing = label
+                    dst, label = canon_dst, canon_ing
             idx.add_edge(
                 rel,
                 eid,
@@ -628,12 +864,26 @@ class RelationIndex:
                 label,
                 source=edge.get("source") or "graph",
                 confidence=edge.get("confidence"),
-                reviewed=edge_reviewed(edge, cat_entities.get(eid)),
+                reviewed=reviewed_flag,
             )
 
         if not cat_entities:
             idx.index_places()
+            idx.index_ingredient_aliases()
             return idx
+
+        brand_words = {
+            word
+            for brand in (graph.get("brands") or ())
+            for name in (brand.get("name") or "", *brand.get("aliases", ()))
+            for word in normalize(name).split()
+        }
+        type_words = {
+            word
+            for info in cat_entities.values()
+            for word in normalize(info.get("product_type") or "").split()
+        }
+        head_candidates: dict[str, list[str]] = defaultdict(list)
 
         # 2. Entity-level enriched fields + fallback inference from name & product_type
         for entity in graph.get("entities") or ():
@@ -647,6 +897,24 @@ class RelationIndex:
             ptype_surf = surface(info.get("product_type") or "")
             combined_surf = f"{name_surf} ; {ptype_surf}"
             combined_folded = normalize(combined_surf)
+
+            core_words = normalize(entity.get("core") or entity.get("name") or "").split()
+            ptype_folded = set(normalize(ptype_surf).split())
+            pos = 0
+            while pos < len(core_words) and core_words[pos] in ptype_folded:
+                pos += 1
+            if pos < len(core_words):
+                head_w = core_words[pos]
+                if (
+                    len(head_w) >= 4
+                    and any(c.isalpha() for c in head_w)
+                    and not head_w.isdigit()
+                    and head_w not in ENTITY_HEAD_STOP
+                    and head_w not in brand_words
+                    and head_w not in type_words
+                    and eid not in head_candidates[head_w]
+                ):
+                    head_candidates[head_w].append(eid)
 
             # TREATS
             treats = list(info.get("treats") or ())
@@ -713,8 +981,32 @@ class RelationIndex:
             if info.get("target_audience"):
                 idx.audiences.setdefault(eid, info["target_audience"])
 
+        for head_w, eids in head_candidates.items():
+            if len(eids) <= 3:
+                idx.entity_head_lookup[head_w] = eids
+
         idx.index_places()
+        idx.index_ingredient_aliases()
         return idx
+
+    def index_ingredient_aliases(self) -> None:
+        """Register spelling synonyms and trailing-e variants onto canonical ingredient nodes."""
+        for alias, target in INGREDIENT_SPELLING_ALIASES.items():
+            target_words = tuple(target.split())
+            alias_words = tuple(alias.split())
+            if target_words in self.ingredient_nodes:
+                for nid in self.ingredient_nodes[target_words]:
+                    if nid not in self.ingredient_nodes[alias_words]:
+                        self.ingredient_nodes[alias_words].append(nid)
+                for eid in self.ingredient_lookup.get(target, ()):
+                    if eid not in self.ingredient_lookup[alias]:
+                        self.ingredient_lookup[alias].append(eid)
+        for words, nids in list(self.ingredient_nodes.items()):
+            if len(words) == 1 and len(words[0]) >= 5 and not words[0].endswith("e"):
+                with_e = (words[0] + "e",)
+                for nid in nids:
+                    if nid not in self.ingredient_nodes[with_e]:
+                        self.ingredient_nodes[with_e].append(nid)
 
     def index_places(self) -> None:
         """The Vietnamese places that have at least one entity, keyed by their folded words. A
@@ -731,6 +1023,8 @@ class RelationIndex:
             folded = tuple(normalize(label).split())
             if folded:
                 forms[folded][node_id] = tuple(surface(label).split())
+            for alias_folded, alias_surf in PLACE_ALIASES.get(node_id, ()):
+                forms[alias_folded][node_id] = alias_surf
         self.place_forms = {
             folded: next(iter(ids.items())) for folded, ids in forms.items() if len(ids) == 1
         }
@@ -757,6 +1051,53 @@ class RelationIndex:
         rest = " ".join(word for i, word in enumerate(words) if not covered[i])
         return node_ids, rest
 
+    def resolve_ingredients_from_query(self, query: str) -> tuple[list[str], str]:
+        """Ingredient nodes named in a query (longest span first) and the remaining words."""
+        words = surface(query).split()
+        folded_words = [normalize(w) for w in words]
+        longest = max((len(folded) for folded in self.ingredient_nodes), default=0)
+        covered = [False] * len(words)
+        found: list[tuple[int, str]] = []
+        for size in range(min(longest, len(words)), 0, -1):
+            for start in range(len(words) - size + 1):
+                if any(covered[start : start + size]):
+                    continue
+                window = words[start : start + size]
+                key = tuple(folded_words[start : start + size])
+                if not key or any(not w for w in key):
+                    continue
+                nids = self.ingredient_nodes.get(key)
+                if not nids:
+                    continue
+                valid_nids = []
+                for nid in nids:
+                    if not self.by_node.get(("HAS_INGREDIENT", nid)):
+                        continue
+                    label_words = surface(self.nodes[nid]["label"]).split()
+                    # Check Vietnamese diacritic agreement ("dưỡng" != "đường", "sữa" != "sứa")
+                    # when the matched span has the same word count as a Vietnamese label.
+                    label_has_marks = surface(self.nodes[nid]["label"]) != normalize(
+                        self.nodes[nid]["label"]
+                    )
+                    if len(label_words) == size and (label_has_marks or len(key[0]) <= 3):
+                        strict = label_has_marks and (
+                            any(w != normalize(w) for w in window)
+                            or (size == 1 and len(key[0]) <= 3)
+                        )
+                        if not all(
+                            token_matches(w, t, strict=strict)
+                            for w, t in zip(window, label_words, strict=True)
+                        ):
+                            continue
+                    valid_nids.append(nid)
+                if valid_nids:
+                    covered[start : start + size] = [True] * size
+                    for nid in valid_nids:
+                        found.append((start, nid))
+        node_ids = list(dict.fromkeys(nid for _, nid in sorted(found)))
+        rest = " ".join(word for i, word in enumerate(words) if not covered[i])
+        return node_ids, rest
+
     def values_of(self, rel: str, entity_ids: list[str]) -> list[str]:
         out: list[str] = []
         for eid in entity_ids:
@@ -773,27 +1114,98 @@ class RelationIndex:
                     out.append(eid)
         return out
 
-    def resolve_origins_from_query(self, query: str) -> list[str]:
-        """Resolve origin entities when S1 missed an ingredient-named drug ('... với Famotidin')."""
+    def _marks_agree(self, query: str, ingredient: str) -> bool:
+        """Whether a query written with marks spells this ingredient (given folded) as its
+        label does: "miền Trung" does not name "trứng". Labels without marks accept any."""
+        key = tuple(ingredient.split())
+        labels = [
+            surface(self.nodes[node_id]["label"]).split()
+            for node_id in self.ingredient_nodes.get(key, ())
+        ]
+        marked = [
+            words
+            for words in labels
+            if len(words) == len(key) and " ".join(words) != normalize(" ".join(words))
+        ]
+        if not marked:
+            return True
+        typed = surface(query).split()
+        return any(
+            all(
+                token_matches(word, wanted, strict=True)
+                for word, wanted in zip(typed[start : start + len(key)], words, strict=True)
+            )
+            for words in marked
+            for start in range(len(typed) - len(key) + 1)
+        )
+
+    def resolve_origins_from_query(
+        self, query: str, rel: str | None = None, cue: str = ""
+    ) -> list[str]:
+        """Resolve origin entities when S1 missed an ingredient-named drug ('... với Famotidin')
+        or a shortened trade name ('... với Telfast')."""
         folded = normalize(query)
+        if cue:
+            folded = re.sub(r"\b" + re.escape(normalize(cue)) + r"\b", " ", folded)
+        accented = surface(query) != normalize(query)
         out: list[str] = []
         for ing_folded, eids in self.ingredient_lookup.items():
-            if re.search(r"\b" + re.escape(ing_folded) + r"e?\b", folded):
+            if len(ing_folded) >= 4 and re.search(r"\b" + re.escape(ing_folded) + r"e?\b", folded):
+                if accented and not self._marks_agree(query, ing_folded):
+                    continue
                 for eid in eids:
-                    if eid not in out:
+                    if (rel is None or self.by_entity.get((rel, eid))) and eid not in out:
                         out.append(eid)
+        if out:
+            return out
+        cue_stop = {
+            "cung", "chung", "giong", "tuong", "thay", "the", "doi", "sang", "voi", "nhu",
+            "cho", "cua", "khac", "ngoai", "tru", "loai", "benh", "hoat", "chat", "thanh",
+            "phan", "duoc", "nguyen", "lieu", "vung", "xuat", "nguon", "goc",
+        }
+        for token in folded.split():
+            if token in cue_stop:
+                continue
+            for eid in self.entity_head_lookup.get(token, ()):
+                if (rel is None or self.by_entity.get((rel, eid))) and eid not in out:
+                    out.append(eid)
         return out
 
-    def resolve_fits_from_query(self, query: str) -> tuple[list[str], list[str]]:
-        """Return (model_node_ids, fitting_entity_ids) when a query asks for parts fitting a model."""
+    def resolve_fits_with_rest(self, query: str) -> tuple[list[str], list[str], str]:
+        """Return (model_node_ids, fitting_entity_ids, rest_of_query_without_model)."""
         surf = surface(query)
         folded = normalize(query)
-        models = _match_rules(f"{surf} ; {folded}", VEHICLE_MODELS, limit=2)
-        node_ids = [
-            nid
-            for m in models
-            if (nid := slug_id("model", m)) and self.by_node.get(("FITS", nid))
-        ]
+        rest_surf = surf
+        node_ids: list[str] = []
+        for canonical_model, triggers in VEHICLE_MODELS:
+            nid = slug_id("model", canonical_model)
+            if not (nid and self.by_node.get(("FITS", nid))):
+                continue
+            matched_trig = None
+            for trig in sorted(triggers, key=len, reverse=True):
+                if re.search(r"\b" + re.escape(trig) + r"\b", surf):
+                    matched_trig = (trig, False)
+                    break
+                if re.search(r"\b" + re.escape(normalize(trig)) + r"\b", folded):
+                    matched_trig = (normalize(trig), True)
+                    break
+            if matched_trig is not None:
+                if nid not in node_ids:
+                    node_ids.append(nid)
+                trig_text, is_folded = matched_trig
+                if not is_folded:
+                    rest_surf = re.sub(r"\b" + re.escape(trig_text) + r"\b", " ", rest_surf)
+                else:
+                    trig_parts = trig_text.split()
+                    s_words = rest_surf.split()
+                    f_words = [normalize(w) for w in s_words]
+                    keep = [True] * len(s_words)
+                    for i in range(len(f_words) - len(trig_parts) + 1):
+                        if f_words[i : i + len(trig_parts)] == trig_parts:
+                            keep[i : i + len(trig_parts)] = [False] * len(trig_parts)
+                    rest_surf = " ".join(w for w, k in zip(s_words, keep, strict=True) if k)
+                if len(node_ids) >= 2:
+                    break
         if not node_ids:
             for model_folded in sorted(self.model_lookup, key=len, reverse=True):
                 if len(model_folded) >= 3 and re.search(
@@ -802,5 +1214,18 @@ class RelationIndex:
                     nid = self.model_lookup[model_folded]
                     if self.by_node.get(("FITS", nid)) and nid not in node_ids:
                         node_ids.append(nid)
+                        m_parts = model_folded.split()
+                        s_words = rest_surf.split()
+                        f_words = [normalize(w) for w in s_words]
+                        keep = [True] * len(s_words)
+                        for i in range(len(f_words) - len(m_parts) + 1):
+                            if f_words[i : i + len(m_parts)] == m_parts:
+                                keep[i : i + len(m_parts)] = [False] * len(m_parts)
+                        rest_surf = " ".join(w for w, k in zip(s_words, keep, strict=True) if k)
                         break
-        return node_ids, self.entities_of("FITS", node_ids)
+        return node_ids, self.entities_of("FITS", node_ids), " ".join(rest_surf.split())
+
+    def resolve_fits_from_query(self, query: str) -> tuple[list[str], list[str]]:
+        """Return (model_node_ids, fitting_entity_ids) when a query asks for compatible parts."""
+        node_ids, entities, _ = self.resolve_fits_with_rest(query)
+        return node_ids, entities

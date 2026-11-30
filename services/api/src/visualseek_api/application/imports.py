@@ -3,7 +3,8 @@
 An import is a CSV of approved images (entity name, image URL, optionally the dataset entity id,
 the source page URL and its title). A background job reconciles each import until nothing is
 left to do; every step is idempotent, so a restart, an admin decision or a release just runs the
-job again:
+job again. One import runs at a time, as a pipeline (import_runner.py): an image or a product
+moves to its next step as soon as it is ready, so several steps run at once. The steps:
 
   1. fetch   download every image (public IPs only, per-host spacing) and read its source page
              like the corpus was read (visualseek_retrieval.page_context);
@@ -14,9 +15,14 @@ job again:
   4. match   csv_import.EntityMatcher: existing entities get the images at once, near names
              wait for an admin to pick the entity or say "new", new names go to step 5;
   5. label   new entity: evidence pack -> classify (taxonomy) and enrich (relations) with the
-             agy / Gemini prompts of scripts/graph_classify.py and graph_enrich.py, registered in
-             graph/admin/new_entities.jsonl. The next release adds it to the graph; then its
-             images are embedded and upserted like an upload.
+             prompts of scripts/graph_classify.py and graph_enrich.py (through 9router: a Codex
+             model), then verify: a second model (Antigravity) judges every value
+             (visualseek_retrieval.verification) and only confirmed relations are kept. The
+             result is registered in graph/admin/new_entities.jsonl with the review. The next
+             release adds it to the graph; then its images are embedded and upserted like an
+             upload.
+
+import_progress.py counts how far each of these stages is for the /admin pages.
 
 Files: <admin_data_dir>/imports/<id>/import.json (state), source.csv, images/, items/ (one JSON
 per kept image: page summary, OCR) and <admin_data_dir>/pages/ (parsed page cache).
@@ -31,6 +37,7 @@ import json
 import secrets
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,8 +47,12 @@ from urllib.parse import urlsplit
 import numpy as np
 import structlog
 
+from visualseek_api.application import import_progress
+from visualseek_api.application.import_runner import ImportRun
+from visualseek_api.application.llm_router import RouterClient, RouterError
 from visualseek_api.core.config import Settings
 from visualseek_api.core.errors import ApplicationError
+from visualseek_retrieval import verification
 
 logger = structlog.get_logger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[5]
@@ -51,19 +62,42 @@ MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_BYTES = 15_000_000
 MIN_IMAGE_SIDE = 32
 KEEP_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
-FETCH_WORKERS = 6
 HOST_INTERVAL = 1.0
-LABEL_BATCH = 5
 LABEL_RETRIES = 3
 OCR_MAX_SIDE, OCR_MAX_TEXT = 960, 80  # scripts/backfill_ocr.py
 # scripts/find_near_duplicates.py defaults
 NEAR_MAX_HAMMING, NEAR_MAX_MAE, NEAR_MAX_ASPECT, NEAR_MAX_P99 = 6, 8.0, 0.03, 16.0
 ISSUES_LIMIT = 500
 THUMBS = 6
+EVENT_LIMIT = 300
+# Group statuses of a new product that the next release adds to the graph.
+WAITING_RELEASE = ("ready", "ready_unlabelled", "verify_failed")
+# Stages whose running time is kept ("read", "match" and "graph" are instant). Several run at once.
+TIMED_STAGES = ("fetch", "ocr", "dedupe", "publish", "enrich", "verify", "publish_new")
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _model_label(model: str | None) -> str:
+    """A model id as the run log names it: "9router:cx/gpt-x" -> "Codex gpt-x"."""
+    name = (model or "LLM").removeprefix("9router:")
+    for prefix, label in (("cx/", "Codex "), ("ag/", "agy ")):
+        if name.startswith(prefix):
+            return label + name.removeprefix(prefix)
+    return name
+
+
+def _clock_off(entry: dict, now: float) -> None:
+    since = entry.pop("since", None)
+    if since:
+        entry["seconds"] = round(entry.get("seconds", 0.0) + now - since, 1)
+
+
+def _stop_clocks(state: dict, now: float) -> None:
+    for entry in [*(state.get("timeline") or {}).values(), state.get("clock") or {}]:
+        _clock_off(entry, now)
 
 
 def _bad(message: str, code: str = "invalid_import") -> ApplicationError:
@@ -79,12 +113,18 @@ def _load_script(name: str):
 
 class Labeller:
     """Classify + enrich new entities with the corpus prompts (scripts/graph_classify.py and
-    scripts/graph_enrich.py), through the agy CLI or the Gemini API."""
+    scripts/graph_enrich.py), and check the result with a second model.
+
+    Engine "router": through 9router, a Codex model labels and an Antigravity model verifies
+    (visualseek_retrieval.verification). Engines "agy" (local CLI) and "api" (Gemini) label
+    without a second check."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._modules = None
         self._engines: dict[str, object] = {}
+        self._router: RouterClient | None = None
+        self._loading = threading.RLock()  # several batches label at once
 
     def available(self) -> str | None:
         """None when labelling can run, else why not (shown to the admin)."""
@@ -93,18 +133,69 @@ class Labeller:
             return "Gán nhãn tự động đang tắt (ADMIN_LLM_ENGINE=off)."
         if engine == "agy" and not Path(self.settings.admin_agy_path).exists():
             return f"Không thấy agy tại {self.settings.admin_agy_path}."
+        if engine == "router" and not self.settings.nine_router_api.get_secret_value():
+            return (
+                "Chưa có NINE_ROUTER_API trong .env (tạo key trong dashboard 9router rồi "
+                "khởi động lại API)."
+            )
         return None
 
+    @property
+    def verifies(self) -> bool:
+        """A second model checks every label before its relations may enter the graph."""
+        return self.settings.admin_llm_engine == "router"
+
+    def models(self) -> dict:
+        settings = self.settings
+        engine = settings.admin_llm_engine
+        enrich = {
+            "router": settings.admin_router_enrich_model,
+            "agy": f"agy:{settings.admin_agy_enrich_model}",
+            "api": "Gemini API",
+            "off": None,
+        }[engine]
+        verify = settings.admin_router_verify_model if engine == "router" else None
+        return {"engine": engine, "enrich": enrich, "verify": verify}
+
+    def _client(self) -> RouterClient:
+        with self._loading:
+            if self._router is None:
+                self._router = RouterClient(
+                    self.settings.nine_router_url,
+                    self.settings.nine_router_api.get_secret_value(),
+                    self.settings.admin_router_timeout,
+                )
+            return self._router
+
+    def _router_call(self, module, system: str, schema: dict):
+        """A call(user) -> (text, usage) like the engines of the labelling scripts."""
+        model = self.settings.admin_router_enrich_model
+        effort = self.settings.admin_router_enrich_effort
+
+        def call(user: str) -> tuple[str, dict]:
+            try:
+                return self._client().chat(model, system, user, schema, effort)
+            except RouterError as error:
+                raise module.EngineError(str(error), error.retry) from error
+
+        return call, f"9router:{model}"
+
     def _mods(self):
-        if self._modules is None:
-            self._modules = (_load_script("graph_classify"), _load_script("graph_enrich"))
-        return self._modules
+        with self._loading:
+            if self._modules is None:
+                self._modules = (_load_script("graph_classify"), _load_script("graph_enrich"))
+            return self._modules
 
     def _engine(self, kind: str):
-        if kind in self._engines:
+        with self._loading:
+            if kind not in self._engines:
+                self._engines[kind] = self._build_engine(kind)
             return self._engines[kind]
+
+    def _build_engine(self, kind: str):
         classify, enrich = self._mods()
         settings = self.settings
+        router = settings.admin_llm_engine == "router"
         agy = settings.admin_llm_engine == "agy"
         model = (
             settings.admin_agy_classify_model
@@ -118,24 +209,97 @@ class Labeller:
             thinking_budget=0,
         )
         if kind == "classify":
-            taxonomy = json.loads(TAXONOMY.read_text(encoding="utf-8"))
-            ids, text = classify.taxonomy_prompt(taxonomy)
+            ids, text = self._taxonomy()
             system = classify.SYSTEM + classify.BATCH_NOTE + text
-            if agy:
+            if router:
+                call, name = self._router_call(classify, system, classify.agy_schema(ids))
+            elif agy:
                 call, name = classify.agy_engine(args, system, ids), f"agy:{model}"
             else:
                 classify.load_env()
                 call, name = classify.api_engine(args, system, ids), classify.MODEL
             engine = (call, name, ids, classify)
         else:
-            if agy:
+            if router:
+                call, name = self._router_call(enrich, enrich.SYSTEM, enrich.agy_schema())
+            elif agy:
                 call, name = enrich.agy_engine(args, enrich.SYSTEM), f"agy:{model}"
             else:
                 enrich.load_env()
                 call, name = enrich.api_engine(args, enrich.SYSTEM), enrich.MODEL
             engine = (call, name, None, enrich)
-        self._engines[kind] = engine
         return engine
+
+    def _taxonomy(self) -> tuple[list[str], str]:
+        classify, _ = self._mods()
+        return classify.taxonomy_prompt(json.loads(TAXONOMY.read_text(encoding="utf-8")))
+
+    def _ask_verifier(self, system: str, user: str) -> str:
+        for attempt in range(LABEL_RETRIES):
+            try:
+                text, _ = self._client().chat(
+                    self.settings.admin_router_verify_model,
+                    system,
+                    user,
+                    verification.reply_schema(),
+                )
+                return text
+            except RouterError as error:
+                if not error.retry or attempt == LABEL_RETRIES - 1:
+                    raise
+                time.sleep(20 * (attempt + 1))
+        raise AssertionError("unreachable")
+
+    def verify(self, items: list[dict], names: dict) -> tuple[dict[str, dict], str, str | None]:
+        """``items``: {"pack", "label", "enrich"} per entity. Returns (entity id -> {"label",
+        "enrich", "checks"} after the review, verifier model, error). Entities the verifier did
+        not answer properly are asked once more, then left out and explained by the error."""
+        classify, _ = self._mods()
+        ids, taxonomy = self._taxonomy()
+        model = f"9router:{self.settings.admin_router_verify_model}"
+        system = verification.SYSTEM + taxonomy
+        waiting = {item["pack"]["entity_id"]: item for item in items}
+        results: dict[str, dict] = {}
+        error = None
+        for _ in range(2):
+            if not waiting:
+                break
+            keys = {f"e{i}": item for i, item in enumerate(waiting.values(), 1)}
+            claims = {
+                k: verification.claims_of(item["label"], item["enrich"]) for k, item in keys.items()
+            }
+            user = "\n\n".join(
+                f"### {k}\nEntity: {item['pack']['name']}\n"
+                f"Evidence:\n{classify.render_pack(item['pack'])}\n"
+                f"Claims:\n{verification.render_claims(claims[k], names)}"
+                for k, item in keys.items()
+            )
+            try:
+                text = self._ask_verifier(system, user)
+                rows = verification.match_rows(
+                    verification.parse_reply(text),
+                    {k: item["pack"]["name"] for k, item in keys.items()},
+                )
+            except RouterError as exc:  # already retried
+                error = str(exc)[:300]
+                break
+            except ValueError as exc:
+                error = str(exc)[:300]
+                continue
+            for k, row in rows.items():
+                verdicts = verification.verdicts_of(row, claims[k])
+                if verdicts is None:
+                    continue
+                item = keys[k]
+                label, enrich, checks = verification.apply_verdicts(
+                    item["label"], item["enrich"], claims[k], verdicts, ids
+                )
+                entity_id = item["pack"]["entity_id"]
+                results[entity_id] = {"label": label, "enrich": enrich, "checks": checks}
+                waiting.pop(entity_id)
+        if not waiting:
+            return results, model, None
+        return results, model, error or "Bên kiểm chứng không trả kết quả hợp lệ"
 
     def _ask(self, kind: str, user: str) -> tuple[str, str]:
         call, name, _, module = self._engine(kind)
@@ -219,9 +383,11 @@ class ImportService:
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="admin-import")
         self.queued: set[str] = set()
         self.get_service = lambda: None  # set by the application (the current search service)
-        self._ocr = None
+        self._ocr_engines = threading.local()  # one RapidOCR per OCR thread
+        self._ocr_pool: ThreadPoolExecutor | None = None
         self._features: dict[str, tuple | None] = {}
         self._near = None
+        self._graph_code = None
         self._load()
 
     # ---------------------------------------------------------------- persistence
@@ -310,10 +476,26 @@ class ImportService:
                     "label": None,
                     "enrich": None,
                     "error": None,
+                    "draft": None,  # labels waiting for the review, or held when it failed
+                    "verify": None,
+                    "graph": None,
+                    "phase": None,
                 }
                 for g in groups
             ],
+            "timeline": {},
+            "events": [],
+            "active": [],  # the batches the models are working on
+            "running": [],  # the stages running right now
+            "clock": {"seconds": 0.0},  # wall time of the runs
+            "failed_stage": None,
         }
+        self._event(
+            state,
+            "read",
+            f"Đọc CSV: {len(rows)} dòng ảnh hợp lệ, {len(skipped)} dòng bỏ qua, "
+            f"{len(groups)} sản phẩm",
+        )
         folder = self.root / import_id
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "source.csv").write_bytes(data)
@@ -348,7 +530,15 @@ class ImportService:
                 "issues": issues[:ISSUES_LIMIT],
                 "issues_total": len(issues),
                 "labeller": self.labeller.available(),
+                "models": self.labeller.models(),
+                "pipeline": self._pipeline(state, service),
             }
+
+    def _pipeline(self, state: dict, service) -> dict:
+        statuses = {g["key"]: self._group_status(state, g, service) for g in state["groups"]}
+        targets = {g["target"] for g in state["groups"] if g.get("target")}
+        live = targets & set(service.admin_index.graph_entities) if service is not None else set()
+        return import_progress.pipeline(state, statuses, live, self.labeller.verifies)
 
     def decide(self, import_id: str, key: str, entity_id: str | None, new: bool, actor: dict):
         """Set a group's entity: an existing ``entity_id``, or ``new``. Allowed until its images
@@ -383,19 +573,33 @@ class ImportService:
             group["target"] = entity_id
             group["registered"] = False
             group["label"] = group["enrich"] = group["error"] = None
+            group["draft"] = group["verify"] = group["graph"] = group["phase"] = None
             group["near_checked"] = []
             self._save(state)
         self.enqueue(import_id)
         return self.view(import_id)
 
     def retry(self, import_id: str, key: str | None = None) -> dict:
+        service = self.get_service()
         with self.lock:
             state = self._state(import_id)
+            waiting = self._waiting_entities(service) if service is not None else {}
             for group in state["groups"]:
                 if key is None or group["key"] == key:
+                    unreviewed = (group.get("verify") or {}).get("status") == "failed"
+                    unfinished = group.get("registered") and (
+                        unreviewed or group.get("error") or not group.get("label")
+                    )
+                    if unfinished and group["target"] in waiting:
+                        group["registered"] = False
+                        # A failed review is repeated on the same labels; anything else that is
+                        # incomplete is labelled again.
+                        if group.get("error") or not unreviewed:
+                            group["draft"] = None
+                        group["verify"] = None
+                    if not group.get("registered") and (group.get("draft") or {}).get("error"):
+                        group["draft"] = None  # left by a run that stopped before registering
                     group["error"] = None
-                    if group.get("registered") and not group.get("label"):
-                        group["registered"] = False  # label again
             for row in state["rows"]:
                 if row.get("status") == "failed":
                     row["status"] = None
@@ -438,6 +642,7 @@ class ImportService:
                     "category_name": names.get(label.get("category"), (None,))[0],
                     "product_type": label.get("product_type"),
                     "labelled": bool(label),
+                    "unverified": (row.get("verify") or {}).get("status") == "failed",
                 }
             )
         return out
@@ -510,6 +715,8 @@ class ImportService:
             return "label_failed" if group.get("error") else "labelling"
         live = service is not None and group["target"] in service.admin_index.graph_entities
         if not live:
+            if (group.get("verify") or {}).get("status") == "failed":
+                return "verify_failed"
             return "ready" if group.get("label") else "ready_unlabelled"
         return "released" if published >= set(kept) else "publishing"
 
@@ -540,11 +747,16 @@ class ImportService:
                 "existing": sum(d == "existing" for d, _ in kinds),
                 "new": sum(d == "new" for d, _ in kinds),
                 "waiting_match": statuses.count("waiting_match"),
-                "ready": statuses.count("ready") + statuses.count("ready_unlabelled"),
+                "ready": sum(s in WAITING_RELEASE for s in statuses),
                 "released": statuses.count("released"),
                 "published_images": sum(len(g.get("published") or ()) for g in state["groups"]),
                 "label_failed": statuses.count("label_failed"),
+                "verify_failed": statuses.count("verify_failed"),
             },
+            "stages": [
+                {"id": s["id"], "status": s["status"]}
+                for s in self._pipeline(state, service)["stages"]
+            ],
         }
 
     def _group_view(self, state: dict, group: dict, service) -> dict:
@@ -620,6 +832,9 @@ class ImportService:
             if enrich
             else None,
             "error": group.get("error"),
+            "phase": group.get("phase") if state["status"] == "running" else None,
+            "verify": _verify_view(group["verify"], names) if group.get("verify") else None,
+            "graph": group.get("graph"),
         }
 
     # ---------------------------------------------------------------- the job
@@ -629,73 +844,102 @@ class ImportService:
             state.update(fields)
             self._save(state)
 
+    def _set_running(self, state: dict, running: set[str], active: list, progress: dict) -> bool:
+        """Record what runs now and keep each running stage's time; True when that changed."""
+        now = time.time()
+        with self.lock:
+            timeline = state.setdefault("timeline", {})
+            for stage in TIMED_STAGES:
+                if stage in running:
+                    entry = timeline.setdefault(stage, {"seconds": 0.0})
+                    entry.setdefault("since", now)
+                elif stage in timeline:
+                    _clock_off(timeline[stage], now)
+            ordered = [s for s in import_progress.STAGES if s in running]
+            changed = state.get("running") != ordered
+            state.update(running=ordered, active=active, progress=progress)
+        return changed
+
+    def _event(self, state: dict, step: str, text: str, level: str = "info") -> None:
+        """A line of the import's log; saved with the next save of the state."""
+        with self.lock:
+            events = state.setdefault("events", [])
+            events.append({"at": _now(), "step": step, "level": level, "text": text})
+            del events[:-EVENT_LIMIT]
+
     def _run(self, import_id: str) -> None:
         with self.lock:
             self.queued.discard(import_id)
             state = self.states[import_id]
-        self._set(state, status="running", error=None)
+            for entry in [*(state.get("timeline") or {}).values(), state.get("clock") or {}]:
+                entry.pop("since", None)  # left by a run that the process did not survive
+            for group in state["groups"]:
+                group["phase"] = None
+            state.update(active=[], running=[], failed_stage=None)
+            state.setdefault("clock", {"seconds": 0.0})["since"] = time.time()
+        self._set(state, status="running", step="run", error=None)
+        run = None
         try:
             service = self.get_service()
             if service is None:
                 raise RuntimeError("search service is not loaded")
-            self._fetch(state, service)
-            self._ocr_all(state)
-            self._match(state, service)
-            self._near_duplicates(state, service)
-            self._publish_existing(state, service)
-            self._label_new(state, service)
-            self._publish_released(state, self.get_service())
+            run = ImportRun(self, state, service)
+            run.run()
             service = self.get_service()
             statuses = [self._group_status(state, g, service) for g in state["groups"]]
             if "waiting_match" in statuses:
                 status = "waiting_match"
-            elif {"ready", "ready_unlabelled"} & set(statuses):
+            elif set(WAITING_RELEASE) & set(statuses):
                 status = "waiting_release"
             elif "label_failed" in statuses:
                 status = "label_failed"
             else:
                 status = "done"
+            with self.lock:
+                _stop_clocks(state, time.time())
+                state.update(active=[], running=[])
             self._set(state, status=status, step="done")
         except Exception as error:  # the import shows the error; a retry runs the job again
             logger.exception("import_failed", import_id=import_id)
-            self._set(state, status="failed", error=str(error)[:300] or type(error).__name__)
+            message = str(error)[:300] or type(error).__name__
+            stage = run.failed_stage if run is not None else None
+            with self.lock:
+                _stop_clocks(state, time.time())
+                for group in state["groups"]:
+                    group["phase"] = None
+                state.update(active=[], running=[], failed_stage=stage)
+                self._event(state, stage or "queued", f"Dừng vì lỗi: {message}", "error")
+            self._set(state, status="failed", error=message)
 
     # step 1: download images and pages -----------------------------------------------------
 
-    def _fetch(self, state: dict, service) -> None:
+    def _downloader(
+        self, known: set[str], folder: Path, keep: Callable[[str, Path, bytes], None]
+    ) -> Callable[[dict], dict]:
+        """download(row) for the fetch threads: the image and its source page. A new image goes
+        to ``keep``; the state is left to _apply_download."""
         from visualseek_retrieval import page_context
         from visualseek_retrieval.csv_import import page_summary
 
-        todo = [r for r in state["rows"] if r.get("status") is None]
-        if not todo:
-            return
-        self._set(
-            state,
-            step="fetch",
-            progress={"done": len(state["rows"]) - len(todo), "total": len(state["rows"])},
-        )
         polite = page_context.Polite(HOST_INTERVAL)
-        pages: dict[str, dict | None] = {}
-        page_lock = threading.Lock()
-        known = set(service.image_paths) | set(self.admin.store.uploads())
-        folder = self.root / state["id"] / "images"
-        folder.mkdir(parents=True, exist_ok=True)
+        pages: dict[str, dict] = {}
+        page_locks: dict[str, threading.Lock] = {}
+        guard = threading.Lock()
 
         def page_of(url: str) -> dict | None:
             if not url:
                 return None
-            with page_lock:
-                if url in pages:
-                    return pages[url]
-            try:
-                page = page_context.fetch_page(url, polite, retries=1)
-            except Exception as error:  # a parser bug must not fail the image
-                page = {"status": "failed", "error": str(error)[:200]}
-            with page_lock:
-                pages[url] = page
-            return page
+            with guard:
+                lock = page_locks.setdefault(url, threading.Lock())
+            with lock:  # rows of one product often share a page: fetch and cache it once
+                if url not in pages:
+                    try:
+                        pages[url] = page_context.fetch_page(url, polite, retries=1)
+                    except Exception as error:  # a parser bug must not fail the image
+                        pages[url] = {"status": "failed", "error": str(error)[:200]}
+                return pages[url]
 
-        def one(row: dict) -> dict:
+        def download(row: dict) -> dict:
             try:
                 host = page_context.check_public(row["image_url"])
                 polite.wait(host)
@@ -710,103 +954,103 @@ class ImportService:
             except ValueError as error:
                 return {"status": "failed", "reason": str(error)}
             asset_id = hashlib.sha256(data).hexdigest()
+            if asset_id not in known and raw_id not in known:
+                keep(asset_id, folder / f"{asset_id}.{extension}", data)
             page = page_of(row["page_url"])
             return {
                 "raw_id": raw_id,
                 "asset_id": asset_id,
-                "data": data,
                 "extension": extension,
                 "size": size,
                 "final_url": final_url,
                 "page": page_summary(page, row["image_url"]) if page else None,
             }
 
-        done = len(state["rows"]) - len(todo)
-        seen = {r["asset_id"]: r["line"] for r in state["rows"] if r.get("status") == "ok"}
-        with ThreadPoolExecutor(
-            max_workers=FETCH_WORKERS, thread_name_prefix="import-fetch"
-        ) as pool:
-            for row, result in zip(todo, pool.map(one, todo), strict=True):
-                with self.lock:
-                    if result.get("status") == "failed":
-                        row.update(status="failed", reason=result["reason"])
-                    elif result["asset_id"] in known or result["raw_id"] in known:
-                        row.update(
-                            status="duplicate",
-                            reason="ảnh đã có trong kho",
-                            asset_id=result["asset_id"],
-                        )
-                    elif result["asset_id"] in seen:
-                        row.update(
-                            status="duplicate",
-                            reason=f"trùng ảnh dòng {seen[result['asset_id']]}",
-                            asset_id=result["asset_id"],
-                            dup_of=result["asset_id"],
-                        )
-                    else:
-                        file_name = f"{result['asset_id']}.{result['extension']}"
-                        path = folder / file_name
-                        path.write_bytes(result["data"])
-                        domain = urlsplit(row["page_url"] or row["image_url"]).hostname or ""
-                        self._write_item(
-                            state,
-                            {
-                                "asset_id": result["asset_id"],
-                                "file": file_name,
-                                "width": result["size"][0],
-                                "height": result["size"][1],
-                                "image_url": row["image_url"],
-                                "page_url": row["page_url"] or None,
-                                "page_title": row["page_title"],
-                                "domain": domain.lower(),
-                                "page": result["page"],
-                                "ocr": None,
-                            },
-                        )
-                        row.update(status="ok", asset_id=result["asset_id"], file=file_name)
-                        seen[result["asset_id"]] = row["line"]
-                        self.staged[result["asset_id"]] = path
-                    done += 1
-                    state["progress"] = {"done": done, "total": len(state["rows"])}
-                    if done % 20 == 0:
-                        self._save(state)
-        self._set(state)
+        return download
+
+    def _apply_download(
+        self, state: dict, row: dict, result: dict, known: set[str], seen: dict[str, int]
+    ) -> bool:
+        """Record what a download gave a row; True when the row keeps its image."""
+        with self.lock:
+            if result.get("status") == "failed":
+                row.update(status="failed", reason=result["reason"])
+                return False
+            asset_id = result["asset_id"]
+            if asset_id in known or result["raw_id"] in known:
+                row.update(status="duplicate", reason="ảnh đã có trong kho", asset_id=asset_id)
+                return False
+            if asset_id in seen:
+                row.update(
+                    status="duplicate",
+                    reason=f"trùng ảnh dòng {seen[asset_id]}",
+                    asset_id=asset_id,
+                    dup_of=asset_id,
+                )
+                return False
+            file_name = f"{asset_id}.{result['extension']}"
+            domain = urlsplit(row["page_url"] or row["image_url"]).hostname or ""
+            self._write_item(
+                state,
+                {
+                    "asset_id": asset_id,
+                    "file": file_name,
+                    "width": result["size"][0],
+                    "height": result["size"][1],
+                    "image_url": row["image_url"],
+                    "page_url": row["page_url"] or None,
+                    "page_title": row["page_title"],
+                    "domain": domain.lower(),
+                    "page": result["page"],
+                    "ocr": None,
+                },
+            )
+            row.update(status="ok", asset_id=asset_id, file=file_name)
+            seen[asset_id] = row["line"]
+            self.staged[asset_id] = self.root / state["id"] / "images" / file_name
+            return True
 
     # step 3: OCR -------------------------------------------------------------------------
 
-    def _ocr_all(self, state: dict) -> None:
-        todo = []
-        for row in state["rows"]:
-            if row.get("status") == "ok" and self._item(state, row["asset_id"]).get("ocr") is None:
-                todo.append(row)
-        if not todo:
-            return
-        self._set(state, step="ocr", progress={"done": 0, "total": len(todo)})
-        for n, row in enumerate(todo, 1):
-            item = self._item(state, row["asset_id"])
-            try:
-                item["ocr"] = self._ocr_file(self.root / state["id"] / "images" / item["file"])
-            except Exception as error:  # OCR is extra evidence; the image stays
-                logger.warning(
-                    "import_ocr_failed", asset_id=row["asset_id"], error=str(error)[:200]
+    @property
+    def ocr_pool(self) -> ThreadPoolExecutor:
+        with self.lock:
+            if self._ocr_pool is None:
+                self._ocr_pool = ThreadPoolExecutor(
+                    self.settings.admin_ocr_workers, thread_name_prefix="import-ocr"
                 )
-                item["ocr"] = []
-            self._write_item(state, item)
-            if n % 10 == 0 or n == len(todo):
-                self._set(state, progress={"done": n, "total": len(todo)})
+            return self._ocr_pool
+
+    def _read_text(self, path: Path) -> tuple[list[dict], bool]:
+        """(text boxes, whether the image could not be read), for an OCR thread."""
+        try:
+            return self._ocr_file(path), False
+        except Exception as error:  # OCR is extra evidence; the image stays
+            logger.warning("import_ocr_failed", file=path.name, error=str(error)[:200])
+            return [], True
+
+    def _store_text(self, state: dict, row: dict, boxes: list[dict]) -> None:
+        item = self._item(state, row["asset_id"])
+        item["ocr"] = boxes
+        self._write_item(state, item)
+        with self.lock:
+            row["ocr"] = True
 
     def _ocr_file(self, path: Path) -> list[dict]:
         """scripts/backfill_ocr.ocr_file: longest side 960 px, no angle classifier."""
         from PIL import Image, ImageOps
 
-        if self._ocr is None:
+        engine = getattr(self._ocr_engines, "engine", None)
+        if engine is None:
             from rapidocr_onnxruntime import RapidOCR
 
-            self._ocr = RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+            # One ONNX thread each: several images are read at once instead (same boxes).
+            engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
+            self._ocr_engines.engine = engine
         image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
         image.thumbnail((OCR_MAX_SIDE, OCR_MAX_SIDE))
         width, height = image.size
-        result, _ = self._ocr(np.asarray(image)[:, :, ::-1], use_cls=False)
+        result, _ = engine(np.asarray(image)[:, :, ::-1], use_cls=False)
         boxes = []
         for quad, text, score in result or []:
             xs, ys = [p[0] for p in quad], [p[1] for p in quad]
@@ -848,7 +1092,6 @@ class ImportService:
         todo = [g for g in state["groups"] if g.get("match") is None]
         if not todo:
             return
-        self._set(state, step="match", progress={"done": 0, "total": len(todo)})
         matcher = self._matcher(service)
         for group in todo:
             match = matcher.match(group["name"], group["csv_entity_id"]).as_dict()
@@ -869,7 +1112,15 @@ class ImportService:
                         "at": _now(),
                         "auto": True,
                     }
-        self._set(state, progress={"done": len(todo), "total": len(todo)})
+        kinds = [g["match"]["kind"] for g in todo]
+        self._event(
+            state,
+            "match",
+            f"So khớp {len(todo)} tên: {kinds.count('existing')} sản phẩm có sẵn, "
+            f"{kinds.count('near')} tên gần giống chờ bạn chọn, {kinds.count('new')} sản phẩm mới",
+            "warn" if "near" in kinds else "info",
+        )
+        self._set(state)
 
     # step 2b: near duplicates --------------------------------------------------------------
 
@@ -915,47 +1166,44 @@ class ImportService:
             return False
         return float(np.percentile(np.abs(a[4] - b[4]).max(axis=2), 99)) <= NEAR_MAX_P99
 
-    def _near_duplicates(self, state: dict, service) -> None:
+    def _dedupe_group(self, state: dict, service, group: dict) -> tuple[int, int]:
         """Within a decided group: drop an image that is the same picture (another size or
-        quality) as an image the target entity already has, or as an earlier image of the group."""
+        quality) as an image the target entity already has, or as an earlier image of the group.
+        Returns (images checked, images dropped)."""
         index = service.admin_index
-        for group in state["groups"]:
-            decision = group.get("decision")
-            if decision is None:
-                continue
-            kept = self._kept(state, group)
-            todo = [a for a in kept if a not in set(group.get("near_checked") or ())]
-            if not todo:
-                continue
-            self._set(state, step="dedupe")
-            references: list[tuple[str, object]] = []
-            if decision["type"] == "existing" and group.get("target"):
-                for asset_id in index.images.get(group["target"], ()):
-                    references.append(
-                        (asset_id, self._feature(asset_id, service.image_file(asset_id)))
-                    )
-            folder = self.root / state["id"] / "images"
-            rows = {
-                r["asset_id"]: r
-                for r in state["rows"]
-                if r["group"] == group["key"] and r.get("status") == "ok"
-            }
-            for asset_id in kept:
-                feature = self._feature(asset_id, folder / rows[asset_id]["file"])
-                if asset_id in todo:
-                    same = next(
-                        (ref for ref, f in references if self._same_picture(feature, f)), None
-                    )
-                    if same is not None:
-                        with self.lock:
-                            rows[asset_id].update(
-                                status="duplicate", reason="gần trùng một ảnh đã có", dup_of=same
-                            )
-                        continue
-                references.append((asset_id, feature))
-            with self.lock:
-                group["near_checked"] = sorted(set(group.get("near_checked") or ()) | set(todo))
-            self._set(state)
+        decision = group.get("decision")
+        kept = self._kept(state, group)
+        todo = set(kept) - set(group.get("near_checked") or ())
+        if decision is None or not todo:
+            return 0, 0
+        references: list[tuple[str, object]] = []
+        if decision["type"] == "existing" and group.get("target"):
+            for asset_id in index.images.get(group["target"], ()):
+                references.append((asset_id, self._feature(asset_id, service.image_file(asset_id))))
+        folder = self.root / state["id"] / "images"
+        rows = {
+            r["asset_id"]: r
+            for r in state["rows"]
+            if r["group"] == group["key"] and r.get("status") == "ok"
+        }
+        same_as: dict[str, str] = {}
+        for asset_id in kept:
+            feature = self._feature(asset_id, folder / rows[asset_id]["file"])
+            if asset_id in todo:
+                same = next((r for r, f in references if self._same_picture(feature, f)), None)
+                if same is not None:
+                    same_as[asset_id] = same
+                    continue
+            references.append((asset_id, feature))
+        with self.lock:
+            if group.get("decision") is not decision:
+                return 0, 0  # decided again meanwhile: check against the new target
+            for asset_id, same in same_as.items():
+                rows[asset_id].update(
+                    status="duplicate", reason="gần trùng một ảnh đã có", dup_of=same
+                )
+            group["near_checked"] = sorted(set(group.get("near_checked") or ()) | todo)
+        return len(todo), len(same_as)
 
     # step 4b / 6: publish images ---------------------------------------------------------------
 
@@ -991,7 +1239,8 @@ class ImportService:
             )
         return out
 
-    def _publish(self, state: dict, group: dict, service) -> None:
+    def _publish_group(self, state: dict, group: dict, service, saved: Callable[[], None]) -> int:
+        """Upsert the images the group has not published yet, 16 at a time; how many."""
         uploads = self.admin.store.uploads()
         published = set(group.get("published") or ())
         # Upserted by a run that stopped before it saved the import state.
@@ -999,11 +1248,8 @@ class ImportService:
         if already:
             with self.lock:
                 group["published"] = sorted(published | already)
-            self._set(state)
+            self._save(state)
         entries = self._new_images(state, group)
-        if not entries:
-            return
-        self._set(state, step="publish")
         actor = (group.get("decision") or {}).get("actor") or state.get("actor") or {}
         for start in range(0, len(entries), 16):
             chunk = entries[start : start + 16]
@@ -1012,112 +1258,272 @@ class ImportService:
                 group["published"] = sorted(
                     set(group.get("published") or ()) | {e.asset_id for e in chunk}
                 )
-            self._set(state)
-        logger.info(
-            "import_published",
-            import_id=state["id"],
-            entity_id=group["target"],
-            images=len(entries),
-        )
-
-    def _publish_existing(self, state: dict, service) -> None:
-        for group in state["groups"]:
-            if (group.get("decision") or {}).get("type") == "existing" and group.get("target"):
-                self._publish(state, group, service)
-
-    def _publish_released(self, state: dict, service) -> None:
-        for group in state["groups"]:
-            decision = group.get("decision") or {}
-            if (
-                decision.get("type") == "new"
-                and group.get("registered")
-                and group.get("target") in service.admin_index.graph_entities
-            ):
-                self._publish(state, group, service)
+            self._save(state)
+            saved()
+        if entries:
+            logger.info(
+                "import_published",
+                import_id=state["id"],
+                entity_id=group["target"],
+                images=len(entries),
+            )
+        return len(entries)
 
     # step 5: new entities ----------------------------------------------------------------
 
-    def _label_new(self, state: dict, service) -> None:
-        from visualseek_retrieval.csv_import import evidence_pack
+    def _set_phase(self, rows: list[tuple[dict, dict, str]], phase: str | None) -> None:
+        with self.lock:
+            for group, decision, _ in rows:
+                if group.get("decision") is decision:
+                    group["phase"] = phase
 
-        index = service.admin_index
-        claims = self._claim_new(state, service)
-        if not claims:
-            return
-        self._set(state, step="label", progress={"done": 0, "total": len(claims)})
-        packs = {}
-        for group, _, entity_id in claims:
-            items = [self._item(state, a) for a in self._kept(state, group)]
-            packs[entity_id] = evidence_pack(entity_id, group["name"], items)
-        unavailable = self.labeller.available()
-        done = 0
-        for start in range(0, len(claims), LABEL_BATCH):
-            chunk = claims[start : start + LABEL_BATCH]
-            chunk_packs = [packs[entity_id] for _, _, entity_id in chunk]
-            labels, enrich, error = {}, {}, unavailable
-            if not unavailable:
-                try:
-                    labels = self.labeller.classify(chunk_packs)
-                    enrich = self.labeller.enrich(chunk_packs, labels, index.category_names)
-                except Exception as exc:  # the entity is still registered, without a label
-                    logger.warning("import_label_failed", error=str(exc)[:300])
-                    error = str(exc)[:300]
-            for group, decision, entity_id in chunk:
-                label, extra = labels.get(entity_id), enrich.get(entity_id)
-                if label is None and not error:
-                    error = "LLM không trả nhãn cho entity này"
-                done += 1
-                with self.lock:  # decide() takes it too
-                    if group.get("decision") is not decision:
-                        continue  # decided again while the labeller ran; that queued a new run
-                    self._register(state, group, packs[entity_id], label, extra)
-                    group["label"], group["enrich"] = label, extra
-                    group["registered"] = True
-                    group["error"] = None if label else error
-            self._set(state, progress={"done": done, "total": len(claims)})
+    def _ask_labels(self, packs: list[dict], names: dict, unavailable: str | None) -> dict:
+        """Classify and enrich a batch, for a model thread: {labels, relations, error,
+        seconds}."""
+        labels, relations, error = {}, {}, unavailable
+        started = time.monotonic()
+        if not unavailable:
+            try:
+                labels = self.labeller.classify(packs)
+                relations = self.labeller.enrich(packs, labels, names)
+            except Exception as exc:  # the product is still registered, with what there is
+                logger.warning("import_label_failed", error=str(exc)[:300])
+                error = str(exc)[:300]
+        seconds = time.monotonic() - started
+        return {"labels": labels, "relations": relations, "error": error, "seconds": seconds}
 
-    def _claim_new(self, state: dict, service) -> list[tuple[dict, dict, str]]:
-        """Give every unregistered new group its entity id, and return (group, decision, id) for
-        the ones to label. A product that already waits for a release (the same dataset id, else
-        the same name) keeps its id, and its label when it has one."""
+    def _apply_labels(self, state: dict, rows: list, answer: dict, model: str | None) -> None:
+        """Keep a batch's labels in each group's ``draft`` until the review is done, so a
+        restart does not ask the model again."""
+        labels, relations, error = answer["labels"], answer["relations"], answer["error"]
+        with self.lock:  # decide() takes it too
+            for group, decision, entity_id in rows:
+                if group.get("decision") is not decision:
+                    continue
+                label, extra = labels.get(entity_id), relations.get(entity_id)
+                problem = None
+                if label is None:
+                    problem = error or "LLM không trả nhãn cho sản phẩm này"
+                elif extra is None:
+                    problem = error or "LLM không trả quan hệ cho sản phẩm này"
+                group["draft"] = {"label": label, "enrich": extra, "error": problem}
+        if error:
+            self._event(state, "enrich", f"Làm giàu lỗi ({len(rows)} sản phẩm): {error}", "error")
+        else:
+            self._event(
+                state,
+                "enrich",
+                f"{_model_label(model)} làm giàu {len(labels)}/{len(rows)} sản phẩm "
+                f"({answer['seconds']:.0f} giây)",
+                "info" if len(labels) == len(rows) else "warn",
+            )
+
+    def _ask_review(self, items: list[dict], names: dict) -> dict:
+        """The second model's review of a batch, for a model thread: {results, model, error,
+        seconds}."""
+        model = self.labeller.models()["verify"]
+        started = time.monotonic()
+        try:
+            results, model, error = self.labeller.verify(items, names)
+        except Exception as exc:
+            logger.warning("import_verify_failed", error=str(exc)[:300])
+            results, error = {}, str(exc)[:300]
+        seconds = time.monotonic() - started
+        return {"results": results, "model": model, "error": error, "seconds": seconds}
+
+    def _reviews(self, state: dict, rows: list, answer: dict, requested: str | None) -> dict:
+        """entity id -> {"report", "label", "enrich"} of a reviewed batch. A product the model
+        did not review gets a "failed" report."""
+        results, error = answer["results"], answer["error"]
+        model = answer["model"] or requested
+        reviews, checks = {}, []
+        for _, _, entity_id in rows:
+            result = results.get(entity_id)
+            if result is None:
+                reviews[entity_id] = {
+                    "report": {"status": "failed", "model": model, "error": error}
+                }
+                continue
+            checks += result["checks"]
+            passed = all(c["verdict"] == "confirmed" for c in result["checks"])
+            report = {
+                "status": "passed" if passed else "changed",
+                "model": model,
+                "prompt_version": verification.PROMPT_VERSION,
+                "checks": result["checks"],
+                "tally": verification.tally(result["checks"]),
+            }
+            reviews[entity_id] = {**result, "report": report}
+        if results:
+            counts = verification.tally(checks)
+            self._event(
+                state,
+                "verify",
+                f"{_model_label(model)} kiểm {len(results)}/{len(rows)} sản phẩm "
+                f"({answer['seconds']:.0f} giây): "
+                f"{counts['confirmed']} xác nhận, {counts['rejected']} bác bỏ, "
+                f"{counts['unsure']} chưa chắc",
+                "warn" if counts["rejected"] or counts["unsure"] else "info",
+            )
+        if error:
+            self._event(
+                state,
+                "verify",
+                f"Chưa kiểm chứng được {len(rows) - len(results)} sản phẩm: {error}",
+                "error",
+            )
+        return reviews
+
+    def _register_batch(
+        self, state: dict, service, chunk: list, packs: dict, reviews: dict
+    ) -> None:
+        built = relations = 0
+        for group, decision, entity_id in chunk:
+            draft = group.get("draft")
+            if draft is None or group.get("decision") is not decision:
+                continue
+            label, extra = draft["label"], draft["enrich"]
+            review = reviews.get(entity_id) or {}
+            report = review.get("report")
+            if report is None and label and self.labeller.verifies:
+                # Whatever path led here, nothing enters the graph without the second check.
+                report = {
+                    "status": "failed",
+                    "model": self.labeller.models()["verify"],
+                    "error": "chưa được kiểm chứng",
+                }
+            held = None
+            if report and report["status"] == "failed":
+                held = {"label": label, "enrich": extra, "error": None}
+                extra = None  # relations nothing verified do not enter the graph
+            elif report:
+                label, extra = review["label"], review["enrich"]
+            pack = _reviewed_pack(packs[entity_id], report)
+            graph = self._graph_draft(service, entity_id, group["name"], label, extra, pack)
+            with self.lock:  # decide() takes it too
+                if group.get("decision") is not decision:
+                    continue  # decided again while the models ran; that queued a new run
+                self._register(
+                    state,
+                    group,
+                    pack,
+                    label,
+                    extra,
+                    report,
+                    held,
+                    draft["error"],
+                    graph,
+                )
+                group.update(label=label, enrich=extra, verify=report, graph=graph)
+                group.update(registered=True, error=draft["error"], draft=held, phase=None)
+            if graph:
+                built += 1
+                relations += len(graph["relations"])
+        with self.lock:
+            for group, _, _ in chunk:
+                group["phase"] = None
+        if built:
+            self._event(
+                state,
+                "graph",
+                f"Sinh đồ thị cho {built} sản phẩm: {relations} quan hệ chờ áp dụng",
+            )
+        self._set(state)
+
+    def _graph_modules(self):
+        if self._graph_code is None:
+            self._graph_code = (_load_script("build_graph_lite"), _load_script("graph_apply"))
+        return self._graph_code
+
+    def _graph_draft(
+        self, service, entity_id: str, name: str, label, enrich, pack: dict
+    ) -> dict | None:
+        """The relations the next release adds for a new product, built by the release's own
+        functions on copies: {"relations": [{rel, label}], "attributes": {...}}."""
+        if not label:
+            return None
+        try:
+            builder, apply = self._graph_modules()
+            index = service.admin_index
+            row = {
+                "entity_id": entity_id,
+                "name": name,
+                "label": label,
+                "enrich": enrich,
+                "pack": pack,
+            }
+            graph = {
+                "entities": list(index.graph_entities.values()),
+                "brands": [dict(brand) for brand in index.brands.values()],
+                "edges": [],
+            }
+            builder.add_admin_entities(graph, [row])
+            brand_names = {brand["id"]: brand["name"] for brand in graph["brands"]}
+            brand = next((e["dst"] for e in graph["edges"] if e["rel"] == "MADE_BY"), None)
+            extra = {}
+            if enrich:
+                extra = {**enrich, "enrich_source": apply.source_of(enrich.get("model", ""))}
+            entry, edges, nodes = apply.category_entry(
+                name, apply.imported_label(row), extra, brand, index.category_names, entity_id
+            )
+        except Exception as error:  # a preview must not fail the import
+            logger.warning("import_graph_draft_failed", entity_id=entity_id, error=str(error)[:200])
+            return None
+        values = {node: text for _, node, text in nodes}
+        relations = [{"rel": "IS_A", "label": entry["category_name"]}]
+        if brand:
+            relations.append({"rel": "MADE_BY", "label": brand_names.get(brand, brand)})
+        relations += [
+            {"rel": e["rel"], "label": values.get(e["dst"], e["dst"])}
+            for e in edges
+            if e["rel"] != "IS_A"
+        ]
+        attributes = {
+            field: entry[field]
+            for field in ("form_factor", "target_audience", "material")
+            if field in entry
+        }
+        return {"relations": relations, "attributes": attributes}
+
+    def _claim(
+        self, state: dict, service, group: dict, waiting: dict, assigned: set[str]
+    ) -> str | None:
+        """Give an unregistered new group its entity id and return it when it needs labels. A
+        product that already waited for a release when the run started (the same dataset id,
+        else the same name) keeps its id, and its labels when they are complete. ``assigned``:
+        ids this run gave to other groups."""
         from visualseek_retrieval.csv_import import new_entity_id
         from visualseek_retrieval.text import normalize
 
-        claims = []
         with self.lock:
-            todo = [
-                g
-                for g in state["groups"]
-                if (g.get("decision") or {}).get("type") == "new"
-                and not g.get("registered")
-                and self._kept(state, g)
-            ]
-            if not todo:
-                return []
-            waiting = self._waiting_entities(service)
-            by_name = {normalize(row["name"]): entity_id for entity_id, row in waiting.items()}
-            taken = {*service.admin_index.graph_entities, *waiting}
-            for s in self.states.values():
-                taken.update(g["target"] for g in s["groups"] if g.get("registered"))
-            for group in todo:
-                if not group.get("target"):
-                    known = group["csv_entity_id"] if group["csv_entity_id"] in waiting else None
-                    group["target"] = (
-                        known
-                        or by_name.get(normalize(group["name"]))
-                        or new_entity_id(group["csv_entity_id"], group["name"], taken)
-                    )
-                taken.add(group["target"])
-                row = waiting.get(group["target"])
-                if row and row.get("label"):
-                    group.update(label=row["label"], enrich=row.get("enrich"))
-                    group.update(registered=True, error=None)
-                else:
-                    claims.append((group, group["decision"], group["target"]))
-            self._save(state)
-        return claims
+            if not group.get("target"):
+                by_name = {normalize(row["name"]): eid for eid, row in waiting.items()}
+                taken = {*service.admin_index.graph_entities, *waiting, *assigned}
+                for other in self.states.values():
+                    taken.update(g["target"] for g in other["groups"] if g.get("registered"))
+                known = group["csv_entity_id"] if group["csv_entity_id"] in waiting else None
+                group["target"] = (
+                    known
+                    or by_name.get(normalize(group["name"]))
+                    or new_entity_id(group["csv_entity_id"], group["name"], taken)
+                )
+            row = waiting.get(group["target"]) or {}
+            report = row.get("verify") or {}
+            complete = not row.get("error") and report.get("status") != "failed"
+            if row.get("label") and complete:
+                group.update(label=row["label"], enrich=row.get("enrich"))
+                group.update(verify=row.get("verify"), registered=True, error=None)
+                group.update(draft=None, graph=row.get("graph"))
+                return None
+            if report.get("status") == "failed" and not group.get("draft"):
+                group["draft"] = row.get("draft")  # only the review is missing
+            return group["target"]
 
-    def _register(self, state: dict, group: dict, pack: dict, label, enrich) -> None:
+    def _register(
+        self, state: dict, group: dict, pack: dict, label, enrich, report, held, error, graph
+    ) -> None:
+        """One row of graph/admin/new_entities.jsonl. ``report``: the second model's review;
+        ``held``: labels kept for another review; ``error``: what is missing."""
         actor = (group.get("decision") or {}).get("actor") or state.get("actor") or {}
         row = {
             "at": _now(),
@@ -1130,6 +1536,8 @@ class ImportService:
             "label": label,
             "enrich": enrich,
         }
+        extras = {"verify": report, "draft": held, "error": error, "graph": graph}
+        row.update({key: value for key, value in extras.items() if value})
         self._append_new_entity(row)
 
     def _drop_new_entity(self, state: dict, group: dict, actor: dict) -> None:
@@ -1153,6 +1561,50 @@ class ImportService:
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _reviewed_pack(pack: dict, report: dict | None) -> dict:
+    """The evidence to register. The release also takes a brand from the pack's JSON-LD brand
+    snippets (build_graph_lite.add_admin_entities), so after a failed review none is left, and
+    after a review none that names a brand it did not confirm."""
+    from visualseek_retrieval.text import normalize
+
+    if not report:
+        return pack
+    failed = report["status"] == "failed"
+    refused = {
+        normalize(check["value"])
+        for check in report.get("checks") or ()
+        if check["field"] == "brand" and check["outcome"] != "kept"
+    }
+    snippets = [
+        s
+        for s in pack["snippets"]
+        if s["kind"] != "brand" or not (failed or normalize(s["text"]) in refused)
+    ]
+    return {**pack, "snippets": snippets}
+
+
+def _verify_view(report: dict, names: dict) -> dict:
+    """A review as the pages show it: category ids with their names."""
+
+    def named(value: str) -> str:
+        return names[value][0] if value in names else value
+
+    checks = []
+    for check in report.get("checks") or []:
+        if check["field"] == "category":
+            check = {**check, "value": named(check["value"])}
+            if check.get("fix"):
+                check["fix"] = named(check["fix"])
+        checks.append(check)
+    return {
+        "status": report.get("status"),
+        "model": report.get("model"),
+        "error": report.get("error"),
+        "tally": report.get("tally"),
+        "checks": checks,
+    }
 
 
 def _normalise_image(body: bytes) -> tuple[bytes, str, tuple[int, int]]:

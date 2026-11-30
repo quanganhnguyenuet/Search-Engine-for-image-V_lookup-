@@ -135,12 +135,31 @@ confirm step lists them. Products with pending edits are the "Chờ áp dụng" 
 | Action | Takes effect |
 | --- | --- |
 | Find and check entities, view their relations and images | read only |
+| Review a product's images and AI label (`/admin/review`, below) | wrong images hidden at once; approvals in `graph/admin/image_reviews.jsonl`; the label is pending until a release |
+| Browse the whole graph (`/admin/graph`, below) | read only |
 | Edit brand, category, product type, tier, TREATS / HAS_INGREDIENT / FITS / ORIGIN, attributes; mark as checked | written to `graph/admin/changes.jsonl` (who, when, before, after); pending until a release |
 | Hide an image from search, or show it again | at once (`graph/admin/images.jsonl`) |
 | Upload an image for an existing entity | at once: embedded on the API's GPU and upserted to Qdrant; file, vectors and log in `data/admin/` |
 | Delete an uploaded image | at once: Qdrant point removed, file moved to `data/admin/trash/` |
 | Import approved images from a CSV (`/admin/imports`) | background job; images of existing entities at once, new entities at the next release (below) |
 | Release | `scripts/admin_release.py` on a copy of `search/`; the old one stays as `search-prev-<time>` |
+
+**Review (`/admin/review`).** "Needs review" is about the **label** an AI model gave a product
+(category and product type) that no person has checked. The queue shows one product per screen, with
+all its images and that label, which can be corrected in place. Every image counts as right until it
+is marked "Loại". One button approves all the other images of the product together with the label;
+a second one approves only the images and leaves the label in the queue.
+
+- A reviewed product leaves the queue as soon as it is saved. The label counts as a human label, and
+  reaches search, at the next release, so review a batch and then apply once.
+- Marked images are hidden at once, with the reason "Loại khi duyệt ảnh". They can be shown again on
+  the same screen or on the product page.
+- The last action can be undone. Shortcuts: `A` approve, `S` skip, `Z` undo, `X` mark the focused
+  image; in the large view, `←` `→` move and `Esc` closes.
+- The product page also has "Duyệt toàn bộ ảnh", which approves every shown image of that product.
+
+An approval records that a person has looked at an image. It does not change search ranking; only
+hiding does. API: `GET /api/v1/admin/review-queue`, `POST /api/v1/admin/entities/{id}/review`.
 
 A release from the web page runs inside the API: brand edits change `graph.json`, so the changed doc
 texts are re-embedded with the API's own bge-m3 (a second copy does not fit beside it on a 4 GB GPU),
@@ -155,7 +174,14 @@ images.
 **CSV import.** Columns `entity_name` and `image_url` are required; `page_url`, `page_title`,
 `entity_id` and `approve` are optional, and the Vietnamese headers of the labelling CSVs work too
 (`Tên entity`, `URL ảnh`, `URL trang nguồn`, `Tiêu đề nguồn`, `Entity_ID`). Every row is taken as an
-approved image (a row whose `approve` is not yes is skipped). The job
+approved image (a row whose `approve` is not yes is skipped). One import runs at a time, as a
+pipeline ([import_runner.py](services/api/src/visualseek_api/application/import_runner.py)): names
+are matched first, images are downloaded and OCRed side by side, a product goes on as soon as its own
+images are read, and several labelling batches run at once. Only the job's own thread writes the
+import state; the download, OCR and model threads just compute, and a decision made while it runs is
+applied by the same run. `ADMIN_FETCH_WORKERS` (10), `ADMIN_OCR_WORKERS` (4, one ONNX thread each:
+same text as one at a time) and `ADMIN_LABEL_PARALLEL` (3 batches per model; set 1 if the providers
+rate-limit; always 1 with the `api` engine) set the parallelism. The job
 ([imports.py](services/api/src/visualseek_api/application/imports.py)) downloads each image and reads
 its source page like the corpus was read
 ([page_context.py](packages/retrieval/src/visualseek_retrieval/page_context.py)), OCRs it with the
@@ -169,14 +195,50 @@ Each entity name is then matched against the graph
 * a close name (edit similarity, or one name opening the other) → waits in the "Cần so khớp" tab;
   the admin picks a candidate or any entity, or says it is a new product;
 * nothing close → a new entity: its evidence pack is classified and enriched with the prompts of
-  `graph_classify.py` / `graph_enrich.py` (`ADMIN_LLM_ENGINE=agy` by default; `api` uses
-  `GEMINI_API_KEY`; `off` registers it unlabelled) and written to `graph/admin/new_entities.jsonl`.
+  `graph_classify.py` / `graph_enrich.py`, checked by a second model (below) and written to
+  `graph/admin/new_entities.jsonl`.
   The next release adds it to `graph.json` (aliases, MADE_BY to a known brand or one the name spells)
   and `entity_categories.json` (flagged `imported` and `needs_review`), then its images are upserted.
   `build_graph_lite.py` and `graph_apply.py merge` read the same file. Before the release an admin can
   still say it is an existing product; afterwards it is edited like any entity.
 
+**Enrich with Codex, verify with agy (9router).** [9router](https://github.com/decolua/9router) runs
+on this machine (`http://127.0.0.1:20128`) with the Codex and Antigravity providers signed in. Create
+an API key in its dashboard, put it in `.env` as `NINE_ROUTER_API=...` and restart the API.
+
+| Setting | Default | |
+| --- | --- | --- |
+| `ADMIN_LLM_ENGINE` | `router` | `agy` (local CLI) and `api` (`GEMINI_API_KEY`) label without a check; `off` registers unlabelled |
+| `NINE_ROUTER_URL` | `http://127.0.0.1:20128/v1` | |
+| `ADMIN_ROUTER_ENRICH_MODEL` / `_EFFORT` | `cx/gpt-6.2-sol` / `medium` | classify and enrich |
+| `ADMIN_ROUTER_VERIFY_MODEL` | `ag/gemini-3.8-flash-medium` | the check |
+| `ADMIN_ROUTER_TIMEOUT` | `300` | seconds per request |
+
+Every value the first model returns (category, product type, brand, origin, each TREATS /
+ingredient / FITS value, attributes) is a claim the second model marks confirmed, rejected or unsure
+([verification.py](packages/retrieval/src/visualseek_retrieval/verification.py)). **A relation enters
+the graph only when confirmed**; rejected ones are removed and unsure ones held back (an admin can add
+them on the product page). The category stays, and takes the verifier's fix when that is a taxonomy id.
+The verifier cannot add anything. If it cannot be reached or answers badly, the product is registered
+without relations and marked "chưa kiểm chứng"; "Kiểm chứng lại" repeats only the check. 9router does
+not enforce a JSON schema for Antigravity models, so the reply is parsed and matched on this side.
+
+The import page shows the whole flow stage by stage (download, OCR, matching, near duplicates,
+publishing, enrichment, verification, graph relations, publishing the new products) with the images or
+products each stage has handled, every batch the models are working on, the verdicts, the relations
+each new product gets and a run log; the running stages are highlighted together, and the wall time is
+shown next to the stages' times added up. The counts come from the import state
+([import_progress.py](services/api/src/visualseek_api/application/import_progress.py)).
+
 State lives in `data/admin/imports/<id>/`; an interrupted import resumes when the API starts.
+
+**Graph overview (`/admin/graph`).** The released graph as a tree that opens a level at a time: start
+from the categories, brands, purposes, ingredients, vehicle/device models or places, or from any node
+found by name; clicking a node shows the nodes below it (a category's products, a product's values,
+the products sharing a value), 20 at a time and filterable by name. A product can also be drawn as a
+force network. The API serves one node's children per request
+([graph_explore.py](services/api/src/visualseek_api/application/graph_explore.py):
+`GET /api/v1/graph/{overview,explore,find}`, signed-in users), from the same view the search uses.
 
 ### Only when you change the graph
 

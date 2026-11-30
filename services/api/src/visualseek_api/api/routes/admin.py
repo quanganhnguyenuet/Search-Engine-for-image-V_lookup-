@@ -50,6 +50,22 @@ class HideImage(BaseModel):
     reason: str = Field("", max_length=200)
 
 
+AssetId = Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+AssetIds = Annotated[list[AssetId], Field(max_length=2000)]
+
+
+class ProductReview(BaseModel):
+    """A review of one product: its images and its label (AdminService.review)."""
+
+    approve: AssetIds = Field(default_factory=list)
+    unapprove: AssetIds = Field(default_factory=list)
+    hide: AssetIds = Field(default_factory=list)
+    show: AssetIds = Field(default_factory=list)
+    label_reviewed: bool | None = None
+    # category and product_type, fixed while approving
+    label_changes: dict[str, str] = Field(default_factory=dict, max_length=2)
+
+
 class GroupDecision(BaseModel):
     """The entity of an import group: an existing ``entity_id``, or ``new``."""
 
@@ -60,6 +76,24 @@ class GroupDecision(BaseModel):
 
 class RetryImport(BaseModel):
     key: str | None = Field(None, max_length=300)
+
+
+SettingsGroup = Literal["text", "fusion", "image", "composed"]
+
+
+class UpdateSearchSettings(BaseModel):
+    settings: dict[str, dict[str, Any]] = Field(min_length=1, max_length=4)
+    note: str = Field("", max_length=200)
+
+
+class ResetSearchSettings(BaseModel):
+    group: SettingsGroup | None = None
+
+
+class PreviewSearchSettings(BaseModel):
+    query: str = Field(min_length=1, max_length=200)
+    settings: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=4)
+    brand_id: str | None = Field(None, max_length=120)
 
 
 def admin_service(request: Request) -> AdminService:
@@ -94,6 +128,26 @@ def entities(
 @router.get("/entities/{entity_id}", summary="One entity with its relations, images and history")
 def entity(request: Request, entity_id: str, _: Admin) -> dict:
     return admin_service(request).entity(loaded_service(request), entity_id)
+
+
+@router.get("/review-queue", summary="Products whose label waits for a person")
+def review_queue(request: Request, _: Admin) -> dict:
+    return admin_service(request).review_queue(loaded_service(request))
+
+
+@router.post("/entities/{entity_id}/review", summary="Approve a product's images and label")
+def review(request: Request, entity_id: str, body: ProductReview, user: Admin) -> dict:
+    return admin_service(request).review(
+        loaded_service(request),
+        entity_id,
+        user,
+        approve=body.approve,
+        unapprove=body.unapprove,
+        hide=body.hide,
+        show=body.show,
+        label_reviewed=body.label_reviewed,
+        label_changes=body.label_changes,
+    )
 
 
 @router.post("/entities/{entity_id}/changes", summary="Edit an entity (pending until a release)")
@@ -195,3 +249,30 @@ def decide_import(request: Request, import_id: str, body: GroupDecision, user: A
 @router.post("/imports/{import_id}/retry", summary="Run the failed steps of an import again")
 def retry_import(request: Request, import_id: str, body: RetryImport, _: Admin) -> dict:
     return admin_service(request).imports.retry(import_id, body.key)
+
+
+@router.get("/search-settings", summary="Current, default and overridden search parameters")
+def get_search_settings(request: Request, _: Admin) -> dict:
+    loaded_service(request)
+    return admin_service(request).search_settings.state()
+
+
+@router.post("/search-settings", summary="Update search parameters live without restarting")
+def update_search_settings(request: Request, body: UpdateSearchSettings, user: Admin) -> dict:
+    return admin_service(request).search_settings.update(
+        loaded_service(request), body.settings, user, body.note
+    )
+
+
+@router.post(
+    "/search-settings/reset", summary="Reset one group or all search parameters to defaults"
+)
+def reset_search_settings(request: Request, body: ResetSearchSettings, user: Admin) -> dict:
+    return admin_service(request).search_settings.reset(loaded_service(request), body.group, user)
+
+
+@router.post("/search-settings/preview", summary="Run a sandbox text search with unsaved settings")
+def preview_search_settings(request: Request, body: PreviewSearchSettings, _: Admin) -> dict:
+    return admin_service(request).search_settings.preview_text(
+        loaded_service(request), body.query.strip(), body.settings, brand_id=body.brand_id
+    )

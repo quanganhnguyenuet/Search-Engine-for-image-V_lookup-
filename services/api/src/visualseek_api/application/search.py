@@ -74,6 +74,10 @@ class SearchService:
     )
     # Blocked assets as a set, refreshed per image search (admin replaces the review's list).
     _blocked: set[str] = field(default_factory=set, repr=False)
+    # Image, similar and composed search settings, tunable at run time (/admin/settings).
+    image_settings: object = None
+    composed_settings: object = None
+    similar_copy: float = SIMILAR_COPY
 
     @classmethod
     def load(cls, settings: Settings, reuse: SearchService | None = None) -> SearchService:
@@ -171,6 +175,7 @@ class SearchService:
             image_encoder=image_encoder,
             fusion=fusion,
             payloads=payloads,
+            asset_texts={row["asset_id"]: row.get("doc_text") or "" for row in rows},
         )
         executor = (
             reuse.executor
@@ -369,11 +374,10 @@ class SearchService:
         blocked = frozenset(self.pipeline.review.blocked_assets)
         if row is None or not self._entities_of(asset_id, blocked):
             return None
-        return self._rank_image(fusion.img[row], exclude=(asset_id,), hide_above=SIMILAR_COPY)
+        return self._rank_image(fusion.img[row], exclude=(asset_id,), hide_above=self.similar_copy)
 
     def _rank_image(self, vector, exclude=(), hide_above: float | None = None) -> dict:
         from visualseek_retrieval.image_search import rank_images
-        from visualseek_retrieval.pipeline import _public
 
         pipeline = self.pipeline
         blocked = frozenset(pipeline.review.blocked_assets)
@@ -383,33 +387,16 @@ class SearchService:
             pipeline.fusion.asset_ids,
             vector,
             lambda asset_id: self._entities_of(asset_id, blocked),
+            settings=self.image_settings,
             exclude=exclude,
             hide_above=hide_above,
         )
         rank_ms = (time.perf_counter() - tick) * 1000
-        hits = []
-        for asset_id, cosine in ranking.hits:
-            payload = pipeline.payloads.get(asset_id) or {}
-            hits.append(
-                {
-                    "asset_id": asset_id,
-                    "score": cosine,
-                    "scores": {
-                        **dict.fromkeys(("dense", "sparse", "graph_prefetch", "graph", "category")),
-                        "img": cosine,
-                        "rrf": cosine,
-                    },
-                    **_public(payload),
-                    # an admin upload may carry None for these
-                    "categories": payload.get("categories") or [],
-                    "market_tiers": payload.get("market_tiers") or [],
-                    "entity_ids": pipeline.review.result_ids(
-                        asset_id, payload.get("entity_ids") or []
-                    ),
-                }
-            )
         return {
-            "results": hits,
+            "results": [
+                self._image_hit(asset_id, score=cosine, img=cosine)
+                for asset_id, cosine in ranking.hits
+            ],
             "products": [product.__dict__ for product in ranking.products],
             "confident": ranking.confident,
             "margin": ranking.margin,
@@ -417,6 +404,141 @@ class SearchService:
             "weak_match": ranking.weak,
             "timings": {"rank": round(rank_ms, 2)},
         }
+
+    def _image_hit(
+        self, asset_id: str, *, score: float, img: float, graph: float | None = None
+    ) -> dict:
+        """A result of a search that ranked the in-memory image matrix. ``img`` is the cosine
+        to the query picture, ``score`` what the page is ordered by."""
+        from visualseek_retrieval.pipeline import _public
+
+        payload = self.pipeline.payloads.get(asset_id) or {}
+        return {
+            "asset_id": asset_id,
+            "score": score,
+            "scores": {
+                **dict.fromkeys(("dense", "sparse", "graph_prefetch", "category")),
+                "graph": graph,
+                "img": img,
+                "rrf": score,
+            },
+            **_public(payload),
+            # an admin upload may carry None for these
+            "categories": payload.get("categories") or [],
+            "market_tiers": payload.get("market_tiers") or [],
+            "entity_ids": self.pipeline.review.result_ids(
+                asset_id, payload.get("entity_ids") or []
+            ),
+        }
+
+    def search_composed(self, image, query: str) -> dict:
+        """Search with a decoded PIL image and words about it. Run it on ``executor``."""
+        from visualseek_retrieval.composed_search import (
+            TextIntent,
+            channel_scores,
+            rank_composed,
+        )
+        from visualseek_retrieval.image_search import ImageSearchSettings
+
+        pipeline = self.pipeline
+        timings: dict[str, float] = {}
+
+        def timed(stage: str, run):
+            tick = time.perf_counter()
+            value = run()
+            timings[stage] = round((time.perf_counter() - tick) * 1000, 2)
+            return value
+
+        image_vector = timed(
+            "embed_image", lambda: pipeline.image_encoder.encode_images([image])[0]
+        )
+        doc_vector = timed("embed_query", lambda: pipeline.encoder.encode([query])[0])
+        clip_vector = timed("embed_text_image", lambda: pipeline.image_encoder.encode([query])[0])
+        plan = timed(
+            "understand", lambda: pipeline.plan(query, pipeline.spotter.spot(query, doc_vector))
+        )
+        intent = TextIntent.from_plan(plan, pipeline.review.canonical)
+        fusion = pipeline.fusion
+        blocked = frozenset(pipeline.review.blocked_assets)
+
+        def rank():
+            scores = channel_scores(fusion, image_vector, clip_vector, doc_vector)
+            ranking = rank_composed(
+                scores,
+                fusion.asset_ids,
+                lambda asset_id: self._entities_of(asset_id, blocked),
+                self._rows_showing,
+                intent,
+                settings=self.composed_settings,
+                grouping=self.image_settings,
+            )
+            return scores, ranking
+
+        scores, ranking = timed("rank", rank)
+        hits = []
+        for asset_id, fused in ranking.hits:
+            row = fusion.row[asset_id]
+            cosine = round(float(scores.image[row]), 4)
+            hit = self._image_hit(asset_id, score=fused, img=cosine)
+            hit["similarity"] = {
+                "text": round(float(scores.doc[row]), 4),
+                "image": round(float(scores.clip[row]), 4),
+            }
+            hit["named"] = bool(intent.targets.intersection(hit["entity_ids"]))
+            hits.append(hit)
+        # A product's cosine is that of the picture shown for it, not its fused score.
+        products = [
+            {
+                **product.__dict__,
+                "best_cosine": round(float(scores.image[fusion.row[product.asset_id]]), 4),
+            }
+            for product in ranking.products
+        ]
+        best = max((hit["scores"]["img"] for hit in hits), default=None)
+        weak_threshold = (
+            self.image_settings.weak_match
+            if self.image_settings is not None
+            else ImageSearchSettings().weak_match
+        )
+        return {
+            "query": query,
+            "results": hits,
+            "products": products,
+            "confident": ranking.confident,
+            "margin": ranking.margin,
+            "best_cosine": best,
+            "weak_match": best is None or best < weak_threshold,
+            "named": self._named_by(plan) if intent.targets else [],
+            "named_products": len(intent.targets),
+            "excluded_products": len(intent.excluded),
+            "without": plan.without,
+            "timings": timings,
+        }
+
+    def _named_by(self, plan) -> list[dict]:
+        """What the words of a composed search point at: products, brands, graph values."""
+        pipeline = self.pipeline
+        named = [{"id": e, "label": pipeline.entities[e]["name"]} for e in plan.seeds]
+        for value_id in plan.value_ids:
+            if value_id in pipeline.brands:
+                named.append({"id": value_id, "label": pipeline.brands[value_id]["name"]})
+            elif node := pipeline.enrichment.nodes.get(value_id):
+                named.append({"id": value_id, "label": node["label"]})
+        return named
+
+    def _rows_showing(self, wanted: frozenset[str]) -> np.ndarray:
+        """Boolean mask of the image rows that show any of ``wanted`` (canonical ids)."""
+        review = self.pipeline.review
+        payloads = self.pipeline.payloads
+        # Payload ids are corpus ids: an entity merged by SAME_AS appears under its members.
+        raw = set(review.indexed_ids(sorted(wanted)))
+        asset_ids = self.pipeline.fusion.asset_ids
+        mask = np.zeros(len(asset_ids), dtype=bool)
+        for row, asset_id in enumerate(asset_ids):
+            entity_ids = (payloads.get(asset_id) or {}).get("entity_ids") or []
+            if not raw.isdisjoint(entity_ids):
+                mask[row] = bool(wanted.intersection(review.result_ids(asset_id, entity_ids)))
+        return mask
 
     def _entities_of(
         self, asset_id: str, blocked: frozenset[str] | set[str] | None = None

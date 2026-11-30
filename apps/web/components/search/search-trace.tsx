@@ -136,6 +136,11 @@ export function SearchTracePanel({
               <dt className="text-muted-foreground">Phủ định</dt>
               <dd className={trace.negation.applied ? "font-medium" : "font-medium text-warn"}>
                 “{trace.negation.cue}” · {NEGATION[trace.negation.reason ?? "applied"]}
+                {trace.negation.unapplied?.length ? (
+                  <span className="block text-warn">
+                    Không loại được: {trace.negation.unapplied.map((item) => `“${item}”`).join(", ")}
+                  </span>
+                ) : null}
               </dd>
             </div>
           )}

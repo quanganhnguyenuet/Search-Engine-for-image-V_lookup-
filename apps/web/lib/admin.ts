@@ -51,6 +51,38 @@ export type EntityRow = {
   imported: boolean;
   pending: string[];
   thumb: string | null;
+  product_type: string | null;
+  review_reasons: ReviewReason[];
+  visible_images: number;
+  approved_images: number;
+  /** The first visible images. */
+  previews: string[];
+};
+
+/** Why a label waits for a person (application/admin.py _review_reasons). */
+export type ReviewReason = "imported" | "knowledge" | "other_model" | "low_confidence";
+
+export const REVIEW_REASON: Record<ReviewReason, { short: string; long: string }> = {
+  imported: { short: "Mới nhập từ CSV", long: "Sản phẩm mới nhập từ CSV, nhãn do AI gán" },
+  knowledge: { short: "AI đoán, thiếu bằng chứng", long: "AI suy ra từ hiểu biết chung, trang nguồn không nói rõ" },
+  other_model: { short: "Không phải Gemini", long: "Nhãn do mô hình khác Gemini gán" },
+  low_confidence: { short: "AI không chắc", long: "AI báo là không chắc chắn" },
+};
+
+export type ReviewQueue = {
+  items: { id: string; name: string }[];
+  /** Approved products whose label waits for the next apply. */
+  approved_waiting: number;
+};
+
+/** One review of a product; the opposite lists and the earlier label values undo it. */
+export type ReviewAction = {
+  approve?: string[];
+  unapprove?: string[];
+  hide?: string[];
+  show?: string[];
+  label_reviewed?: boolean | null;
+  label_changes?: Partial<Record<"category" | "product_type", string>>;
 };
 
 export type Change = {
@@ -68,6 +100,8 @@ export type EntityImage = {
   asset_id: string;
   hidden: boolean;
   hidden_reason: string | null;
+  /** A person checked that it shows this product. */
+  approved: boolean;
   uploaded: boolean;
   description: string | null;
   page_url: string | null;
@@ -87,6 +121,12 @@ export type EntityEdge = {
 export type EntityDetail = {
   id: string;
   name: string;
+  review: {
+    needed: boolean;
+    reasons: ReviewReason[];
+    /** Approved; the label counts as a person's at the next apply. */
+    waiting_release: boolean;
+  };
   members: { id: string; name: string }[];
   aliases: string[];
   label: {
@@ -160,6 +200,8 @@ export type PendingNewEntity = {
   category_name: string | null;
   product_type: string | null;
   labelled: boolean;
+  /** The second model could not check it: it goes in without its relations. */
+  unverified: boolean;
 };
 
 export type ReleaseStatus = {
@@ -232,6 +274,8 @@ const ERRORS: Record<string, string> = {
   not_found: "Không tìm thấy.",
   csv_too_large: "Tệp CSV quá lớn (tối đa 5 MB). Chia nhỏ file rồi tải lên lần lượt.",
   group_locked: "Ảnh của nhóm này đã được nạp vào kho, không đổi được nữa.",
+  foreign_image: "Có ảnh không thuộc sản phẩm này. Tải lại trang rồi thử lại.",
+  route_missing: "Máy chủ API đang chạy bản cũ, chưa có chức năng này. Khởi động lại API rồi tải lại trang.",
 };
 
 // Types of /api/v1/admin/imports (services/api/src/visualseek_api/application/imports.py).
@@ -253,9 +297,86 @@ export type GroupStatus =
   | "published"
   | "labelling"
   | "label_failed"
+  | "verify_failed"
   | "ready"
   | "ready_unlabelled"
   | "released";
+
+// Types of application/import_progress.py: how far an import is, stage by stage.
+export type StageId =
+  | "read"
+  | "fetch"
+  | "ocr"
+  | "match"
+  | "dedupe"
+  | "publish"
+  | "enrich"
+  | "verify"
+  | "graph"
+  | "publish_new";
+
+export type StageStatus = "pending" | "running" | "done" | "waiting" | "failed" | "skipped";
+
+export type ImportStage = {
+  id: StageId;
+  status: StageStatus;
+  unit: "rows" | "images" | "products";
+  done: number;
+  total: number;
+  /** Per stage: what happened to the items. ``by_relation`` is only on the graph stage. */
+  counts: Record<string, number> & { by_relation?: Record<string, number> };
+  seconds: number | null;
+};
+
+export type ImportEvent = {
+  at: string;
+  step: string;
+  level: "info" | "warn" | "error";
+  text: string;
+};
+
+/** A batch a model is working on right now; several run at once. */
+export type ActiveBatch = { id: number; step: StageId; names: string[]; model: string | null; since: string };
+
+export type ImportPipeline = {
+  stages: ImportStage[];
+  /** The stages running right now: the job runs several at once. */
+  running: StageId[];
+  current: StageId | null;
+  active: ActiveBatch[];
+  /** Wall time of the runs, in seconds; less than the stages' times added up. */
+  elapsed: number | null;
+  events: ImportEvent[];
+};
+
+export type ImportModels = {
+  engine: "router" | "agy" | "api" | "off";
+  enrich: string | null;
+  verify: string | null;
+};
+
+/** One value the first model proposed and what the second model said about it. */
+export type ClaimCheck = {
+  field: string;
+  value: string;
+  verdict: "confirmed" | "rejected" | "unsure";
+  outcome: "kept" | "removed" | "held" | "corrected" | "flagged";
+  reason: string;
+  fix?: string;
+};
+
+export type Review = {
+  status: "passed" | "changed" | "failed";
+  model: string | null;
+  error: string | null;
+  tally: Record<string, number> | null;
+  checks: ClaimCheck[];
+};
+
+export type GraphDraft = {
+  relations: { rel: string; label: string }[];
+  attributes: Record<string, string>;
+};
 
 export type ImportSummary = {
   id: string;
@@ -280,7 +401,9 @@ export type ImportSummary = {
     released: number;
     published_images: number;
     label_failed: number;
+    verify_failed: number;
   };
+  stages: { id: StageId; status: StageStatus }[];
 };
 
 export type ImportCandidate = {
@@ -327,6 +450,9 @@ export type ImportGroup = {
     target_audience: string | null;
   } | null;
   error: string | null;
+  phase: "enriching" | "verifying" | null;
+  verify: Review | null;
+  graph: GraphDraft | null;
 };
 
 export type ImportIssue = {
@@ -343,6 +469,8 @@ export type ImportDetail = ImportSummary & {
   issues: ImportIssue[];
   issues_total: number;
   labeller: string | null;
+  models: ImportModels;
+  pipeline: ImportPipeline;
 };
 
 export class AdminError extends Error {
@@ -369,7 +497,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       error?: { code?: string; message?: string };
       detail?: unknown;
     } | null;
-    const code = body?.error?.code ?? (response.status === 422 ? "validation" : "error");
+    // A 404 without the API's error body is a route the running server does not have.
+    const unknown = response.status === 404 ? "route_missing" : "error";
+    const code = body?.error?.code ?? (response.status === 422 ? "validation" : unknown);
     const message =
       ERRORS[code] ??
       ((code === "invalid_csv" || code === "invalid_import") && body?.error?.message
@@ -394,6 +524,9 @@ export const admin = {
       `/entities?${new URLSearchParams({ q, filter, offset: String(offset), limit: String(limit) })}`,
     ),
   entity: (id: string) => call<EntityDetail>(`/entities/${encodeURIComponent(id)}`),
+  reviewQueue: () => call<ReviewQueue>("/review-queue"),
+  review: (id: string, action: ReviewAction) =>
+    call<EntityDetail>(`/entities/${encodeURIComponent(id)}/review`, json("POST", action)),
   edit: (id: string, changes: Partial<Record<FieldName, unknown>>, note = "") =>
     call<EntityDetail>(`/entities/${encodeURIComponent(id)}/changes`, json("POST", { changes, note })),
   preview: (id: string, changes: Partial<Record<FieldName, unknown>>, siblings: number, signal?: AbortSignal) =>
@@ -430,6 +563,112 @@ export const admin = {
     call<ImportDetail>(`/imports/${encodeURIComponent(id)}/retry`, json("POST", { key: key ?? null })),
   release: () => call<ReleaseStatus>("/release"),
   startRelease: () => call<ReleaseJob>("/release", { method: "POST" }),
+  searchSettings: () => call<SearchSettingsState>("/search-settings"),
+  updateSearchSettings: (settings: SearchSettingsPatch, note = "") =>
+    call<SearchSettingsState>("/search-settings", json("POST", { settings, note })),
+  resetSearchSettings: (group: SearchSettingsGroup | null = null) =>
+    call<SearchSettingsState>("/search-settings/reset", json("POST", { group })),
+  previewSearchSettings: (query: string, settings: SearchSettingsPatch = {}, brandId: string | null = null) =>
+    call<SearchPreviewResult>(
+      "/search-settings/preview",
+      json("POST", { query, settings, brand_id: brandId }),
+    ),
+};
+
+export type SearchSettingsGroup = "text" | "fusion" | "image" | "composed";
+
+export type SearchSettingsValues = {
+  text: {
+    top_k: number;
+    depth: number;
+    out_of_scope_max: number;
+    dense_seed_min: number;
+    dense_seed_margin: number;
+    w_seed: number;
+    w_dense_seed: number;
+    w_hop: number;
+    w_anchor: number;
+    w_category: number;
+    w_tier: number;
+    visual_fusion: boolean;
+    graph_prefetch: boolean;
+    category_prefetch: boolean;
+    group_prefetch: boolean;
+    type_filter: boolean;
+    type_expand: boolean;
+    fill_related_only: boolean;
+    condition_search: boolean;
+    condition_min_targets: number;
+    condition_supplements: boolean;
+  };
+  fusion: {
+    text_candidates: number;
+    img_candidates: number;
+    alpha_attribute: number;
+    alpha_plain: number;
+  };
+  image: {
+    top_k: number;
+    depth: number;
+    group_by_product: boolean;
+    group_images: number;
+    products: number;
+    lead_slots: number;
+    other_slots: number;
+    confident_margin: number;
+    weak_match: number;
+    similar_copy: number;
+  };
+  composed: {
+    text_weight: number;
+    clip_share: number;
+    target_bonus: number;
+  };
+};
+
+export type SearchSettingsPatch = {
+  [G in SearchSettingsGroup]?: Partial<SearchSettingsValues[G]>;
+};
+
+export type SearchSettingsChange = {
+  group: SearchSettingsGroup;
+  field: string;
+  before: number | boolean;
+  after: number | boolean;
+};
+
+export type SearchSettingsHistoryEntry = {
+  at: string;
+  actor: { id: string; email: string | null };
+  note: string;
+  changes: SearchSettingsChange[];
+};
+
+export type SearchSettingsState = {
+  defaults: SearchSettingsValues;
+  current: SearchSettingsValues;
+  overrides: SearchSettingsPatch;
+  updated_at: string | null;
+  updated_by: { id: string; email: string | null } | null;
+  history: SearchSettingsHistoryEntry[];
+};
+
+export type SearchPreviewHit = {
+  asset_id: string;
+  score: number;
+  scores: Record<string, number | null>;
+  entity_ids: string[];
+  product_names: string[];
+  categories: string[];
+};
+
+export type SearchPreviewResult = {
+  query: string;
+  total: number;
+  out_of_scope: boolean;
+  timings: Record<string, number>;
+  channels: Record<string, string>;
+  results: SearchPreviewHit[];
 };
 
 export function imageUrl(assetId: string): string {

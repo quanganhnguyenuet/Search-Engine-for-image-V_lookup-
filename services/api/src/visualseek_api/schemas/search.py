@@ -70,6 +70,17 @@ class TraceNegation(BaseModel):
     cue: str
     applied: bool
     reason: Literal["no_targets", "no_origin", "not_searched"] | None
+    # Excluded items that matched no target, so nothing was left out for them.
+    unapplied: list[str] = []
+
+
+class TraceWithout(BaseModel):
+    """A query for medicine without a substance. "verified" results are drugs the catalogue
+    does not record with it, which does not prove they are free of it."""
+
+    ingredients: list[str]
+    verified: bool  # False: the condition could not be checked, so nothing is returned
+    unlisted: int = 0  # drugs left out because none of their ingredients is recorded
 
 
 class TraceCategoryRef(BaseModel):
@@ -113,6 +124,7 @@ class SearchTrace(BaseModel):
     negation: TraceNegation | None
     category: TraceCategory | None = None
     type_requests: list[TraceTypeRequest] = []
+    without: TraceWithout | None = None
     status: Literal[
         "clarification",
         "out_of_scope",
@@ -178,6 +190,33 @@ class ImageSearchResponse(BaseModel):
     best_cosine: float | None
     # Nothing in the collection looks much like the query.
     weak_match: bool
+    timings: dict[str, float]
+
+
+class ComposedHit(SearchHit):
+    # The image shows a product the words name.
+    named: bool = False
+
+
+class ComposedSearchResponse(BaseModel):
+    """Text + image to image search."""
+
+    mode: Literal["composed"] = "composed"
+    query: str
+    # scores.img: cosine to the query picture; similarity: cosines of the words; score: the
+    # fused value the page is ordered by.
+    results: list[ComposedHit]
+    products: list[ProductMatch]  # score is fused; best_cosine is the picture's
+    confident: bool
+    margin: float | None
+    best_cosine: float | None
+    weak_match: bool
+    # What the words point at (products, brands, graph values), and how many products that
+    # lifts or leaves out.
+    named: list[TraceNode]
+    named_products: int
+    excluded_products: int
+    without: TraceWithout | None = None
     timings: dict[str, float]
 
 

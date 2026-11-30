@@ -8,7 +8,7 @@ import { type Apply, ApplyBox, useApply } from "@/components/admin/apply-changes
 import { EntityImages } from "@/components/admin/entity-images";
 import { BrandInput, ChipsInput, Field, inputClass, SuggestInput } from "@/components/admin/fields";
 import { type NodeAction, RelationGraph } from "@/components/graph/relation-graph";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   admin,
@@ -142,12 +142,18 @@ function Loaded({ detail, onDetail }: { detail: EntityDetail; onDetail: (d: Enti
                 {label.basis === "knowledge" && " · dựa trên hiểu biết của mô hình AI"}
               </span>
             )}
-            {label.needs_review && <span className="rounded border border-warn/50 px-2 py-0.5 text-warn">Cần duyệt</span>}
+            {(detail.review?.needed ?? label.needs_review) && <span className="rounded border border-warn/50 px-2 py-0.5 text-warn">Cần duyệt</span>}
+            {detail.review?.waiting_release && <PendingBadge>Đã duyệt, chờ áp dụng</PendingBadge>}
             {detail.members.length > 1 && (
               <span className="rounded bg-muted px-2 py-0.5">Gộp {detail.members.length} bản ghi</span>
             )}
           </div>
         </div>
+        {detail.review?.needed && (
+          <Link href={`/admin/review?id=${encodeURIComponent(detail.id)}`} className={cn(buttonVariants({ variant: "brand", size: "lg" }), "w-full px-5 sm:w-auto")}>
+            Duyệt sản phẩm này
+          </Link>
+        )}
       </header>
 
       <PendingPanel detail={detail} onDetail={onDetail} apply={apply} />
@@ -398,7 +404,7 @@ function EditorForm({
         <span>
           <span className="font-medium">Tôi đã kiểm tra nhãn của sản phẩm này</span>
           {pending.has("reviewed") && <> <PendingBadge /></>}
-          <span className="block text-muted-foreground">Sản phẩm rời hàng đợi “cần duyệt”; nhãn được tính là nhãn người duyệt.</span>
+          <span className="block text-muted-foreground">Lưu xong là sản phẩm rời danh sách “Cần duyệt”; sau khi áp dụng, nhãn được tính là nhãn người duyệt.</span>
         </span>
       </label>
 
