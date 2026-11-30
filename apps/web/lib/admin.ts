@@ -700,7 +700,12 @@ export function applySteps(log: string[]): string[] {
       const row = JSON.parse(line) as { at?: string; step?: string; error?: string };
       if (!row.step) continue;
       const text = STEP_TEXT[row.step] ?? row.step;
-      out.push(`${String(row.at ?? "").slice(11, 19)} ${text}${row.error ? `: ${row.error}` : ""}`.trim());
+      const parsed = row.at ? new Date(row.at) : null;
+      const clock =
+        parsed && !Number.isNaN(parsed.getTime())
+          ? parsed.toLocaleTimeString("vi-VN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })
+          : String(row.at ?? "").slice(11, 19);
+      out.push(`${clock} ${text}${row.error ? `: ${row.error}` : ""}`.trim());
     } catch {
       // raw output of a build step
     }
