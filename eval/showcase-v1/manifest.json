@@ -1,0 +1,25 @@
+{
+ "built": "2026-11-30 22:33",
+ "seed": 2026113001,
+ "queries": 100,
+ "by_group": {
+  "A_named": 10,
+  "B_brand": 7,
+  "C_two_items": 7,
+  "D_same_brand": 7,
+  "E_exclusion": 5,
+  "F_kind": 8,
+  "G_place": 5,
+  "H_looks": 6,
+  "I_off_topic": 7,
+  "J_drug_name": 8,
+  "K_ingredient": 8,
+  "L_complaint": 8,
+  "M_without": 4,
+  "N_audience": 4,
+  "O_no_thuoc": 6
+ },
+ "graph_fingerprint": "6ea1025df48f1750def3deafb2b4b8c18c3fe029815549285726ca28a7420376",
+ "sha256": "240e6d8fc4c1b9b5fdc4f90d870e6d79538f8cbebb84287e8a1da3a3cc0a56ee",
+ "search_run_while_building": false
+}

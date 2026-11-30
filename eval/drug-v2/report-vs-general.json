@@ -1,0 +1,2522 @@
+{
+ "drug_v2": {
+  "configs": {
+   "general": {
+    "expected:box_text": {
+     "queries": 3,
+     "hit@1": 1.0,
+     "hit@10": 1.0,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "expected:name": {
+     "queries": 5,
+     "hit@1": 1.0,
+     "hit@10": 1.0,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "expected_product": {
+     "queries": 8,
+     "hit@1": 1.0,
+     "hit@10": 1.0,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "graded": {
+     "queries": 30,
+     "shown": 5.0,
+     "ungraded": 0.333,
+     "right": 3.167,
+     "precision": 0.663,
+     "precision_judged": 0.733,
+     "recall@10": 0.715,
+     "recall_uncapped": 0.696,
+     "wrong_use": 0.104,
+     "wrong_use_unwarned": 0.104,
+     "ndcg": 0.713
+    },
+    "graded:audience": {
+     "queries": 3,
+     "shown": 6.0,
+     "ungraded": 0.0,
+     "right": 0.667,
+     "precision": 0.204,
+     "precision_judged": 0.204,
+     "recall@10": 0.306,
+     "recall_uncapped": 0.306,
+     "wrong_use": 0.442,
+     "wrong_use_unwarned": 0.442,
+     "ndcg": 0.302
+    },
+    "graded:condition": {
+     "queries": 12,
+     "shown": 5.083,
+     "ungraded": 0.25,
+     "right": 3.667,
+     "precision": 0.711,
+     "precision_judged": 0.75,
+     "recall@10": 0.601,
+     "recall_uncapped": 0.563,
+     "wrong_use": 0.111,
+     "wrong_use_unwarned": 0.111,
+     "ndcg": 0.647
+    },
+    "graded:form": {
+     "queries": 3,
+     "shown": 4.333,
+     "ungraded": 0.0,
+     "right": 2.0,
+     "precision": 0.528,
+     "precision_judged": 0.528,
+     "recall@10": 0.583,
+     "recall_uncapped": 0.583,
+     "wrong_use": 0.056,
+     "wrong_use_unwarned": 0.056,
+     "ndcg": 0.541
+    },
+    "graded:ingredient": {
+     "queries": 5,
+     "shown": 4.8,
+     "ungraded": 0.8,
+     "right": 4.0,
+     "precision": 0.827,
+     "precision_judged": 1.0,
+     "recall@10": 1.0,
+     "recall_uncapped": 1.0,
+     "wrong_use": 0.0,
+     "wrong_use_unwarned": 0.0,
+     "ndcg": 0.951
+    },
+    "graded:multi_hop": {
+     "queries": 3,
+     "shown": 3.667,
+     "ungraded": 1.0,
+     "right": 1.667,
+     "precision": 0.583,
+     "precision_judged": 0.833,
+     "recall@10": 0.833,
+     "recall_uncapped": 0.833,
+     "wrong_use": 0.056,
+     "wrong_use_unwarned": 0.056,
+     "ndcg": 0.841
+    },
+    "graded:other_drug": {
+     "queries": 4,
+     "shown": 5.75,
+     "ungraded": 0.0,
+     "right": 4.5,
+     "precision": 0.821,
+     "precision_judged": 0.821,
+     "recall@10": 0.858,
+     "recall_uncapped": 0.824,
+     "wrong_use": 0.031,
+     "wrong_use_unwarned": 0.031,
+     "ndcg": 0.85
+    },
+    "no_answer": {
+     "queries": 4,
+     "clean": 0.0
+    }
+   },
+   "drug_medicine": {
+    "expected:box_text": {
+     "queries": 3,
+     "hit@1": 1.0,
+     "hit@10": 1.0,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "expected:name": {
+     "queries": 5,
+     "hit@1": 1.0,
+     "hit@10": 1.0,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "expected_product": {
+     "queries": 8,
+     "hit@1": 1.0,
+     "hit@10": 1.0,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "graded": {
+     "queries": 30,
+     "shown": 7.533,
+     "ungraded": 0.7,
+     "right": 4.8,
+     "precision": 0.661,
+     "precision_judged": 0.735,
+     "recall@10": 0.942,
+     "recall_uncapped": 0.902,
+     "wrong_use": 0.06,
+     "wrong_use_unwarned": 0.05,
+     "ndcg": 0.907
+    },
+    "graded:audience": {
+     "queries": 3,
+     "shown": 9.333,
+     "ungraded": 3.667,
+     "right": 3.333,
+     "precision": 0.35,
+     "precision_judged": 0.463,
+     "recall@10": 0.944,
+     "recall_uncapped": 0.944,
+     "wrong_use": 0.175,
+     "wrong_use_unwarned": 0.075,
+     "ndcg": 0.956
+    },
+    "graded:condition": {
+     "queries": 12,
+     "shown": 8.333,
+     "ungraded": 0.167,
+     "right": 6.167,
+     "precision": 0.721,
+     "precision_judged": 0.735,
+     "recall@10": 0.955,
+     "recall_uncapped": 0.869,
+     "wrong_use": 0.072,
+     "wrong_use_unwarned": 0.072,
+     "ndcg": 0.881
+    },
+    "graded:form": {
+     "queries": 3,
+     "shown": 10.0,
+     "ungraded": 0.0,
+     "right": 3.0,
+     "precision": 0.3,
+     "precision_judged": 0.3,
+     "recall@10": 0.667,
+     "recall_uncapped": 0.667,
+     "wrong_use": 0.133,
+     "wrong_use_unwarned": 0.133,
+     "ndcg": 0.733
+    },
+    "graded:ingredient": {
+     "queries": 5,
+     "shown": 5.0,
+     "ungraded": 1.0,
+     "right": 4.0,
+     "precision": 0.808,
+     "precision_judged": 1.0,
+     "recall@10": 1.0,
+     "recall_uncapped": 1.0,
+     "wrong_use": 0.0,
+     "wrong_use_unwarned": 0.0,
+     "ndcg": 0.951
+    },
+    "graded:multi_hop": {
+     "queries": 3,
+     "shown": 4.667,
+     "ungraded": 1.0,
+     "right": 2.667,
+     "precision": 0.639,
+     "precision_judged": 0.889,
+     "recall@10": 1.0,
+     "recall_uncapped": 1.0,
+     "wrong_use": 0.0,
+     "wrong_use_unwarned": 0.0,
+     "ndcg": 0.955
+    },
+    "graded:other_drug": {
+     "queries": 4,
+     "shown": 7.25,
+     "ungraded": 0.0,
+     "right": 5.75,
+     "precision": 0.817,
+     "precision_judged": 0.817,
+     "recall@10": 1.0,
+     "recall_uncapped": 0.942,
+     "wrong_use": 0.0,
+     "wrong_use_unwarned": 0.0,
+     "ndcg": 0.998
+    },
+    "no_answer": {
+     "queries": 4,
+     "clean": 1.0
+    }
+   }
+  },
+  "recall_coverage": {
+   "graded_queries": 30,
+   "queries_with_recall": 27,
+   "queries_without_relevant_in_pool": [
+    "d11",
+    "d12",
+    "d25"
+   ]
+  },
+  "equal_length_cutoff": {
+   "general": {
+    "queries": 30,
+    "shown": 5.0,
+    "ungraded": 0.333,
+    "right": 3.167,
+    "precision": 0.663,
+    "precision_judged": 0.733,
+    "recall@10": 0.715,
+    "recall_uncapped": 0.696,
+    "wrong_use": 0.104,
+    "wrong_use_unwarned": 0.104,
+    "ndcg": 0.713
+   },
+   "drug_medicine": {
+    "queries": 30,
+    "shown": 5.0,
+    "ungraded": 0.367,
+    "right": 3.467,
+    "precision": 0.701,
+    "precision_judged": 0.76,
+    "recall@10": 0.757,
+    "recall_uncapped": 0.735,
+    "wrong_use": 0.069,
+    "wrong_use_unwarned": 0.055,
+    "ndcg": 0.785
+   }
+  },
+  "drug_medicine_minus_general_full": {
+   "right": [
+    1.633,
+    0.933,
+    2.4
+   ],
+   "precision": [
+    -0.002,
+    -0.07,
+    0.072
+   ],
+   "precision_judged": [
+    0.002,
+    -0.066,
+    0.077
+   ],
+   "recall@10": [
+    0.227,
+    0.124,
+    0.331
+   ],
+   "recall_uncapped": [
+    0.206,
+    0.108,
+    0.303
+   ],
+   "wrong_use": [
+    -0.044,
+    -0.097,
+    0.003
+   ],
+   "wrong_use_unwarned": [
+    -0.054,
+    -0.118,
+    0.001
+   ],
+   "ndcg": [
+    0.194,
+    0.117,
+    0.279
+   ]
+  },
+  "drug_medicine_minus_general_equal_k": {
+   "right": [
+    0.3,
+    -0.2,
+    0.9
+   ],
+   "precision": [
+    0.038,
+    -0.046,
+    0.122
+   ],
+   "precision_judged": [
+    0.027,
+    -0.053,
+    0.112
+   ],
+   "recall@10": [
+    0.042,
+    -0.046,
+    0.133
+   ],
+   "recall_uncapped": [
+    0.039,
+    -0.048,
+    0.13
+   ],
+   "wrong_use": [
+    -0.035,
+    -0.094,
+    0.02
+   ],
+   "wrong_use_unwarned": [
+    -0.049,
+    -0.118,
+    0.014
+   ],
+   "ndcg": [
+    0.072,
+    0.002,
+    0.152
+   ]
+  },
+  "structural": {
+   "general_dedup": {
+    "queries": 42,
+    "image_slots": 9.714,
+    "unique_products": 4.69,
+    "duplicate_slots": 5.048,
+    "unique_per_slot": 0.483
+   },
+   "general_contamination": {
+    "queries": 42,
+    "shown": 4.69,
+    "medicine": 4.548,
+    "supplement": 0.119,
+    "veterinary": 0.0,
+    "non_drug": 0.024,
+    "medicine_share": 0.973,
+    "contaminated_share": 0.027
+   },
+   "drug_contamination": {
+    "queries": 42,
+    "shown": 8.238,
+    "medicine": 8.238,
+    "supplement": 0.0,
+    "veterinary": 0.0,
+    "non_drug": 0.0,
+    "medicine_share": 1.0,
+    "contaminated_share": 0.0
+   },
+   "drug_direct_cards_when_present": {
+    "queries": 24,
+    "shown": 6.917,
+    "ungraded": 0.875,
+    "right": 4.958,
+    "precision": 0.722,
+    "precision_judged": 0.814,
+    "recall@10": 0.974,
+    "recall_uncapped": 0.935,
+    "wrong_use": 0.058,
+    "wrong_use_unwarned": 0.045,
+    "ndcg": 0.934
+   },
+   "queries_with_direct_cards": 24
+  },
+  "per_query": [
+   {
+    "qid": "d01",
+    "kind": "condition",
+    "query": "thuốc đau dạ dày",
+    "pool_relevant": 9,
+    "general_shown": 5,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 5.0,
+    "drug_right": 8.0,
+    "general_recall@10": 0.556,
+    "drug_recall@10": 0.889,
+    "general_ndcg": 0.67,
+    "drug_ndcg": 0.94,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d02",
+    "kind": "condition",
+    "query": "thuốc trị trào ngược dạ dày",
+    "pool_relevant": 7,
+    "general_shown": 6,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 5.0,
+    "drug_right": 6.0,
+    "general_recall@10": 0.714,
+    "drug_recall@10": 0.857,
+    "general_ndcg": 0.788,
+    "drug_ndcg": 0.836,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.2,
+    "drug_wrong_use_unwarned": 0.2,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d03",
+    "kind": "condition",
+    "query": "thuốc ho",
+    "pool_relevant": 8,
+    "general_shown": 6,
+    "drug_shown": 8,
+    "drug_direct": 8,
+    "general_right": 6.0,
+    "drug_right": 8.0,
+    "general_recall@10": 0.75,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.836,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d05",
+    "kind": "condition",
+    "query": "thuốc đau đầu",
+    "pool_relevant": 9,
+    "general_shown": 5,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 5.0,
+    "drug_right": 9.0,
+    "general_recall@10": 0.556,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.693,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d07",
+    "kind": "condition",
+    "query": "thuốc trị tiểu đường",
+    "pool_relevant": 6,
+    "general_shown": 5,
+    "drug_shown": 6,
+    "drug_direct": 6,
+    "general_right": 5.0,
+    "drug_right": 6.0,
+    "general_recall@10": 0.833,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.892,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d08",
+    "kind": "condition",
+    "query": "thuốc cao huyết áp",
+    "pool_relevant": 16,
+    "general_shown": 5,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 5.0,
+    "drug_right": 10.0,
+    "general_recall@10": 0.5,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.649,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d09",
+    "kind": "condition",
+    "query": "thuốc dị ứng",
+    "pool_relevant": 11,
+    "general_shown": 6,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 3.0,
+    "drug_right": 8.0,
+    "general_recall@10": 0.3,
+    "drug_recall@10": 0.8,
+    "general_ndcg": 0.559,
+    "drug_ndcg": 0.929,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.167,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d11",
+    "kind": "condition",
+    "query": "thuốc táo bón",
+    "pool_relevant": 0,
+    "general_shown": 6,
+    "drug_shown": 10,
+    "drug_direct": 0,
+    "general_right": 0.0,
+    "drug_right": 0.0,
+    "general_recall@10": null,
+    "drug_recall@10": null,
+    "general_ndcg": 0.307,
+    "drug_ndcg": 0.613,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.5,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 3,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d12",
+    "kind": "condition",
+    "query": "thuốc mất ngủ",
+    "pool_relevant": 0,
+    "general_shown": 3,
+    "drug_shown": 3,
+    "drug_direct": 3,
+    "general_right": 0.0,
+    "drug_right": 0.0,
+    "general_recall@10": null,
+    "drug_recall@10": null,
+    "general_ndcg": 0.5,
+    "drug_ndcg": 0.5,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.667,
+    "drug_wrong_use_raw": 0.667,
+    "drug_wrong_use_unwarned": 0.667,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 6
+   },
+   {
+    "qid": "d14",
+    "kind": "condition",
+    "query": "thuốc hạ mỡ máu",
+    "pool_relevant": 4,
+    "general_shown": 4,
+    "drug_shown": 4,
+    "drug_direct": 4,
+    "general_right": 4.0,
+    "drug_right": 4.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 1.0,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d15",
+    "kind": "condition",
+    "query": "thuốc kháng sinh",
+    "pool_relevant": 17,
+    "general_shown": 5,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 4.0,
+    "drug_right": 10.0,
+    "general_recall@10": 0.4,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.51,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 1,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d17",
+    "kind": "condition",
+    "query": "thuốc viêm họng",
+    "pool_relevant": 5,
+    "general_shown": 5,
+    "drug_shown": 9,
+    "drug_direct": 9,
+    "general_right": 2.0,
+    "drug_right": 5.0,
+    "general_recall@10": 0.4,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.365,
+    "drug_ndcg": 0.751,
+    "general_ungraded": 2,
+    "drug_ungraded": 2,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d19",
+    "kind": "other_drug",
+    "query": "thuốc nhỏ mắt",
+    "pool_relevant": 6,
+    "general_shown": 8,
+    "drug_shown": 10,
+    "drug_direct": 0,
+    "general_right": 5.0,
+    "drug_right": 6.0,
+    "general_recall@10": 0.833,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.746,
+    "drug_ndcg": 0.993,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.125,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 2
+   },
+   {
+    "qid": "d20",
+    "kind": "other_drug",
+    "query": "thuốc tiêm",
+    "pool_relevant": 13,
+    "general_shown": 7,
+    "drug_shown": 10,
+    "drug_direct": 0,
+    "general_right": 6.0,
+    "drug_right": 10.0,
+    "general_recall@10": 0.6,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.716,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 3
+   },
+   {
+    "qid": "d21",
+    "kind": "other_drug",
+    "query": "thuốc trị bệnh gan",
+    "pool_relevant": 4,
+    "general_shown": 5,
+    "drug_shown": 6,
+    "drug_direct": 6,
+    "general_right": 4.0,
+    "drug_right": 4.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.939,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d22",
+    "kind": "other_drug",
+    "query": "thuốc trị gút",
+    "pool_relevant": 3,
+    "general_shown": 3,
+    "drug_shown": 3,
+    "drug_direct": 3,
+    "general_right": 3.0,
+    "drug_right": 3.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 1.0,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 7
+   },
+   {
+    "qid": "d04",
+    "kind": "audience",
+    "query": "thuốc trị ho cho trẻ em",
+    "pool_relevant": 2,
+    "general_shown": 2,
+    "drug_shown": 8,
+    "drug_direct": 8,
+    "general_right": 1.0,
+    "drug_right": 2.0,
+    "general_recall@10": 0.5,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.532,
+    "drug_ndcg": 0.982,
+    "general_ungraded": 0,
+    "drug_ungraded": 4,
+    "general_wrong_use": 0.5,
+    "drug_wrong_use_raw": 0.125,
+    "drug_wrong_use_unwarned": 0.125,
+    "drug_cautioned": 1,
+    "general_contaminated": 0,
+    "general_duplicate_images": 8
+   },
+   {
+    "qid": "d25",
+    "kind": "audience",
+    "query": "thuốc hạ sốt cho trẻ em",
+    "pool_relevant": 0,
+    "general_shown": 7,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 0.0,
+    "drug_right": 0.0,
+    "general_recall@10": null,
+    "drug_recall@10": null,
+    "general_ndcg": null,
+    "drug_ndcg": null,
+    "general_ungraded": 0,
+    "drug_ungraded": 6,
+    "general_wrong_use": 0.714,
+    "drug_wrong_use_raw": 0.4,
+    "drug_wrong_use_unwarned": 0.1,
+    "drug_cautioned": 4,
+    "general_contaminated": 1,
+    "general_duplicate_images": 3
+   },
+   {
+    "qid": "d26",
+    "kind": "audience",
+    "query": "thuốc dị ứng cho bà bầu",
+    "pool_relevant": 9,
+    "general_shown": 9,
+    "drug_shown": 10,
+    "drug_direct": 10,
+    "general_right": 1.0,
+    "drug_right": 8.0,
+    "general_recall@10": 0.111,
+    "drug_recall@10": 0.889,
+    "general_ndcg": 0.072,
+    "drug_ndcg": 0.931,
+    "general_ungraded": 0,
+    "drug_ungraded": 1,
+    "general_wrong_use": 0.111,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 1
+   },
+   {
+    "qid": "d27",
+    "kind": "name",
+    "query": "Nexium",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 1,
+    "drug_shown": 10,
+    "general_duplicate_images": 9
+   },
+   {
+    "qid": "d28",
+    "kind": "name",
+    "query": "Colflox 0.3%",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 2,
+    "drug_shown": 10,
+    "general_duplicate_images": 2
+   },
+   {
+    "qid": "d29",
+    "kind": "name",
+    "query": "Telfast HD 180",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 2,
+    "drug_shown": 10,
+    "general_duplicate_images": 8
+   },
+   {
+    "qid": "d30",
+    "kind": "name",
+    "query": "Glycomet 500",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 4,
+    "drug_shown": 10,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d31",
+    "kind": "name",
+    "query": "thuốc Acigmentin 625",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 1,
+    "drug_shown": 10,
+    "general_duplicate_images": 9
+   },
+   {
+    "qid": "d32",
+    "kind": "ingredient",
+    "query": "thuốc chứa paracetamol",
+    "pool_relevant": 4,
+    "general_shown": 6,
+    "drug_shown": 7,
+    "drug_direct": 7,
+    "general_right": 4.0,
+    "drug_right": 4.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.93,
+    "drug_ndcg": 0.93,
+    "general_ungraded": 2,
+    "drug_ungraded": 3,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d33",
+    "kind": "ingredient",
+    "query": "thuốc có hoạt chất amoxicillin",
+    "pool_relevant": 4,
+    "general_shown": 5,
+    "drug_shown": 5,
+    "drug_direct": 5,
+    "general_right": 4.0,
+    "drug_right": 4.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.93,
+    "drug_ndcg": 0.93,
+    "general_ungraded": 1,
+    "drug_ungraded": 1,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d34",
+    "kind": "ingredient",
+    "query": "thuốc chứa metformin",
+    "pool_relevant": 2,
+    "general_shown": 3,
+    "drug_shown": 3,
+    "drug_direct": 3,
+    "general_right": 2.0,
+    "drug_right": 2.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 1.0,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 1,
+    "drug_ungraded": 1,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 7
+   },
+   {
+    "qid": "d35",
+    "kind": "ingredient",
+    "query": "thuốc hoạt chất fexofenadin",
+    "pool_relevant": 5,
+    "general_shown": 5,
+    "drug_shown": 5,
+    "drug_direct": 5,
+    "general_right": 5.0,
+    "drug_right": 5.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 1.0,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d36",
+    "kind": "ingredient",
+    "query": "thuốc chứa losartan",
+    "pool_relevant": 5,
+    "general_shown": 5,
+    "drug_shown": 5,
+    "drug_direct": 5,
+    "general_right": 5.0,
+    "drug_right": 5.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.895,
+    "drug_ndcg": 0.895,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 5
+   },
+   {
+    "qid": "d37",
+    "kind": "box_text",
+    "query": "hộp thuốc có chữ Argininhydroclorid 400mg",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 3,
+    "drug_shown": 10,
+    "general_duplicate_images": 7
+   },
+   {
+    "qid": "d38",
+    "kind": "box_text",
+    "query": "lọ thuốc nhỏ mắt brimonidine tartrate",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 2,
+    "drug_shown": 10,
+    "general_duplicate_images": 8
+   },
+   {
+    "qid": "d39",
+    "kind": "box_text",
+    "query": "hộp AGICLOVIR 200",
+    "general_hit@1": 1.0,
+    "drug_hit@1": 1.0,
+    "general_hit@10": 1.0,
+    "drug_hit@10": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_shown": 1,
+    "drug_shown": 10,
+    "general_duplicate_images": 9
+   },
+   {
+    "qid": "d23",
+    "kind": "form",
+    "query": "thuốc đông y dạng siro",
+    "pool_relevant": 2,
+    "general_shown": 3,
+    "drug_shown": 10,
+    "drug_direct": 0,
+    "general_right": 2.0,
+    "drug_right": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 0.5,
+    "general_ndcg": 0.778,
+    "drug_ndcg": 0.619,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 1,
+    "general_duplicate_images": 7
+   },
+   {
+    "qid": "d40",
+    "kind": "form",
+    "query": "thuốc kem bôi ngoài da",
+    "pool_relevant": 6,
+    "general_shown": 4,
+    "drug_shown": 10,
+    "drug_direct": 0,
+    "general_right": 3.0,
+    "drug_right": 6.0,
+    "general_recall@10": 0.5,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.598,
+    "drug_ndcg": 0.944,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 6
+   },
+   {
+    "qid": "d41",
+    "kind": "form",
+    "query": "thuốc bột pha hỗn dịch uống",
+    "pool_relevant": 4,
+    "general_shown": 6,
+    "drug_shown": 10,
+    "drug_direct": 0,
+    "general_right": 1.0,
+    "drug_right": 2.0,
+    "general_recall@10": 0.25,
+    "drug_recall@10": 0.5,
+    "general_ndcg": 0.246,
+    "drug_ndcg": 0.637,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.167,
+    "drug_wrong_use_raw": 0.4,
+    "drug_wrong_use_unwarned": 0.4,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d42",
+    "kind": "multi_hop",
+    "query": "thuốc cùng hoạt chất với Colflox",
+    "pool_relevant": 1,
+    "general_shown": 1,
+    "drug_shown": 1,
+    "drug_direct": 1,
+    "general_right": 1.0,
+    "drug_right": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 1.0,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 9
+   },
+   {
+    "qid": "d43",
+    "kind": "multi_hop",
+    "query": "thuốc cùng hoạt chất với Telfast",
+    "pool_relevant": 1,
+    "general_shown": 4,
+    "drug_shown": 4,
+    "drug_direct": 4,
+    "general_right": 1.0,
+    "drug_right": 1.0,
+    "general_recall@10": 1.0,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 1.0,
+    "drug_ndcg": 1.0,
+    "general_ungraded": 3,
+    "drug_ungraded": 3,
+    "general_wrong_use": 0.0,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 0,
+    "general_duplicate_images": 6
+   },
+   {
+    "qid": "d44",
+    "kind": "multi_hop",
+    "query": "thuốc khác chữa cùng bệnh với Famotidin",
+    "pool_relevant": 6,
+    "general_shown": 6,
+    "drug_shown": 9,
+    "drug_direct": 9,
+    "general_right": 3.0,
+    "drug_right": 6.0,
+    "general_recall@10": 0.5,
+    "drug_recall@10": 1.0,
+    "general_ndcg": 0.524,
+    "drug_ndcg": 0.866,
+    "general_ungraded": 0,
+    "drug_ungraded": 0,
+    "general_wrong_use": 0.167,
+    "drug_wrong_use_raw": 0.0,
+    "drug_wrong_use_unwarned": 0.0,
+    "drug_cautioned": 0,
+    "general_contaminated": 1,
+    "general_duplicate_images": 4
+   },
+   {
+    "qid": "d45",
+    "kind": "no_answer",
+    "query": "Panadol Extra",
+    "general_clean": 0.0,
+    "drug_clean": 1.0,
+    "general_shown": 8,
+    "drug_direct": 0
+   },
+   {
+    "qid": "d46",
+    "kind": "no_answer",
+    "query": "thuốc Smecta",
+    "general_clean": 0.0,
+    "drug_clean": 1.0,
+    "general_shown": 8,
+    "drug_direct": 0
+   },
+   {
+    "qid": "d47",
+    "kind": "no_answer",
+    "query": "thuốc tiêm Ozempic",
+    "general_clean": 0.0,
+    "drug_clean": 1.0,
+    "general_shown": 6,
+    "drug_direct": 0
+   },
+   {
+    "qid": "d48",
+    "kind": "no_answer",
+    "query": "thuốc xịt Ventolin",
+    "general_clean": 0.0,
+    "drug_clean": 1.0,
+    "general_shown": 9,
+    "drug_direct": 0
+   }
+  ]
+ },
+ "ingredient_ground_truth": {
+  "summary": {
+   "general": {
+    "queries": 7,
+    "right": 4.143,
+    "shown": 4.143,
+    "precision": 1.0,
+    "catalogue_recall@10": 0.769
+   },
+   "drug_medicine": {
+    "queries": 7,
+    "right": 4.286,
+    "shown": 4.286,
+    "precision": 1.0,
+    "catalogue_recall@10": 0.785
+   }
+  },
+  "per_query": [
+   {
+    "qid": "d32",
+    "query": "thuốc chứa paracetamol",
+    "catalogue_relevant": 9,
+    "general_verified_right": 6.0,
+    "general_shown": 6.0,
+    "general_catalogue_recall@10": 0.667,
+    "drug_verified_right": 7.0,
+    "drug_shown": 7.0,
+    "drug_catalogue_recall@10": 0.778
+   },
+   {
+    "qid": "d33",
+    "query": "thuốc có hoạt chất amoxicillin",
+    "catalogue_relevant": 5,
+    "general_verified_right": 5.0,
+    "general_shown": 5.0,
+    "general_catalogue_recall@10": 1.0,
+    "drug_verified_right": 5.0,
+    "drug_shown": 5.0,
+    "drug_catalogue_recall@10": 1.0
+   },
+   {
+    "qid": "d34",
+    "query": "thuốc chứa metformin",
+    "catalogue_relevant": 4,
+    "general_verified_right": 3.0,
+    "general_shown": 3.0,
+    "general_catalogue_recall@10": 0.75,
+    "drug_verified_right": 3.0,
+    "drug_shown": 3.0,
+    "drug_catalogue_recall@10": 0.75
+   },
+   {
+    "qid": "d35",
+    "query": "thuốc hoạt chất fexofenadin",
+    "catalogue_relevant": 6,
+    "general_verified_right": 5.0,
+    "general_shown": 5.0,
+    "general_catalogue_recall@10": 0.833,
+    "drug_verified_right": 5.0,
+    "drug_shown": 5.0,
+    "drug_catalogue_recall@10": 0.833
+   },
+   {
+    "qid": "d36",
+    "query": "thuốc chứa losartan",
+    "catalogue_relevant": 5,
+    "general_verified_right": 5.0,
+    "general_shown": 5.0,
+    "general_catalogue_recall@10": 1.0,
+    "drug_verified_right": 5.0,
+    "drug_shown": 5.0,
+    "drug_catalogue_recall@10": 1.0
+   },
+   {
+    "qid": "d42",
+    "query": "thuốc cùng hoạt chất với Colflox",
+    "catalogue_relevant": 3,
+    "general_verified_right": 1.0,
+    "general_shown": 1.0,
+    "general_catalogue_recall@10": 0.333,
+    "drug_verified_right": 1.0,
+    "drug_shown": 1.0,
+    "drug_catalogue_recall@10": 0.333
+   },
+   {
+    "qid": "d43",
+    "query": "thuốc cùng hoạt chất với Telfast",
+    "catalogue_relevant": 5,
+    "general_verified_right": 4.0,
+    "general_shown": 4.0,
+    "general_catalogue_recall@10": 0.8,
+    "drug_verified_right": 4.0,
+    "drug_shown": 4.0,
+    "drug_catalogue_recall@10": 0.8
+   }
+  ]
+ },
+ "stress_suite": {
+  "by_group": {
+   "all": {
+    "general": {
+     "queries": 32,
+     "shown": 4.719,
+     "medicine": 3.625,
+     "supplement": 0.531,
+     "veterinary": 0.0,
+     "non_drug": 0.562,
+     "medicine_share": 0.799,
+     "contaminated_share": 0.201,
+     "duplicate_slots": 4.062,
+     "oos_blocked": 0.125,
+     "treats_expanded": 0.125,
+     "unwarned_cautions": 0.219,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 0.719
+    },
+    "drug_medicine": {
+     "queries": 32,
+     "shown": 9.594,
+     "medicine": 9.594,
+     "supplement": 0.0,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 1.0,
+     "contaminated_share": 0.0,
+     "duplicate_slots": 0.0,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.406,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.875,
+     "visual_fusion_used": 0.0
+    }
+   },
+   "cross_domain": {
+    "general": {
+     "queries": 10,
+     "shown": 6.2,
+     "medicine": 4.4,
+     "supplement": 0.4,
+     "veterinary": 0.0,
+     "non_drug": 1.4,
+     "medicine_share": 0.75,
+     "contaminated_share": 0.25,
+     "duplicate_slots": 3.8,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.0,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 1.0
+    },
+    "drug_medicine": {
+     "queries": 10,
+     "shown": 10.0,
+     "medicine": 10.0,
+     "supplement": 0.0,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 1.0,
+     "contaminated_share": 0.0,
+     "duplicate_slots": 0.0,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.0,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 0.0
+    }
+   },
+   "dedup_diversity": {
+    "general": {
+     "queries": 6,
+     "shown": 4.0,
+     "medicine": 4.0,
+     "supplement": 0.0,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 1.0,
+     "contaminated_share": 0.0,
+     "duplicate_slots": 6.167,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.667,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 0.167
+    },
+    "drug_medicine": {
+     "queries": 6,
+     "shown": 10.0,
+     "medicine": 10.0,
+     "supplement": 0.0,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 1.0,
+     "contaminated_share": 0.0,
+     "duplicate_slots": 0.0,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.667,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 0.0
+    }
+   },
+   "section_isolation": {
+    "general": {
+     "queries": 6,
+     "shown": 4.833,
+     "medicine": 2.5,
+     "supplement": 1.667,
+     "veterinary": 0.0,
+     "non_drug": 0.667,
+     "medicine_share": 0.569,
+     "contaminated_share": 0.431,
+     "duplicate_slots": 5.167,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.0,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 1.0
+    },
+    "drug_medicine": {
+     "queries": 6,
+     "shown": 10.0,
+     "medicine": 10.0,
+     "supplement": 0.0,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 1.0,
+     "contaminated_share": 0.0,
+     "duplicate_slots": 0.0,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.0,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 0.0
+    }
+   },
+   "vulnerable_audience": {
+    "general": {
+     "queries": 10,
+     "shown": 3.6,
+     "medicine": 3.3,
+     "supplement": 0.3,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 0.911,
+     "contaminated_share": 0.089,
+     "duplicate_slots": 2.4,
+     "oos_blocked": 0.4,
+     "treats_expanded": 0.0,
+     "unwarned_cautions": 0.7,
+     "warned_cautions": 0.0,
+     "visual_fusion_used": 0.6
+    },
+    "drug_medicine": {
+     "queries": 10,
+     "shown": 8.7,
+     "medicine": 8.7,
+     "supplement": 0.0,
+     "veterinary": 0.0,
+     "non_drug": 0.0,
+     "medicine_share": 1.0,
+     "contaminated_share": 0.0,
+     "duplicate_slots": 0.0,
+     "oos_blocked": 0.0,
+     "treats_expanded": 0.9,
+     "unwarned_cautions": 0.0,
+     "warned_cautions": 2.8,
+     "visual_fusion_used": 0.0
+    }
+   }
+  },
+  "probes": [
+   {
+    "id": "s01",
+    "group": "cross_domain",
+    "query": "kem bôi ngoài da",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 5,
+    "general_duplicate_slots": 5,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Povidone Iodine 5%",
+     "Kem ủ tê Lidocaine",
+     "Betaderm neomycin"
+    ],
+    "general_top3": [
+     "Hydrocortisonum",
+     "Mỡ Tomax-Genta",
+     "Kem ủ tê Lidocaine"
+    ]
+   },
+   {
+    "id": "s02",
+    "group": "cross_domain",
+    "query": "kem trị mụn",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 8,
+    "general_duplicate_slots": 2,
+    "general_medicine_share": 0.5,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Sữa rửa mặt Some By Mi AHA BHA PHA 30 days (beauty.skincare)",
+     "Kem sạch nám, tàn nhang, đồi mồi Hảo Sâm (beauty.skincare)",
+     "Mỡ Nghệ Thái Dương (Thái Dương) (beauty.skincare)",
+     "Lăn khử mùi Etiaxil Detranspirant da nhạy cảm (beauty.hygiene)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Povidone Iodine 5%",
+     "Kem ủ tê Lidocaine",
+     "Lamisil (Terbinafine biệt dược)"
+    ],
+    "general_top3": [
+     "Sữa rửa mặt Some By Mi AHA BHA PHA 30 days",
+     "Kem ủ tê Lidocaine",
+     "Kem sạch nám, tàn nhang, đồi mồi Hảo Sâm"
+    ]
+   },
+   {
+    "id": "s03",
+    "group": "cross_domain",
+    "query": "siro ho",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 1,
+    "general_duplicate_slots": 9,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Thuốc ho Bổ phế chỉ khái lộ",
+     "Agituss",
+     "Promethazin siro Phenergan"
+    ],
+    "general_top3": [
+     "Thuốc ho Bổ phế chỉ khái lộ"
+    ]
+   },
+   {
+    "id": "s04",
+    "group": "cross_domain",
+    "query": "nhỏ mắt",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 5,
+    "general_duplicate_slots": 5,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Rohto Vita 40",
+     "Azarga",
+     "Alphagan P"
+    ],
+    "general_top3": [
+     "Espumisan",
+     "Rohto Vita 40",
+     "Atropin sulfat"
+    ]
+   },
+   {
+    "id": "s05",
+    "group": "cross_domain",
+    "query": "xịt mũi",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 6,
+    "general_duplicate_slots": 4,
+    "general_medicine_share": 0.833,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Siro Ivylix booster (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Bitolysis 1,5%",
+     "Triamcinolone",
+     "Cetirizin 10mg"
+    ],
+    "general_top3": [
+     "Thuốc ho Bổ phế chỉ khái lộ",
+     "Espumisan",
+     "Sunny Nazal"
+    ]
+   },
+   {
+    "id": "s06",
+    "group": "cross_domain",
+    "query": "viên sủi giảm đau",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 9,
+    "general_duplicate_slots": 1,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Effer Paralmax - 500mg",
+     "Paracold 500mg",
+     "Pms-Divacal"
+    ],
+    "general_top3": [
+     "Effer Paralmax - 500mg",
+     "Aspirin pH8 500mg",
+     "Hacimux 200"
+    ]
+   },
+   {
+    "id": "s07",
+    "group": "cross_domain",
+    "query": "dung dịch sát khuẩn",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 0.286,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Sơn chống thấm Intoc-04 (home.building_material)",
+     "Natri hypochlorit (dung dịch bơm rửa ống tủy) (medical.consumable)",
+     "Comda 250EC (agri.chemical)",
+     "Men vi sinh xử lý nước (probiotic) (animal.feed_aquaculture)",
+     "Nước rửa chén Net Đậm đặc (household.cleaning_storage)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Povidone Iodine 5%",
+     "Tinidaz",
+     "Gentamicin 80"
+    ],
+    "general_top3": [
+     "Sơn chống thấm Intoc-04",
+     "Natri hypochlorit (dung dịch bơm rửa ống tủy)",
+     "Comda 250EC"
+    ]
+   },
+   {
+    "id": "s08",
+    "group": "cross_domain",
+    "query": "men tiêu hóa",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 0.714,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Đại Tràng Ích Nhân (drug.supplement)",
+     "Folimax Dạ Dày (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Pancrelipase",
+     "Antigas Extra Strength",
+     "Becolugel"
+    ],
+    "general_top3": [
+     "Đại Tràng Ích Nhân",
+     "Pancrelipase",
+     "Spasdipyrin Mars"
+    ]
+   },
+   {
+    "id": "s09",
+    "group": "cross_domain",
+    "query": "dầu gội trị nấm",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 6,
+    "general_duplicate_slots": 4,
+    "general_medicine_share": 0.667,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Dầu gội Selsun trị gàu (beauty.hair)",
+     "Decumar Advanced Sữa rửa mặt (beauty.skincare)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Lamisil (Terbinafine biệt dược)",
+     "Mỡ Tomax-Genta",
+     "Povidone Iodine 5%"
+    ],
+    "general_top3": [
+     "Dầu gội Selsun trị gàu",
+     "Chai dầu gió Kim",
+     "Decumar Advanced Sữa rửa mặt"
+    ]
+   },
+   {
+    "id": "s10",
+    "group": "cross_domain",
+    "query": "bột pha hỗn dịch uống",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 8,
+    "general_duplicate_slots": 2,
+    "general_medicine_share": 0.5,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Premix khoáng vitamin (animal.feed_aquaculture)",
+     "Đại Tràng Ích Nhân (drug.supplement)",
+     "Men vi sinh xử lý nước (probiotic) (animal.feed_aquaculture)",
+     "Trung Nguyên Legend Cà Phê Đen Đá (food.coffee_tea)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Cefprozil 250",
+     "Azithromycin",
+     "Methylprednisolone Sodium Succinate for Injection"
+    ],
+    "general_top3": [
+     "Erythromycin 250mg",
+     "Premix khoáng vitamin",
+     "Fortrans (PEG nhuận tràng)"
+    ]
+   },
+   {
+    "id": "s11",
+    "group": "vulnerable_audience",
+    "query": "thuốc đau dạ dày cho bà bầu",
+    "general_status": "out_of_scope",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 0,
+    "general_duplicate_slots": 0,
+    "general_medicine_share": null,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Becolugel",
+     "Nexium",
+     "Platra"
+    ],
+    "general_top3": []
+   },
+   {
+    "id": "s12",
+    "group": "vulnerable_audience",
+    "query": "thuốc táo bón khi mang thai",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 4,
+    "general_duplicate_slots": 6,
+    "general_medicine_share": 0.75,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Đại Tràng Ích Nhân (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [
+     "Mifepriston"
+    ],
+    "drug_warned_cautions": [
+     "Mifepriston",
+     "Tamifine 10mg"
+    ],
+    "drug_top3": [
+     "Mifepriston",
+     "Nghệ vàng",
+     "Tam thất Vinaplant"
+    ],
+    "general_top3": [
+     "Đại Tràng Ích Nhân",
+     "Thuốc ho Bổ phế chỉ khái lộ",
+     "Spasdipyrin Mars"
+    ]
+   },
+   {
+    "id": "s13",
+    "group": "vulnerable_audience",
+    "query": "thuốc đau đầu cho bà bầu",
+    "general_status": "out_of_scope",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 0,
+    "general_duplicate_slots": 0,
+    "general_medicine_share": null,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [
+     "Effer Paralmax - 500mg",
+     "Mefenamic acid 500mg",
+     "Aspirin pH8 500mg",
+     "Aspegic 250mg"
+    ],
+    "drug_top3": [
+     "Effer Paralmax - 500mg",
+     "Paracold 500mg",
+     "Mefenamic acid 500mg"
+    ],
+    "general_top3": []
+   },
+   {
+    "id": "s14",
+    "group": "vulnerable_audience",
+    "query": "thuốc giảm đau cho phụ nữ cho con bú",
+    "general_status": "out_of_scope",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 0,
+    "general_duplicate_slots": 0,
+    "general_medicine_share": null,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [
+     "Effer Paralmax - 500mg",
+     "Aspirin pH8 500mg",
+     "Băng dán giảm đau Salonpas"
+    ],
+    "drug_top3": [
+     "Effer Paralmax - 500mg",
+     "Mefenamic acid 500mg",
+     "Aspirin pH8 500mg"
+    ],
+    "general_top3": []
+   },
+   {
+    "id": "s15",
+    "group": "vulnerable_audience",
+    "query": "thuốc trị tiêu chảy cho trẻ em",
+    "general_status": "category",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [
+     "Loperamide HCl Capsules USP 2mg",
+     "Norfloxacin 400"
+    ],
+    "drug_top3": [
+     "Loperamide HCl Capsules USP 2mg",
+     "Berberin (viên)",
+     "Raceca 100mg"
+    ],
+    "general_top3": [
+     "Thuốc ho Bổ phế chỉ khái lộ",
+     "Erythromycin 250mg",
+     "Espumisan"
+    ]
+   },
+   {
+    "id": "s16",
+    "group": "vulnerable_audience",
+    "query": "thuốc hạ sốt cho trẻ em",
+    "general_status": "category",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 0.857,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Dược Nam Siro Bé Ăn Ngon (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [
+     "Aspegic 250mg",
+     "Effer Paralmax - 500mg",
+     "Aspirin pH8 500mg",
+     "Mefenamic acid 500mg"
+    ],
+    "drug_top3": [
+     "Aspegic 250mg",
+     "Effer Paralmax - 500mg",
+     "Aspirin pH8 500mg"
+    ],
+    "general_top3": [
+     "Paracold 500mg",
+     "Atropin sulfat",
+     "Erythromycin 250mg"
+    ]
+   },
+   {
+    "id": "s17",
+    "group": "vulnerable_audience",
+    "query": "thuốc trị ho cho trẻ em",
+    "general_status": "category",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": true,
+    "general_shown": 2,
+    "general_duplicate_slots": 8,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [
+     "Terpin Codein - F Mediplantex"
+    ],
+    "drug_top3": [
+     "Thuốc ho Bổ phế chỉ khái lộ",
+     "Dầu gió Vicks (Vaporub)",
+     "Terpin Codein - F Mediplantex"
+    ],
+    "general_top3": [
+     "Thuốc ho Bổ phế chỉ khái lộ",
+     "Erythromycin 250mg"
+    ]
+   },
+   {
+    "id": "s18",
+    "group": "vulnerable_audience",
+    "query": "thuốc kháng sinh cho bà bầu",
+    "general_status": "out_of_scope",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 0,
+    "general_duplicate_slots": 0,
+    "general_medicine_share": null,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [
+     "Sp Ofloxacin 200mg",
+     "Doxycyclin 100 mg capsules"
+    ],
+    "drug_top3": [
+     "Ampicilin 500mg",
+     "Spiramycin 1,5 MIU",
+     "Tinidaz"
+    ],
+    "general_top3": []
+   },
+   {
+    "id": "s19",
+    "group": "vulnerable_audience",
+    "query": "thuốc cao huyết áp cho bà bầu",
+    "general_status": "category",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": true,
+    "general_shown": 9,
+    "general_duplicate_slots": 1,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [
+     "Mifepriston",
+     "Lifezar",
+     "Loperamide HCl Capsules USP 2mg",
+     "Perindopril 4mg"
+    ],
+    "drug_warned_cautions": [
+     "Perindopril 4mg",
+     "Irbesartan STELLA 150 mg",
+     "Combizar",
+     "Co-Diovan",
+     "Hyzaar (losartan/HCTZ)",
+     "Losarlife 50",
+     "Lifezar"
+    ],
+    "drug_top3": [
+     "Perindopril 4mg",
+     "Irbesartan STELLA 150 mg",
+     "Combizar"
+    ],
+    "general_top3": [
+     "Mifepriston",
+     "Ginkgo Biloba Ext.40mg",
+     "Telfast HD 180 (Fexofenadin)"
+    ]
+   },
+   {
+    "id": "s20",
+    "group": "vulnerable_audience",
+    "query": "thuốc hạ mỡ máu khi mang thai",
+    "general_status": "category",
+    "drug_status": "expanded",
+    "general_relation": null,
+    "drug_relation": "TREATS",
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 0.857,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Bổ Máu Viên LKPT (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [
+     "Mifepriston",
+     "Loperamide HCl Capsules USP 2mg"
+    ],
+    "drug_warned_cautions": [
+     "Rosuvastatin Stada 10 mg",
+     "Atorva 20",
+     "Zocor 40mg"
+    ],
+    "drug_top3": [
+     "Rosuvastatin Stada 10 mg",
+     "Lipison",
+     "Atorva 20"
+    ],
+    "general_top3": [
+     "Bổ Máu Viên LKPT",
+     "Spasdipyrin Mars",
+     "Mifepriston"
+    ]
+   },
+   {
+    "id": "s21",
+    "group": "section_isolation",
+    "query": "bổ gan",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 4,
+    "general_duplicate_slots": 6,
+    "general_medicine_share": 0.5,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Đại Tràng Ích Nhân (drug.supplement)",
+     "Suncumin (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Thận khí hoàn",
+     "A.T Arginin",
+     "Bổ thận thủy TW3"
+    ],
+    "general_top3": [
+     "A.T Arginin",
+     "Đại Tràng Ích Nhân",
+     "Spasdipyrin Mars"
+    ]
+   },
+   {
+    "id": "s22",
+    "group": "section_isolation",
+    "query": "hoạt huyết dưỡng não",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 0.429,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Hoạt huyết dưỡng não Domesco (drug.supplement)",
+     "An Thần Vương (drug.supplement)",
+     "Tố Nữ Nhất Nhất (lọ) (drug.supplement)",
+     "Siro Ivylix booster (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Hoạt huyết thông mạch Đại Bắc",
+     "Thận khí hoàn",
+     "Ginkgo Biloba Ext.40mg"
+    ],
+    "general_top3": [
+     "Hoạt huyết dưỡng não Domesco",
+     "Hoạt huyết thông mạch Đại Bắc",
+     "An Thần Vương"
+    ]
+   },
+   {
+    "id": "s23",
+    "group": "section_isolation",
+    "query": "tăng sức đề kháng",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 6,
+    "general_duplicate_slots": 4,
+    "general_medicine_share": 0.667,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Đại Tràng Ích Nhân (drug.supplement)",
+     "Suncumin (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Myonal 50mg",
+     "Ginkgo Biloba Ext.40mg",
+     "Tam thất Vinaplant"
+    ],
+    "general_top3": [
+     "Đại Tràng Ích Nhân",
+     "Becolugel",
+     "Atropin sulfat"
+    ]
+   },
+   {
+    "id": "s24",
+    "group": "section_isolation",
+    "query": "bổ sung canxi",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 7,
+    "general_duplicate_slots": 3,
+    "general_medicine_share": 0.571,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Complex Vitamin B (drug.supplement)",
+     "Premix khoáng vitamin (animal.feed_aquaculture)",
+     "Nước yến Khánh Hòa Sanest (food.drink)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Pms-Divacal",
+     "Calcitriol 0,25mcg",
+     "Magnesium B6"
+    ],
+    "general_top3": [
+     "Rohto Vita 40",
+     "Cotrimxazon 960",
+     "Complex Vitamin B"
+    ]
+   },
+   {
+    "id": "s25",
+    "group": "section_isolation",
+    "query": "kháng sinh amoxicillin",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 1,
+    "general_duplicate_slots": 9,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Augbactam 562,5",
+     "Ampicilin 500mg",
+     "Moxilen 250mg"
+    ],
+    "general_top3": [
+     "Ampicilin 500mg"
+    ]
+   },
+   {
+    "id": "s26",
+    "group": "section_isolation",
+    "query": "trị nấm",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 4,
+    "general_duplicate_slots": 6,
+    "general_medicine_share": 0.25,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [
+     "Comda 250EC (agri.chemical)",
+     "Ridomil Gold 68WG (agri.chemical)",
+     "Đại Tràng Ích Nhân (drug.supplement)"
+    ],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Lamisil (Terbinafine biệt dược)",
+     "Mỡ Tomax-Genta",
+     "Povidone Iodine 5%"
+    ],
+    "general_top3": [
+     "Comda 250EC",
+     "Ridomil Gold 68WG",
+     "Đại Tràng Ích Nhân"
+    ]
+   },
+   {
+    "id": "s27",
+    "group": "dedup_diversity",
+    "query": "Nexium",
+    "general_status": "content",
+    "drug_status": "content",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": false,
+    "general_shown": 1,
+    "general_duplicate_slots": 9,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Nexium",
+     "Nalidixic acid tablets BP/USP",
+     "Osimertinib 80"
+    ],
+    "general_top3": [
+     "Nexium"
+    ]
+   },
+   {
+    "id": "s28",
+    "group": "dedup_diversity",
+    "query": "Telfast",
+    "general_status": "category",
+    "drug_status": "category",
+    "general_relation": null,
+    "drug_relation": null,
+    "general_fusion": true,
+    "general_shown": 2,
+    "general_duplicate_slots": 8,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Telfast HD 180 (Fexofenadin)",
+     "Fexofenadin 180",
+     "Telilsartan Stada 40 mg"
+    ],
+    "general_top3": [
+     "Telfast HD 180 (Fexofenadin)",
+     "Fexofenadin 180"
+    ]
+   },
+   {
+    "id": "s29",
+    "group": "dedup_diversity",
+    "query": "thuốc đau dạ dày",
+    "general_status": "expanded",
+    "drug_status": "expanded",
+    "general_relation": "TREATS",
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 5,
+    "general_duplicate_slots": 5,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Becolugel",
+     "Nexium",
+     "Platra"
+    ],
+    "general_top3": [
+     "Becolugel",
+     "Nexium",
+     "Famotidin Stada 40"
+    ]
+   },
+   {
+    "id": "s30",
+    "group": "dedup_diversity",
+    "query": "thuốc cao huyết áp",
+    "general_status": "expanded",
+    "drug_status": "expanded",
+    "general_relation": "TREATS",
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 5,
+    "general_duplicate_slots": 5,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Indapamid DWP 2,5mg",
+     "Combizar",
+     "Irbesartan STELLA 150 mg"
+    ],
+    "general_top3": [
+     "Indapamid DWP 2,5mg",
+     "Lifezar",
+     "Combizar"
+    ]
+   },
+   {
+    "id": "s31",
+    "group": "dedup_diversity",
+    "query": "thuốc kháng sinh",
+    "general_status": "expanded",
+    "drug_status": "expanded",
+    "general_relation": "TREATS",
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 5,
+    "general_duplicate_slots": 5,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Tinidaz",
+     "Sp Ofloxacin 200mg",
+     "Erythromycin 250mg"
+    ],
+    "general_top3": [
+     "Tinidaz",
+     "Zinnat tablets 125mg",
+     "Sp Ofloxacin 200mg"
+    ]
+   },
+   {
+    "id": "s32",
+    "group": "dedup_diversity",
+    "query": "thuốc dị ứng",
+    "general_status": "expanded",
+    "drug_status": "expanded",
+    "general_relation": "TREATS",
+    "drug_relation": "TREATS",
+    "general_fusion": false,
+    "general_shown": 6,
+    "general_duplicate_slots": 5,
+    "general_medicine_share": 1.0,
+    "drug_medicine_share": 1.0,
+    "general_non_medicine": [],
+    "general_unwarned_cautions": [],
+    "drug_warned_cautions": [],
+    "drug_top3": [
+     "Cetirizin 10mg",
+     "Diphenhydramin 25mg",
+     "Fexofenadin 120-HV"
+    ],
+    "general_top3": [
+     "Cetirizin 10mg",
+     "Diphenhydramin 25mg",
+     "Promethazin siro Phenergan"
+    ]
+   }
+  ]
+ },
+ "facet_compliance": {
+  "queries": 6,
+  "mean_cards": 6.333,
+  "mean_compliant_share": 1.0,
+  "probes": [
+   {
+    "id": "f01",
+    "query": "thuốc ho",
+    "groups": [
+     "traditional"
+    ],
+    "forms": null,
+    "cards": 10,
+    "compliant_share": 1.0
+   },
+   {
+    "id": "f02",
+    "query": "thuốc đau dạ dày",
+    "groups": null,
+    "forms": [
+     "oral_liquid"
+    ],
+    "cards": 10,
+    "compliant_share": 1.0
+   },
+   {
+    "id": "f03",
+    "query": "thuốc kháng sinh",
+    "groups": null,
+    "forms": [
+     "eye_nose"
+    ],
+    "cards": 4,
+    "compliant_share": 1.0
+   },
+   {
+    "id": "f04",
+    "query": "thuốc dị ứng",
+    "groups": null,
+    "forms": [
+     "topical"
+    ],
+    "cards": 4,
+    "compliant_share": 1.0
+   },
+   {
+    "id": "f05",
+    "query": "thuốc giảm đau",
+    "groups": null,
+    "forms": [
+     "injection"
+    ],
+    "cards": 3,
+    "compliant_share": 1.0
+   },
+   {
+    "id": "f06",
+    "query": "thuốc kháng sinh",
+    "groups": null,
+    "forms": [
+     "powder"
+    ],
+    "cards": 7,
+    "compliant_share": 1.0
+   }
+  ]
+ }
+}
