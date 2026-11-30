@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -511,3 +512,28 @@ def test_vocabulary(client: TestClient) -> None:
 
     assert brands == [{"id": "brand:bt", "label": "Bảo Thanh", "count": 1}]
     assert purposes == [{"id": "purpose:ho", "label": "ho", "count": 1}]
+
+
+def test_images_are_copied_to_s3_off_the_search_thread(admin, monkeypatch) -> None:
+    service_admin, service = admin
+    service.pipeline.image_encoder = service.pipeline.fusion = object()
+    search_thread = service.executor.submit(threading.get_ident).result()
+    copied: list[tuple[str, int]] = []
+
+    class FakeS3:
+        def upload_asset(self, asset_id, source, thumbs_dir) -> None:
+            copied.append((asset_id, threading.get_ident()))
+            if asset_id == A1:
+                raise RuntimeError("network down")
+
+    monkeypatch.setattr(service_admin, "_s3", FakeS3)
+    monkeypatch.setattr(service_admin, "_doc_text", lambda *args: "text")
+    monkeypatch.setattr(service_admin, "_payload", lambda *args: {})
+    stored = [{"asset_id": a, "file": f"{a}.jpg"} for a in (A1, A2)]
+    monkeypatch.setattr(service_admin, "_embed_and_store", lambda *args: stored)
+    entries = [SimpleNamespace(caption="", context=None, file_name="x.jpg")]
+
+    # A failed copy is logged and does not undo or stop the others.
+    assert service_admin.add_images(service, "e1", entries, {}) == stored
+    assert [asset_id for asset_id, _ in copied] == [A1, A2]
+    assert all(thread != search_thread for _, thread in copied)

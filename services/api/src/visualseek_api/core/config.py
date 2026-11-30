@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     # Cache of the 480 px copies served to grids; safe to delete.
     thumbs_dir: str = "data/thumbs"
     admin_upload_max_bytes: int = 10 * 1024 * 1024
+
+    # S3-compatible object storage (Bizfly Simple Storage, Cloudflare R2, AWS S3, MinIO).
+    # Leave s3_bucket empty to serve images from local disk.
+    s3_endpoint_url: str = ""  # e.g. https://hn.ss.bfcplatform.vn
+    s3_region: str = "hn"
+    s3_bucket: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: SecretStr = SecretStr("")
+    # Optional public bucket/CDN base URL; when empty, API serves automatic SigV4 presigned URLs.
+    s3_public_url: str = ""
     # CSV import: how new entities are classified and enriched (scripts/graph_classify.py,
     # graph_enrich.py). "router": through 9router, Codex enriches and Antigravity verifies each
     # value before it may enter the graph. "agy" (local CLI) and "api" (GEMINI_API_KEY in .env)

@@ -780,10 +780,26 @@ class AdminService:
                 )
                 for entry in chunk
             ]
-            rows += service.executor.submit(
+            stored = service.executor.submit(
                 self._embed_and_store, service, entity_id, prepared, actor
             ).result()
+            self._copy_to_s3(stored)
+            rows += stored
         return rows
+
+    def _copy_to_s3(self, rows: list[dict]) -> None:
+        """On the caller's thread, never the search thread: searches must not wait for the network.
+        A failure is only logged; scripts/push_images_s3.py uploads what is missing."""
+        s3 = self._s3()
+        if s3 is None:
+            return
+        thumbs_dir = Path(self.settings.thumbs_dir)
+        for row in rows:
+            asset_id = row["asset_id"]
+            try:
+                s3.upload_asset(asset_id, self.store.uploads_dir / row["file"], thumbs_dir)
+            except Exception as error:
+                logger.warning("s3_upload_failed", asset_id=asset_id, error=str(error)[:200])
 
     def _embed_and_store(self, service, entity_id: str, prepared: list, actor: dict) -> list[dict]:
         """On the search thread: GPU work is serialised there and fusion rows are read there."""
@@ -841,6 +857,11 @@ class AdminService:
             rows.append(row)
         return rows
 
+    def _s3(self):
+        from visualseek_api.application.s3_storage import get_s3_storage
+
+        return get_s3_storage(self.settings)
+
     def delete_upload(self, service, asset_id: str, user: AuthUser) -> dict:
         upload = self.store.uploads().get(asset_id)
         if upload is None:
@@ -871,6 +892,9 @@ class AdminService:
             service.deleted_uploads = set()
         service.deleted_uploads.add(asset_id)
         self._apply_hidden(service)
+        s3 = self._s3()
+        if s3 is not None:
+            s3.delete_asset(asset_id)
 
         def forget() -> None:
             pipeline.payloads.pop(asset_id, None)

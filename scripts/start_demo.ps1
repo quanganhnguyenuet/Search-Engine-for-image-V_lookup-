@@ -70,20 +70,61 @@ if ($Tunnel -ne "none" -and -not (Get-Command cloudflared -ErrorAction SilentlyC
 }
 
 # --- Qdrant ------------------------------------------------------------------------------
-# The vector store is always the local compose container. These override .env for whatever
-# this script starts, so the demo cannot reach another Qdrant. (PowerShell drops a variable
-# set to "", and a local Qdrant ignores any key left in .env.)
-$env:QDRANT_URL = "http://127.0.0.1:6333"
-$env:QDRANT_API_KEY = ""
-$qdrantUrl = "$($env:QDRANT_URL)/readyz"
-if ((Get-HttpStatus $qdrantUrl) -ne 200) {
-    Write-Host "Starting the local Qdrant container..."
-    Push-Location $root
-    try { & docker compose up -d qdrant } finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { throw "Could not start Qdrant. Is Docker Desktop running?" }
-    Wait-HttpOk $qdrantUrl 120 "Qdrant"
+# Follows .env: the cloud Qdrant through an SSH tunnel (QDRANT_SSH_TUNNEL), another remote
+# cluster (QDRANT_URL), or by default the local Docker container.
+$dotEnvPath = Join-Path $root ".env"
+$cfgQdrantUrl = ""
+$cfgQdrantKey = ""
+$cfgSshTunnel = ""
+if (Test-Path $dotEnvPath) {
+    foreach ($line in Get-Content $dotEnvPath -Encoding UTF8) {
+        if ($line -match '^\s*QDRANT_URL\s*=\s*(.+?)\s*$') { $cfgQdrantUrl = $Matches[1].Trim('"', "'") }
+        if ($line -match '^\s*QDRANT_API_KEY\s*=\s*(.*?)\s*$') { $cfgQdrantKey = $Matches[1].Trim('"', "'") }
+        if ($line -match '^\s*QDRANT_SSH_TUNNEL\s*=\s*(.+?)\s*$') { $cfgSshTunnel = $Matches[1].Trim('"', "'") }
+    }
 }
-Write-Host "  ok  local Qdrant is ready"
+if (-not $cfgQdrantUrl) { $cfgQdrantUrl = "http://127.0.0.1:6333" }
+$isLocalQdrant = $cfgQdrantUrl -match '^https?://(127\.0\.0\.1|localhost)(:\d+)?(/|$)'
+
+if ($cfgSshTunnel) {
+    $env:QDRANT_URL = $cfgQdrantUrl
+    $env:QDRANT_API_KEY = $cfgQdrantKey
+    # Only REST is forwarded; gRPC on 127.0.0.1:6334 would reach the local container instead.
+    $env:QDRANT_PREFER_GRPC = "false"
+    $qdrantUrl = "$($cfgQdrantUrl.TrimEnd('/'))/readyz"
+    if ((Get-HttpStatus $qdrantUrl) -ne 200) {
+        Write-Host "Opening the SSH tunnel to Qdrant (its window must stay open)..."
+        $tunnelScript = Join-Path $PSScriptRoot "qdrant_tunnel.ps1"
+        Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$tunnelScript`"" -WorkingDirectory $root
+        Wait-HttpOk $qdrantUrl 60 "Qdrant through the SSH tunnel"
+    }
+    $qStatus = & curl.exe -s -o NUL -m 15 -w "%{http_code}" -H "api-key: $cfgQdrantKey" "$($cfgQdrantUrl.TrimEnd('/'))/collections"
+    if ([int]$qStatus -ne 200) {
+        throw "Qdrant through the tunnel returned HTTP $qStatus (check QDRANT_API_KEY in .env)."
+    }
+    Write-Host "  ok  cloud Qdrant is ready through the SSH tunnel ($cfgQdrantUrl)"
+} elseif ($isLocalQdrant) {
+    $env:QDRANT_URL = $cfgQdrantUrl
+    $env:QDRANT_API_KEY = ""
+    $qdrantUrl = "$($cfgQdrantUrl.TrimEnd('/'))/readyz"
+    if ((Get-HttpStatus $qdrantUrl) -ne 200) {
+        Write-Host "Starting the local Qdrant container..."
+        Push-Location $root
+        try { & docker compose up -d qdrant } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { throw "Could not start Qdrant. Is Docker Desktop running?" }
+        Wait-HttpOk $qdrantUrl 120 "Qdrant"
+    }
+    Write-Host "  ok  local Qdrant is ready"
+} else {
+    $env:QDRANT_URL = $cfgQdrantUrl
+    $env:QDRANT_API_KEY = $cfgQdrantKey
+    $qdrantUrl = "$($cfgQdrantUrl.TrimEnd('/'))/collections"
+    $qStatus = & curl.exe -s -o NUL -m 15 -w "%{http_code}" -H "api-key: $cfgQdrantKey" $qdrantUrl
+    if ([int]$qStatus -ne 200) {
+        throw "Remote Qdrant at $cfgQdrantUrl returned HTTP $qStatus (check Firewall port 6333 and QDRANT_API_KEY in .env)."
+    }
+    Write-Host "  ok  remote Qdrant is ready ($cfgQdrantUrl)"
+}
 
 # --- API ---------------------------------------------------------------------------------
 if ((Get-HttpStatus "$apiUrl/api/v1/health") -eq 200) {

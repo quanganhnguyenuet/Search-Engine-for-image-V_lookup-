@@ -1,0 +1,20 @@
+name: vlookup-cloud-db
+
+services:
+  qdrant:
+    # Must match local compose.yaml version so snapshots restore cleanly.
+    image: qdrant/qdrant:v1.20.2
+    container_name: vlookup-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+      QDRANT__STORAGE__ON_DISK_PAYLOAD: "true"
+    # Loopback only: Qdrant speaks plain HTTP, so the way in is an SSH tunnel
+    # (scripts/qdrant_tunnel.ps1). Docker's published ports bypass UFW; do not widen these.
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    volumes:
+      - ./qdrant_data:/qdrant/storage
+      - ./snapshots:/qdrant/snapshots
+    mem_limit: 1350m
