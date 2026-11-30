@@ -3,3 +3,11 @@
 {"seq": 3, "at": "2026-11-27T10:39:21+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "012fbe4e-e9e2-4b60-b23f-d3d678231c5d", "field": "origin", "before": "Bến Tre", "after": "", "note": ""}
 {"seq": 4, "at": "2026-11-27T10:44:00+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "01ee9872-bd31-4041-a80b-b5540b026f6f", "field": "brand", "before": null, "after": "new:Aba", "note": ""}
 {"seq": 5, "at": "2026-11-27T10:44:00+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "01ee9872-bd31-4041-a80b-b5540b026f6f", "field": "reviewed", "before": false, "after": true, "note": ""}
+{"seq": 6, "at": "2026-11-30T13:33:51+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "013e8e77-bd57-45e4-81c2-59b6f183bdd8", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 7, "at": "2026-11-30T13:34:02+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "0103c7d4-a9c8-4572-a54c-60a9ec8a2df8", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 8, "at": "2026-11-30T13:34:23+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "044d767b-751a-4d31-a91b-d028f0177ff2", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 9, "at": "2026-11-30T13:34:40+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "01646c59-8684-4dbf-9226-48720134411f", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 10, "at": "2026-11-30T13:34:47+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "014adfde-3119-4a26-a883-0ea3e4817af2", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 11, "at": "2026-11-30T13:35:02+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "041df7d3-d1b2-44c2-97a2-7d2dfaf97fab", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 12, "at": "2026-11-30T13:35:10+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "00fb4e6f-00a8-4130-95be-190cbd5ce0b1", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}
+{"seq": 13, "at": "2026-11-30T13:35:11+00:00", "actor": {"id": "admin-3304cfb3"}, "entity_id": "03f0390e-dc6e-4ee5-ab41-94a9a5820e2e", "field": "reviewed", "before": false, "after": true, "note": "duyệt"}

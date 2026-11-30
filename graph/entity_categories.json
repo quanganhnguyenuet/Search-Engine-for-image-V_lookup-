@@ -109,20 +109,21 @@
  "corpus_fingerprint": "861911cb10dd5651e2b2297585230bf8dfe72a2265820011914791f4777e3455",
  "coverage": {
   "by_source": {
-   "gemini": 2085,
-   "human": 202
+   "gemini": 2077,
+   "human": 210,
+   "other": 3
   },
-  "canonical_entities": 2287,
+  "canonical_entities": 2290,
   "fashion": 120,
-  "labelled": 2287,
-  "needs_review": 146,
+  "labelled": 2290,
+  "needs_review": 141,
   "with_fits": 151,
-  "with_form_factor": 659,
-  "with_ingredients": 523,
-  "with_material": 923,
+  "with_form_factor": 660,
+  "with_ingredients": 524,
+  "with_material": 924,
   "with_origin": 692,
   "with_target_audience": 629,
-  "with_treats": 1198
+  "with_treats": 1200
  },
  "edges": [
   {
@@ -36290,6 +36291,81 @@
    "src": "0e29fc03-3dcf-4b40-94dc-27204b4766df"
   },
   {
+   "dst": "category:household.appliance",
+   "rel": "IS_A",
+   "src": "0e2df909-91be-451c-b164-0480f3b676c2"
+  },
+  {
+   "dst": "purpose:loc-khong-khi",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e2df909-91be-451c-b164-0480f3b676c2"
+  },
+  {
+   "dst": "purpose:loc-bui-min",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e2df909-91be-451c-b164-0480f3b676c2"
+  },
+  {
+   "dst": "purpose:khu-mui",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e2df909-91be-451c-b164-0480f3b676c2"
+  },
+  {
+   "dst": "purpose:loc-chat-gay-di-ung",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e2df909-91be-451c-b164-0480f3b676c2"
+  },
+  {
+   "dst": "category:home.decor",
+   "rel": "IS_A",
+   "src": "0e2e3d7e-5070-4552-bf9a-2e21e863e6e5"
+  },
+  {
+   "dst": "category:drug.oral",
+   "rel": "IS_A",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
+   "dst": "purpose:viem-khop-man",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
+   "dst": "purpose:thoai-hoa-khop",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
+   "dst": "purpose:dau-xuong-khop",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
+   "dst": "purpose:khang-viem",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
+   "dst": "purpose:xuong-khop",
+   "rel": "TREATS",
+   "source": "other",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
+   "dst": "ingredient:diclofenac",
+   "rel": "HAS_INGREDIENT",
+   "source": "other",
+   "src": "0e300940-84b6-4369-a252-1b07aa2c0a91"
+  },
+  {
    "dst": "category:car.parts",
    "rel": "IS_A",
    "src": "0fd85f02-94f4-4f63-bed8-629577e343ee"
@@ -43792,9 +43868,9 @@
    "material": "gỗ",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Boori Daintree Cot",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Cũi em bé",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "trẻ em"
   },
   "00fc00c9-6423-40c1-b6c2-d4ff27cfa533": {
@@ -44193,9 +44269,9 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-medium",
    "name": "Arrma Outcast",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Xe điều khiển từ xa",
-   "source": "gemini"
+   "source": "human"
   },
   "0105929e-d590-4dba-b9ef-c550f27d36ef": {
    "basis": "evidence",
@@ -46353,10 +46429,10 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Affogato (kem chan espresso)",
-   "needs_review": true,
+   "needs_review": false,
    "origin": "Ý",
    "product_type": "Cà phê affogato",
-   "source": "gemini"
+   "source": "human"
   },
   "013f3ae9-5f9c-42d9-8d45-27f759636427": {
    "basis": "knowledge",
@@ -46706,9 +46782,9 @@
    "material": "đá",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Bia chùa Bối Khê",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Bia đá cổ",
-   "source": "gemini"
+   "source": "human"
   },
   "014b355b-7b01-4404-8cd6-0db0faa35380": {
    "basis": "evidence",
@@ -47334,9 +47410,9 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Bfs-Adenosin",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Dung dịch tiêm truyền",
-   "source": "gemini"
+   "source": "human"
   },
   "0164bf3f-2ead-4e76-8e4a-ece133cb1ce2": {
    "basis": "evidence",
@@ -68663,9 +68739,9 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Bugaboo Bee 6",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Xe đẩy trẻ em",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "trẻ em"
   },
   "03f086ae-7291-407a-8987-be38b8343469": {
@@ -69982,9 +70058,9 @@
    "material": "nhựa",
    "model": "agy:gemini-3.8-flash-low",
    "name": "Body kit Blitz",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Bộ cản độ ô tô",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "ô tô",
    "treats": [
     "độ xe"
@@ -71576,9 +71652,9 @@
    "market_tier": "not_applicable",
    "model": "agy:gemini-3.8-flash-low",
    "name": "AWOL Vision LTV-3500 Pro",
-   "needs_review": true,
+   "needs_review": false,
    "product_type": "Máy chiếu",
-   "source": "gemini"
+   "source": "human"
   },
   "044e476c-af9f-4013-88e9-057e01c3bdd6": {
    "basis": "evidence",
@@ -78461,6 +78537,69 @@
     "báo hiệu âm thanh"
    ]
   },
+  "0e2df909-91be-451c-b164-0480f3b676c2": {
+   "basis": "evidence",
+   "brand_id": "brand:sharp",
+   "category": "household.appliance",
+   "category_l1": "household",
+   "category_name": "Điện gia dụng",
+   "confidence": "high",
+   "imported": true,
+   "market_tier": "not_applicable",
+   "model": "9router:cx/gpt-6.2-sol",
+   "name": "Máy lọc không khí Sharp FP-J",
+   "needs_review": true,
+   "product_type": "Máy lọc không khí",
+   "source": "other",
+   "treats": [
+    "lọc không khí",
+    "lọc bụi mịn",
+    "khử mùi",
+    "lọc chất gây dị ứng"
+   ]
+  },
+  "0e2e3d7e-5070-4552-bf9a-2e21e863e6e5": {
+   "basis": "evidence",
+   "brand_id": null,
+   "category": "home.decor",
+   "category_l1": "home",
+   "category_name": "Trang trí nhà cửa",
+   "confidence": "high",
+   "imported": true,
+   "market_tier": "not_applicable",
+   "material": "gỗ",
+   "model": "9router:cx/gpt-6.2-sol",
+   "name": "Tranh gỗ chạm Mã đáo thành công",
+   "needs_review": true,
+   "product_type": "Tranh gỗ chạm khắc",
+   "source": "other"
+  },
+  "0e300940-84b6-4369-a252-1b07aa2c0a91": {
+   "basis": "evidence",
+   "brand_id": null,
+   "category": "drug.oral",
+   "category_l1": "drug",
+   "category_name": "Tân dược dạng uống",
+   "confidence": "high",
+   "form_factor": "viên bao tan trong ruột",
+   "imported": true,
+   "ingredients": [
+    "Diclofenac"
+   ],
+   "market_tier": "not_applicable",
+   "model": "9router:cx/gpt-6.2-sol",
+   "name": "Diclofenac 75",
+   "needs_review": true,
+   "product_type": "Viên uống kháng viêm",
+   "source": "other",
+   "treats": [
+    "viêm khớp mạn",
+    "thoái hóa khớp",
+    "đau xương khớp",
+    "kháng viêm",
+    "xương khớp"
+   ]
+  },
   "0fd85f02-94f4-4f63-bed8-629577e343ee": {
    "basis": "evidence",
    "brand_id": "brand:takata",
@@ -78832,6 +78971,7 @@
   "ingredient:dextromethorphan": "Dextromethorphan",
   "ingredient:dha": "DHA",
   "ingredient:diazepam": "Diazepam",
+  "ingredient:diclofenac": "Diclofenac",
   "ingredient:diclofenac-epolamin": "Diclofenac epolamin",
   "ingredient:diep-ca": "diếp cá",
   "ingredient:diethyl-phthalat": "Diethyl phthalat",
@@ -80001,6 +80141,7 @@
   "purpose:dau-that-lung": "đau thắt lưng",
   "purpose:dau-that-nguc": "đau thắt ngực",
   "purpose:dau-vai": "đau vai",
+  "purpose:dau-xuong-khop": "đau xương khớp",
   "purpose:day-bung": "đầy bụng",
   "purpose:day-hoi": "đầy hơi",
   "purpose:day-hoi-chuong-bung": "đầy hơi chướng bụng",
@@ -80386,7 +80527,9 @@
   "purpose:loang-xuong": "loãng xương",
   "purpose:loc-be-ca": "lọc bể cá",
   "purpose:loc-bui": "lọc bụi",
+  "purpose:loc-bui-min": "lọc bụi mịn",
   "purpose:loc-ca-phe": "lọc cà phê",
+  "purpose:loc-chat-gay-di-ung": "lọc chất gây dị ứng",
   "purpose:loc-dau": "lọc dầu",
   "purpose:loc-dau-hop-so": "lọc dầu hộp số",
   "purpose:loc-dau-thuy-luc": "lọc dầu thủy lực",
@@ -80964,6 +81107,7 @@
   "purpose:viem-khop": "viêm khớp",
   "purpose:viem-khop-dang-thap": "viêm khớp dạng thấp",
   "purpose:viem-khop-do-gut": "viêm khớp do gút",
+  "purpose:viem-khop-man": "viêm khớp mạn",
   "purpose:viem-loet-da-day": "viêm loét dạ dày",
   "purpose:viem-loet-da-day-ta-trang": "viêm loét dạ dày tá tràng",
   "purpose:viem-mang-nao": "viêm màng não",
