@@ -42,3 +42,7 @@ src = ["services/api/src", "packages/*/src"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.per-file-ignores]
+# Preserve the multi-line LLM system prompt verbatim.
+"scripts/graph_enrich.py" = ["E501"]
+

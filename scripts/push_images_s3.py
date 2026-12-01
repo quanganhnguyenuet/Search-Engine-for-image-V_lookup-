@@ -1,4 +1,4 @@
-"""Bulk-sync local thumbnails (520 MB) and original corpus/admin images to Bizfly Simple Storage (S3).
+"""Bulk-sync local thumbnails and original corpus/admin images to Bizfly Simple Storage (S3).
 
 Reads S3_ENDPOINT_URL, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, S3_PUBLIC_URL from .env
 or CLI flags. Uploads 480px WebP thumbnails first so grids work quickly, checkpoints progress in
@@ -88,7 +88,8 @@ def main() -> None:
 
     if not (args.endpoint and args.bucket and args.access_key and args.secret_key):
         raise SystemExit(
-            "Thiếu thông tin S3! Hãy khai báo S3_ENDPOINT_URL, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY trong .env hoặc truyền qua tham số dòng lệnh."
+            "Thiếu thông tin S3! Hãy khai báo S3_ENDPOINT_URL, S3_BUCKET, "
+            "S3_ACCESS_KEY, S3_SECRET_KEY trong .env hoặc truyền qua tham số dòng lệnh."
         )
 
     artifacts = ROOT / "data/processed/products-v1/search"
@@ -185,7 +186,8 @@ def main() -> None:
                                 elapsed = time.perf_counter() - started
                                 rate = completed / max(elapsed, 0.1)
                                 print(
-                                    f"  [{kind}] {completed}/{len(todo)} xong ({rate:.1f} ảnh/giây, {elapsed:.0f}s)",
+                                    f"  [{kind}] {completed}/{len(todo)} xong "
+                                    f"({rate:.1f} ảnh/giây, {elapsed:.0f}s)",
                                     flush=True,
                                 )
                     except Exception as err:
@@ -194,8 +196,9 @@ def main() -> None:
                             if failed <= 10:
                                 print(f"  [LỖI] {futures[fut]}: {err}", flush=True)
 
+        elapsed_total = time.perf_counter() - started
         print(
-            f"[{kind}] Hoàn tất: {completed} thành công, {failed} lỗi trong {time.perf_counter() - started:.1f}s."
+            f"[{kind}] Hoàn tất: {completed} thành công, {failed} lỗi trong {elapsed_total:.1f}s."
         )
 
     if args.only in ("all", "thumbs"):
