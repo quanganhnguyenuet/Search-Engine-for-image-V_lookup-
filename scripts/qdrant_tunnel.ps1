@@ -40,11 +40,14 @@ if (Get-NetTCPConnection -State Listen -LocalPort $LocalPort -ErrorAction Silent
     return
 }
 
+$GrpcLocalPort = $LocalPort + 1
 while ($true) {
-    Write-Host "$(Get-Date -Format HH:mm:ss) tunnel 127.0.0.1:$LocalPort -> ${Server} (Qdrant)"
+    Write-Host "$(Get-Date -Format HH:mm:ss) tunnel 127.0.0.1:$LocalPort (REST) + :$GrpcLocalPort (gRPC) -> ${Server} (Qdrant)"
     & ssh -N -i $SshKey -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 `
+        -o TCPKeepAlive=yes -o IPQoS=lowdelay `
         -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new `
-        -L "127.0.0.1:${LocalPort}:127.0.0.1:6333" $Server
+        -L "127.0.0.1:${LocalPort}:127.0.0.1:6333" `
+        -L "127.0.0.1:${GrpcLocalPort}:127.0.0.1:6334" $Server
     Write-Host "$(Get-Date -Format HH:mm:ss) tunnel closed (ssh exit $LASTEXITCODE); reconnecting in 5 s"
     Start-Sleep -Seconds 5
 }

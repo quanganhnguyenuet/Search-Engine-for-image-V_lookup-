@@ -47,17 +47,20 @@ def connect(
     """REST over a pooled httpx client, or gRPC when ``prefer_grpc`` (search serving only: the
     offline scripts keep REST).
 
-    httpx drops an idle connection after 5 s, so a person who pauses between searches pays a new
-    TCP + TLS handshake to a remote cluster on every one (measured: +~380 ms to Seoul, 712 ms ->
-    263 ms per search once connections stay open). Keep them for KEEPALIVE_SECONDS; the server
-    closes idle ones after roughly 30-40 s, which the API's heartbeat stays under. A local
-    Qdrant keeps qdrant-client's own default (keep-alive off for localhost).
+    qdrant-client sets ``max_keepalive_connections=0`` by default whenever the host is
+    ``localhost`` or ``127.0.0.1``, which meant an SSH tunnel such as ``127.0.0.1:16333`` opened
+    and tore down a new SSH channel + TCP socket on every single query. Always pass explicit
+    keep-alive pool limits, and map non-default local tunnel ports (e.g. 16333 -> 16334) so gRPC
+    never collides with a local container on 6334.
     """
-    extra = {}
-    if urlparse(url).hostname not in ("localhost", "127.0.0.1"):
-        extra["limits"] = httpx.Limits(
+    parsed = urlparse(url)
+    extra: dict = {
+        "limits": httpx.Limits(
             max_connections=8, max_keepalive_connections=4, keepalive_expiry=KEEPALIVE_SECONDS
         )
+    }
+    if parsed.hostname in ("localhost", "127.0.0.1") and parsed.port and parsed.port != 6333:
+        extra["grpc_port"] = parsed.port + 1
     return QdrantClient(
         url=url, api_key=api_key or None, timeout=timeout, prefer_grpc=prefer_grpc, **extra
     )
