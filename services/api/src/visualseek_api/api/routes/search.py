@@ -70,11 +70,19 @@ def asset_urls(
     return s3.media_urls(asset_id, known_asset=known, has_local_fallback=has_local_root)
 
 
+def _entity_names(service: SearchService) -> dict[str, str]:
+    cached = getattr(service, "_entity_names_cache", None)
+    if cached is None:
+        cached = {e["id"]: e["name"] for e in service.pipeline.graph["entities"]}
+        service._entity_names_cache = cached
+    return cached
+
+
 def decorate(
     service: SearchService, hits: list[dict], settings: Settings | None = None
 ) -> dict[str, str]:
     """Names, image URLs, description and source page of each hit; returns the name table."""
-    names = {e["id"]: e["name"] for e in service.pipeline.graph["entities"]}
+    names = _entity_names(service)
     s3 = get_s3_storage(settings) if settings is not None else None
     has_local = bool(s3 is not None and service.image_root.exists())
     for hit in hits:

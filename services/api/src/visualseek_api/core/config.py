@@ -78,7 +78,9 @@ class Settings(BaseSettings):
     admin_agy_enrich_model: str = "gemini-3.8-flash-low"
     admin_agy_timeout: int = 300
 
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,https://vlookup-web.onrender.com"
+    )
 
 
 @lru_cache

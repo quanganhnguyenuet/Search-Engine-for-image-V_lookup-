@@ -21,6 +21,10 @@ services:
       # The tunnel address of the API, e.g. https://xxxx.trycloudflare.com (no trailing slash).
       - key: API_PROXY_URL
         sync: false
+      # Set to the same tunnel URL so the browser calls the API directly instead of bouncing
+      # every search through Render Singapore (saves ~350-550 ms per query).
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY

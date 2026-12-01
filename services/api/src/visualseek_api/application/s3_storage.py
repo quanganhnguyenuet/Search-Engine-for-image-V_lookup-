@@ -52,6 +52,7 @@ def _hmac(key: bytes, msg: str) -> bytes:
     return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
 
 
+@lru_cache(maxsize=8)
 def _signing_key(secret: str, date_stamp: str, region: str, service: str = "s3") -> bytes:
     k_date = _hmac(("AWS4" + secret).encode("utf-8"), date_stamp)
     k_region = _hmac(k_date, region)

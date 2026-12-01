@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 };
 
 const s3Origin = (process.env.NEXT_PUBLIC_S3_ORIGIN || "https://hn.ss.bfcplatform.vn").replace(/\/$/, "");
+const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
@@ -28,6 +29,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <head>
         <link rel="preconnect" href={s3Origin} />
         <link rel="dns-prefetch" href={s3Origin} />
+        {apiOrigin && (
+          <>
+            <link rel="preconnect" href={apiOrigin} crossOrigin="" />
+            <link rel="dns-prefetch" href={apiOrigin} />
+          </>
+        )}
         <InlineScript html={THEME_SCRIPT} />
       </head>
       <body className={font.className}>{children}</body>
