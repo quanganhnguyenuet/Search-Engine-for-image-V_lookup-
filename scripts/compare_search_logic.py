@@ -107,9 +107,7 @@ def main() -> None:
     client = connect(os.environ["QDRANT_URL"], os.environ.get("QDRANT_API_KEY"), timeout=60)
     text_encoder = Cached("text", store, text_model)
     payloads = asset_payloads(rows, review, categories)
-    descriptions = load_descriptions(
-        ROOT / "graph/taxonomy-v1.json", categories["taxonomy_sha256"]
-    )
+    descriptions = load_descriptions(ROOT / "graph/taxonomy-v1.json", categories["taxonomy_sha256"])
 
     def build(**switches) -> SearchPipeline:
         return SearchPipeline(
@@ -141,8 +139,7 @@ def main() -> None:
         "drug-v1": read_jsonl(ROOT / "eval/drug-v1/queries.jsonl"),
     }
     grades = {
-        r["qid"]: r["grades"]
-        for r in read_jsonl(ROOT / "eval/descriptive-v1/judgments.jsonl")
+        r["qid"]: r["grades"] for r in read_jsonl(ROOT / "eval/descriptive-v1/judgments.jsonl")
     }
     summary: dict[str, dict] = {}
     report = ["# drug-v1: before and after", ""]

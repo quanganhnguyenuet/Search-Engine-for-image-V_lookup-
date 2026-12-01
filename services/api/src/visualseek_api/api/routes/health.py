@@ -9,4 +9,3 @@ router = APIRouter()
 @router.get("/health", response_model=HealthResponse, summary="Check service health")
 async def health_check() -> HealthResponse:
     return HealthResponse(service="visualseek-api", status="ok", version=__version__)
-

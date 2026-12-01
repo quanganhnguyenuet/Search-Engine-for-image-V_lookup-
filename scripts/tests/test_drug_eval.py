@@ -131,4 +131,3 @@ def test_bench_contamination_and_dedup_expose_non_medicine_and_duplicate_slots()
     assert dedup["image_slots"] == 3.0
     assert dedup["unique_products"] == 2.0
     assert dedup["duplicate_slots"] == 1.0
-

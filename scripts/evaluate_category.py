@@ -202,9 +202,7 @@ def main() -> None:
         )
     results = {}
     for name, settings in configs.items():
-        pipeline = build_pipeline(
-            settings, encoder, client, descriptions=not args.no_descriptions
-        )
+        pipeline = build_pipeline(settings, encoder, client, descriptions=not args.no_descriptions)
         results[name] = run(pipeline, queries)
         print(name, json.dumps(summary(results[name])))
     last = list(results)[-1]

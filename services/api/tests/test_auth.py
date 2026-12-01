@@ -245,4 +245,3 @@ def test_key_refresh_failure_keeps_the_cached_keys(monkeypatch) -> None:
 
     assert verifier.refresh_keys() is False
     assert verifier._keys.jwk_set_cache.get() is cached
-

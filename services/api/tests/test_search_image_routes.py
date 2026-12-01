@@ -143,8 +143,14 @@ def composed_pipeline(monkeypatch, **plan_fields) -> SimpleNamespace:
     )
     srv.pipeline.spotter = SimpleNamespace(spot=lambda query, vector: None)
     plan = dict(
-        seeds=[], hops=[], generic_hits=[], anchors=[], value_ids=[], negation=False,
-        without=None, dense_seed=False,
+        seeds=[],
+        hops=[],
+        generic_hits=[],
+        anchors=[],
+        value_ids=[],
+        negation=False,
+        without=None,
+        dense_seed=False,
     )
     plan.update(plan_fields)
     srv.pipeline.plan = lambda query, spotting: SimpleNamespace(**plan)

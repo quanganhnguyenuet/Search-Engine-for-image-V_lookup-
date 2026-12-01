@@ -336,9 +336,7 @@ class AdminService:
         pending = _pending(state, released, index)
         releases = self.store.releases()
         active_cats = {
-            cat
-            for e in index.entities
-            if (cat := index.labels.get(e, {}).get("category"))
+            cat for e in index.entities if (cat := index.labels.get(e, {}).get("category"))
         }
         active_groups = {
             index.labels[e].get("category_l1")

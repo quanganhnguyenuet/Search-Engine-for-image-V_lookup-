@@ -10,8 +10,17 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_corpus_manifest as corpus  # noqa: E402
 
-HEADER = ["Entity_ID", "Tên entity", "URL ảnh", "Chiều rộng (px)", "Chiều cao (px)",
-          "URL trang nguồn", "Tiêu đề nguồn", "Tên miền", "approve"]
+HEADER = [
+    "Entity_ID",
+    "Tên entity",
+    "URL ảnh",
+    "Chiều rộng (px)",
+    "Chiều cao (px)",
+    "URL trang nguồn",
+    "Tiêu đề nguồn",
+    "Tên miền",
+    "approve",
+]
 JPEG = b"\xff\xd8\xff\xe0" + b"jpeg-bytes-1"
 JPEG_OTHER = b"\xff\xd8\xff\xe0" + b"jpeg-bytes-2"
 HTML = b"<html>not an image</html>"
@@ -45,37 +54,61 @@ def handoff(tmp_path):
     ]
     for item, entity, url, path, digest in entries:
         evidence = {"asset_path": path, "image_sha256": digest.hexdigest() if digest else ""}
-        db.execute("insert into items values (?, ?, ?)", (
-            item, json.dumps({"entity_id": entity, "image_url": url}), json.dumps(evidence)))
+        db.execute(
+            "insert into items values (?, ?, ?)",
+            (item, json.dumps({"entity_id": entity, "image_url": url}), json.dumps(evidence)),
+        )
     db.commit()
     db.close()
 
-    (review / "agy" / "run1" / "ocr" / "i1.json").write_text(json.dumps(
-        {"at": "2026-11-18", "ocr": [{"box": [0, 0, 1, 1], "text": "Logitech", "score": 0.9}]}))
+    (review / "agy" / "run1" / "ocr" / "i1.json").write_text(
+        json.dumps(
+            {"at": "2026-11-18", "ocr": [{"box": [0, 0, 1, 1], "text": "Logitech", "score": 0.9}]}
+        )
+    )
     (review / "agy" / "run1" / "ocr" / "i3.json").write_text(
-        json.dumps({"at": "2026-11-18", "ocr": []}))
+        json.dumps({"at": "2026-11-18", "ocr": []})
+    )
     page = hashlib.sha1(b"https://shop.vn/p").hexdigest()[:24]
-    (review / "pages" / f"{page}.json").write_text(json.dumps({
-        "status": "ok", "title": "Chuột", "h1": ["Chuột MX"], "og_title": "", "description": "d",
-        "products": [{"type": "Product", "name": "Other", "brand": "Acme", "images": []},
-                     {"type": "Product", "name": "MX", "brand": "Logitech",
-                      "images": ["https://x/a.jpg"]}]}), encoding="utf-8")
+    (review / "pages" / f"{page}.json").write_text(
+        json.dumps(
+            {
+                "status": "ok",
+                "title": "Chuột",
+                "h1": ["Chuột MX"],
+                "og_title": "",
+                "description": "d",
+                "products": [
+                    {"type": "Product", "name": "Other", "brand": "Acme", "images": []},
+                    {
+                        "type": "Product",
+                        "name": "MX",
+                        "brand": "Logitech",
+                        "images": ["https://x/a.jpg"],
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
 
     table = tmp_path / "part.csv"
     with table.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(HEADER)
-        writer.writerows([
-            row("e1", "Chuột A", "https://x/a.jpg"),
-            row("e2", "Chuột B", "https://x/b.jpg"),
-            row("e1", "Chuột A", "https://x/c.jpg", page="https://shop.vn/none"),
-            row("e3", "Thuốc C", "https://x/d.jpg"),
-            row("e3", "Thuốc C", "https://x/e.jpg"),
-            row("e3", "Thuốc C", "https://x/f.jpg"),
-            row("e3", "Thuốc C", "https://x/g.jpg"),  # absent from the review database
-            row("e3", "Thuốc C", "https://x/a.jpg", approve="no"),
-            row("e1", "Chuột A", "https://x/a.jpg"),  # exact duplicate of a yes row
-        ])
+        writer.writerows(
+            [
+                row("e1", "Chuột A", "https://x/a.jpg"),
+                row("e2", "Chuột B", "https://x/b.jpg"),
+                row("e1", "Chuột A", "https://x/c.jpg", page="https://shop.vn/none"),
+                row("e3", "Thuốc C", "https://x/d.jpg"),
+                row("e3", "Thuốc C", "https://x/e.jpg"),
+                row("e3", "Thuốc C", "https://x/f.jpg"),
+                row("e3", "Thuốc C", "https://x/g.jpg"),  # absent from the review database
+                row("e3", "Thuốc C", "https://x/a.jpg", approve="no"),
+                row("e1", "Chuột A", "https://x/a.jpg"),  # exact duplicate of a yes row
+            ]
+        )
     return root, table
 
 
@@ -116,8 +149,10 @@ def test_missing_rows_carry_a_reason_and_the_gate_still_passes(handoff, tmp_path
 
 def test_ocr_and_page_context_are_attached(handoff, tmp_path):
     _, out = run(handoff, tmp_path)
-    assets = {a["asset_id"]: a for a in map(json.loads, (out / "assets.jsonl").read_text("utf-8")
-                                            .splitlines())}
+    assets = {
+        a["asset_id"]: a
+        for a in map(json.loads, (out / "assets.jsonl").read_text("utf-8").splitlines())
+    }
     shared = assets[hashlib.sha256(JPEG).hexdigest()]
     other = assets[hashlib.sha256(JPEG_OTHER).hexdigest()]
 
@@ -154,20 +189,25 @@ def test_conflicting_entity_names_abort(handoff, tmp_path):
 
 
 def write_groups(path, groups, phash=None):
-    path.write_text(json.dumps({"version": "test", "phash": phash or {}, "groups": groups}),
-                    encoding="utf-8")
+    path.write_text(
+        json.dumps({"version": "test", "phash": phash or {}, "groups": groups}), encoding="utf-8"
+    )
     return path
 
 
 def test_near_duplicates_fold_into_the_representative(handoff, tmp_path):
     root, table = handoff
     shared, other = hashlib.sha256(JPEG).hexdigest(), hashlib.sha256(JPEG_OTHER).hexdigest()
-    groups = write_groups(tmp_path / "nd.json", [
-        {"representative": other, "members": [{"asset_id": shared, "hamming": 2, "mae": 1.5}]}],
-        phash={shared: "00ff", other: "00fe"})
+    groups = write_groups(
+        tmp_path / "nd.json",
+        [{"representative": other, "members": [{"asset_id": shared, "hamming": 2, "mae": 1.5}]}],
+        phash={shared: "00ff", other: "00fe"},
+    )
     manifest = corpus.build(root, [table], tmp_path / "out", workers=1, near_duplicates=groups)
-    assets = [json.loads(line) for line in (tmp_path / "out" / "assets.jsonl")
-              .read_text("utf-8").splitlines()]
+    assets = [
+        json.loads(line)
+        for line in (tmp_path / "out" / "assets.jsonl").read_text("utf-8").splitlines()
+    ]
 
     assert [a["asset_id"] for a in assets] == [other]
     kept = assets[0]
@@ -183,8 +223,10 @@ def test_near_duplicates_fold_into_the_representative(handoff, tmp_path):
 
 def test_near_duplicates_from_another_corpus_abort(handoff, tmp_path):
     root, table = handoff
-    groups = write_groups(tmp_path / "nd.json", [
-        {"representative": "f" * 64, "members": [{"asset_id": "e" * 64, "hamming": 0, "mae": 0}]}])
+    groups = write_groups(
+        tmp_path / "nd.json",
+        [{"representative": "f" * 64, "members": [{"asset_id": "e" * 64, "hamming": 0, "mae": 0}]}],
+    )
     with pytest.raises(SystemExit, match="does not match this corpus"):
         corpus.build(root, [table], tmp_path / "out", workers=1, near_duplicates=groups)
 
@@ -198,11 +240,18 @@ def test_backfilled_ocr_fills_only_assets_never_ocrd(handoff, tmp_path):
     ocr_dir = tmp_path / "ocr"
     ocr_dir.mkdir()
     for asset_id, text in ((shared, "MX"), (other, "ignored")):
-        (ocr_dir / f"{asset_id}.json").write_text(json.dumps(
-            {"at": "2026-11-22", "ocr": [{"box": [0, 0, 1, 1], "text": text, "score": 0.8}]}))
+        (ocr_dir / f"{asset_id}.json").write_text(
+            json.dumps(
+                {"at": "2026-11-22", "ocr": [{"box": [0, 0, 1, 1], "text": text, "score": 0.8}]}
+            )
+        )
     manifest = corpus.build(root, [table], tmp_path / "out", workers=1, ocr_dir=ocr_dir)
-    assets = {a["asset_id"]: a for a in map(json.loads, (tmp_path / "out" / "assets.jsonl")
-                                            .read_text("utf-8").splitlines())}
+    assets = {
+        a["asset_id"]: a
+        for a in map(
+            json.loads, (tmp_path / "out" / "assets.jsonl").read_text("utf-8").splitlines()
+        )
+    }
 
     assert assets[shared]["ocr"] == [{"text": "MX", "score": 0.8}]
     assert assets[other]["ocr"] == []  # the pipeline's own OCR result is kept

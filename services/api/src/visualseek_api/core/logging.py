@@ -21,4 +21,3 @@ def configure_logging(log_level: str) -> None:
         logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
         cache_logger_on_first_use=True,
     )
-

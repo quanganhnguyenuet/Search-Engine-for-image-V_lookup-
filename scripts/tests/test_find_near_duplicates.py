@@ -15,9 +15,9 @@ def picture(size, tint=(0, 0, 0), label=False):
     grid = np.full((height, width, 3), 255, dtype=np.uint8)
     y0, y1, x0, x1 = height // 4, 3 * height // 4, width // 3, 2 * width // 3
     grid[y0:y1, x0:x1] = np.array([40, 40, 40]) + np.array(tint)
-    grid[y0:y0 + height // 10, :width // 5] = 120
+    grid[y0 : y0 + height // 10, : width // 5] = 120
     if label:  # ~2% of the area, like a different strength printed on a drug box
-        grid[height // 2:height // 2 + height // 12, width // 2:width // 2 + width // 6] = 250
+        grid[height // 2 : height // 2 + height // 12, width // 2 : width // 2 + width // 6] = 250
     return Image.fromarray(grid.astype(np.uint8))
 
 
@@ -25,10 +25,10 @@ def picture(size, tint=(0, 0, 0), label=False):
 def images(tmp_path):
     files = {
         "a_large": picture((800, 600)),
-        "b_small": picture((400, 300)),                  # same picture, half size
+        "b_small": picture((400, 300)),  # same picture, half size
         "c_red": picture((800, 600), tint=(180, 0, 0)),  # colour variant: same layout
-        "d_other": picture((600, 800)),                  # different aspect ratio
-        "e_label": picture((800, 600), label=True),      # same layout, other printed label
+        "d_other": picture((600, 800)),  # different aspect ratio
+        "e_label": picture((800, 600), label=True),  # same layout, other printed label
     }
     rows = []
     for name, image in files.items():
@@ -50,7 +50,8 @@ def test_resized_copy_merges_into_the_larger_image(images, tmp_path):
     (groups, _), _, errors = run(images, tmp_path)
     assert not errors
     assert [(g["representative"], [m["asset_id"] for m in g["members"]]) for g in groups] == [
-        ("a_large", ["b_small"])]
+        ("a_large", ["b_small"])
+    ]
 
 
 def test_colour_variant_and_other_aspect_stay_apart_even_with_a_loose_hash(images, tmp_path):
@@ -63,8 +64,10 @@ def test_colour_variant_and_other_aspect_stay_apart_even_with_a_loose_hash(image
 def test_a_small_printed_difference_fails_the_fine_check(images, tmp_path):
     (groups, _), cache, _ = run(images, tmp_path, max_hamming=64)
     root, rows = images
-    mae16 = np.abs(np.frombuffer(cache["a_large"][1], dtype=np.uint8).astype(np.int16)
-                   - np.frombuffer(cache["e_label"][1], dtype=np.uint8)).mean()
+    mae16 = np.abs(
+        np.frombuffer(cache["a_large"][1], dtype=np.uint8).astype(np.int16)
+        - np.frombuffer(cache["e_label"][1], dtype=np.uint8)
+    ).mean()
     fine_of = nd.fine_loader(root, rows)
     assert mae16 <= 8.0  # the coarse thumbnail barely sees the label
     assert nd.fine_p99(fine_of("a_large"), fine_of("e_label")) > 20.0
@@ -84,8 +87,15 @@ def test_identical_pictures_of_different_entities_stay_apart(images, tmp_path):
     for row in rows:
         row["entity_ids"] = ["e2"] if row["asset_id"] == "b_small" else ["e1"]
     cache, _ = nd.compute_features(root, rows, tmp_path / "cache.npz", workers=1)
-    groups, pairs = nd.find(rows, cache, nd.fine_loader(root, rows), max_hamming=6,
-                            max_mae=8.0, max_aspect=0.03, max_p99=20.0)
+    groups, pairs = nd.find(
+        rows,
+        cache,
+        nd.fine_loader(root, rows),
+        max_hamming=6,
+        max_mae=8.0,
+        max_aspect=0.03,
+        max_p99=20.0,
+    )
     assert groups == [] and pairs == []
 
 
@@ -95,7 +105,8 @@ def test_star_grouping_does_not_chain():
     cache["mid"] = (0b11, bytes([30] * 768), 200, 100)
     rows = [{"asset_id": k, "bytes": 1} for k in cache]
     flat = {k: np.zeros((4, 4, 3), dtype=np.int16) for k in cache}
-    groups, _ = nd.find(rows, cache, flat.__getitem__, max_hamming=2, max_mae=40.0,
-                        max_aspect=10, max_p99=0)
+    groups, _ = nd.find(
+        rows, cache, flat.__getitem__, max_hamming=2, max_mae=40.0, max_aspect=10, max_p99=0
+    )
     members = {g["representative"]: [m["asset_id"] for m in g["members"]] for g in groups}
     assert members == {"big": ["mid"]}  # tiny verified only against mid, so it stays alone

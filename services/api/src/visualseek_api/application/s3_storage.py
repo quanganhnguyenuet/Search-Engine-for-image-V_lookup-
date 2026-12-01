@@ -360,9 +360,7 @@ class S3ImageStorage:
             return None
         raise RuntimeError(f"S3 GET {key} failed ({resp.status_code})")
 
-    def upload_detail(
-        self, asset_id: str, data: bytes, content_type: str = "image/webp"
-    ) -> None:
+    def upload_detail(self, asset_id: str, data: bytes, content_type: str = "image/webp") -> None:
         """Upload a 1200px detail copy to S3 and record ``detail:<asset_id>`` in the checkpoint."""
         self.put_bytes(
             detail_key(asset_id),

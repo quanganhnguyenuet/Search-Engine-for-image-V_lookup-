@@ -61,9 +61,7 @@ async def similarity(body: SimilarityRequest, request: Request) -> dict:
     return {"image": image}
 
 
-def asset_urls(
-    service: SearchService, s3, asset_id: str, has_local_root: bool
-) -> dict[str, str]:
+def asset_urls(service: SearchService, s3, asset_id: str, has_local_root: bool) -> dict[str, str]:
     if s3 is None:
         return {"image_url": f"/api/v1/images/{asset_id}"}
     known = asset_id in service.image_paths or asset_id in service.upload_paths

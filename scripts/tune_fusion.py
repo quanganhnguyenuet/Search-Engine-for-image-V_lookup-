@@ -167,8 +167,11 @@ def load_eval() -> tuple[list[dict], dict[str, dict]]:
             continue  # no relevant image anywhere: a no-answer query, not a ranking query
         ranks: dict[str, list[str]] = {s: [] for s in POOL_SYSTEMS}
         for system in POOL_SYSTEMS:
-            pairs = [(c["sources"][system], c["asset_id"]) for c in pool[query["qid"]]["candidates"]
-                     if system in c["sources"]]
+            pairs = [
+                (c["sources"][system], c["asset_id"])
+                for c in pool[query["qid"]]["candidates"]
+                if system in c["sources"]
+            ]
             ranks[system] = [a for _, a in sorted(pairs)]
         keep.append({**query, "grades": j["grades"], "pool_runs": ranks})
     return keep, judgments
@@ -213,8 +216,10 @@ def grid(args: argparse.Namespace) -> None:
         return float(np.mean(vals)) if vals else 0.0
 
     dev = [q for q in queries if q["split"] == "dev"]
-    groups = {"attribute": [q for q in dev if q["attribute"]],
-              "plain": [q for q in dev if not q["attribute"]]}
+    groups = {
+        "attribute": [q for q in dev if q["attribute"]],
+        "plain": [q for q in dev if not q["attribute"]],
+    }
     table: dict[tuple[int, int], dict[str, dict[float, float]]] = {}
     best = None
     for k in ((n, k) for n in TEXT_N for k in IMG_K):
@@ -232,8 +237,10 @@ def grid(args: argparse.Namespace) -> None:
         alpha_plain=choice["plain"],
     )
 
-    print(f"dev: {len(dev)} queries, attribute={len(groups['attribute'])} "
-          f"plain={len(groups['plain'])}")
+    print(
+        f"dev: {len(dev)} queries, attribute={len(groups['attribute'])} "
+        f"plain={len(groups['plain'])}"
+    )
     print("attribute detector vs query kind (dev+test):")
     for kind in sorted({q["kind"] for q in queries}):
         rows = [q for q in queries if q["kind"] == kind]
@@ -244,8 +251,10 @@ def grid(args: argparse.Namespace) -> None:
         for nk in table:
             cells = " ".join(f"{table[nk][g][a]:5.3f}" for a in ALPHAS)
             print(f"  {nk[0]:3d},{nk[1]:3d}  {cells}")
-    print(f"\nchosen on dev: (text_n, img_k)={k_best} alpha_attribute={choice['attribute']} "
-          f"alpha_plain={choice['plain']} dev nDCG@10={total:.3f}")
+    print(
+        f"\nchosen on dev: (text_n, img_k)={k_best} alpha_attribute={choice['attribute']} "
+        f"alpha_plain={choice['plain']} dev nDCG@10={total:.3f}"
+    )
 
     def evaluate(rows: list[dict]) -> dict:
         out: dict = {"n": len(rows), "systems": {}, "paired_vs_fusion": {}}
@@ -262,11 +271,20 @@ def grid(args: argparse.Namespace) -> None:
             per[name] = nd
             out["systems"][name] = {
                 "ndcg@10": round(float(np.mean(nd)), 4),
-                "p@10_grade2": round(float(np.mean(
-                    [sum(q["grades"].get(a, 0) == 2 for a in run[q["qid"]][:10]) / 10
-                     for q in rows])), 4),
-                "judged@10": round(float(np.mean(
-                    [judged_at_10(run[q["qid"]], q["grades"]) for q in rows])), 4),
+                "p@10_grade2": round(
+                    float(
+                        np.mean(
+                            [
+                                sum(q["grades"].get(a, 0) == 2 for a in run[q["qid"]][:10]) / 10
+                                for q in rows
+                            ]
+                        )
+                    ),
+                    4,
+                ),
+                "judged@10": round(
+                    float(np.mean([judged_at_10(run[q["qid"]], q["grades"]) for q in rows])), 4
+                ),
             }
             for kind in sorted({q["kind"] for q in rows}):
                 vals = [v for v, q in zip(nd, rows, strict=True) if q["kind"] == kind]
@@ -304,8 +322,10 @@ def print_eval(split: str, result: dict) -> None:
     for name, m in result["systems"].items():
         print(f"  {name:7s} " + " ".join(f"{k}={v}" for k, v in m.items()))
     for name, m in result["paired_vs_fusion"].items():
-        print(f"  fusion-{name}: {m['delta']:+.4f} CI95 {m['ci95']} "
-              f"wins {m['wins']} losses {m['losses']}")
+        print(
+            f"  fusion-{name}: {m['delta']:+.4f} CI95 {m['ci95']} "
+            f"wins {m['wins']} losses {m['losses']}"
+        )
 
 
 def main() -> None:

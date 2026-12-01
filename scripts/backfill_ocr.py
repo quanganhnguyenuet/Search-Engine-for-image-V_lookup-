@@ -49,10 +49,18 @@ def ocr_file(path: str) -> list[dict]:
     boxes = []
     for quad, text, score in result or []:
         xs, ys = [p[0] for p in quad], [p[1] for p in quad]
-        boxes.append({"box": [round(min(xs) / width, 3), round(min(ys) / height, 3),
-                              round((max(xs) - min(xs)) / width, 3),
-                              round((max(ys) - min(ys)) / height, 3)],
-                      "text": str(text)[:MAX_TEXT], "score": round(float(score), 2)})
+        boxes.append(
+            {
+                "box": [
+                    round(min(xs) / width, 3),
+                    round(min(ys) / height, 3),
+                    round((max(xs) - min(xs)) / width, 3),
+                    round((max(ys) - min(ys)) / height, 3),
+                ],
+                "text": str(text)[:MAX_TEXT],
+                "score": round(float(score), 2),
+            }
+        )
     return boxes
 
 
@@ -62,11 +70,17 @@ def job(task: tuple[str, str, str]) -> tuple[str, str]:
         boxes = ocr_file(path)
     except Exception as error:
         return asset_id, f"{type(error).__name__}: {error}"[:200]
-    record = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "ocr": boxes,
-              "engine": {"name": "rapidocr_onnxruntime",
-                         "version": version("rapidocr_onnxruntime"),
-                         "onnxruntime": version("onnxruntime"), "max_side": MAX_SIDE,
-                         "use_cls": False}}
+    record = {
+        "at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "ocr": boxes,
+        "engine": {
+            "name": "rapidocr_onnxruntime",
+            "version": version("rapidocr_onnxruntime"),
+            "onnxruntime": version("onnxruntime"),
+            "max_side": MAX_SIDE,
+            "use_cls": False,
+        },
+    }
     target = Path(output) / f"{asset_id}.json"
     temporary = target.with_name(target.name + ".tmp")
     temporary.write_bytes(json.dumps(record, ensure_ascii=False).encode("utf-8"))
@@ -90,11 +104,12 @@ def main() -> int:
         for line in stream:
             asset = json.loads(line)
             if asset["ocr"] is None and not (args.output / f"{asset['asset_id']}.json").exists():
-                pending.append((asset["asset_id"], str(image_root / asset["image_path"]),
-                                str(args.output)))
+                pending.append(
+                    (asset["asset_id"], str(image_root / asset["image_path"]), str(args.output))
+                )
     pending.sort()
     if args.limit is not None:
-        pending = pending[:args.limit]
+        pending = pending[: args.limit]
     print(f"OCR {len(pending)} images with {args.workers} workers", flush=True)
     failed = {}
     with ProcessPoolExecutor(max_workers=args.workers, initializer=init_engine) as pool:

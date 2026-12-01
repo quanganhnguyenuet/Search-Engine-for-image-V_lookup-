@@ -651,9 +651,7 @@ def main() -> None:
     parser.add_argument("--device", default="cpu", help="embedding device (default: cpu)")
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--encode-only", action="store_true", help="populate vector cache and exit")
-    parser.add_argument(
-        "--out", type=Path, default=ROOT / "eval/drug-v2/report-vs-general.json"
-    )
+    parser.add_argument("--out", type=Path, default=ROOT / "eval/drug-v2/report-vs-general.json")
     args = parser.parse_args()
 
     from evaluate_category import load_env

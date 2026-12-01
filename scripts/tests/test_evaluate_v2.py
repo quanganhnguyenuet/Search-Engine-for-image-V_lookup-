@@ -13,8 +13,11 @@ def test_recall_examples_from_plan_section_5_2():
     assert ev.recall_at_10(four, ["a", "b", "c", "x"]) == 0.75
     thirty = {"type": "single_named", "rel_by_intent": [[f"r{i}" for i in range(30)]], "k": 1}
     assert abs(ev.recall_at_10(thirty, [f"r{i}" for i in range(7)] + ["x", "y", "z"]) - 0.7) < 1e-9
-    multi = {"type": "multi_intent", "k": 2,
-             "rel_by_intent": [[f"a{i}" for i in range(12)], ["b0", "b1", "b2"]]}
+    multi = {
+        "type": "multi_intent",
+        "k": 2,
+        "rel_by_intent": [[f"a{i}" for i in range(12)], ["b0", "b1", "b2"]],
+    }
     r10 = [f"a{i}" for i in range(8)] + ["b0", "x"]
     assert abs(ev.recall_at_10(multi, r10) - (1 + 1 / 3) / 2) < 1e-9
 

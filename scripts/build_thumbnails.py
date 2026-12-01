@@ -51,7 +51,9 @@ def main() -> None:
         for done, outcome in enumerate(pool.map(build, rows), 1):
             counts[outcome] = counts.get(outcome, 0) + 1
             if done % 2000 == 0 or done == len(rows):
-                print(f"{done}/{len(rows)} {counts} {time.perf_counter() - started:.0f}s", flush=True)
+                print(
+                    f"{done}/{len(rows)} {counts} {time.perf_counter() - started:.0f}s", flush=True
+                )
     size = sum(p.stat().st_size for p in cache.rglob("*.webp"))
     print(f"cache {size / 1024**2:.0f} MB in {cache}")
 

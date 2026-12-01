@@ -73,8 +73,9 @@ def load_rgb(path: Path) -> Image.Image:
 
 def phash(image: Image.Image) -> int:
     """pHash: DCT of a 32x32 grey image, low 8x8 frequencies compared to their median."""
-    grey = np.asarray(image.convert("L").resize((HASH_INPUT, HASH_INPUT), Image.LANCZOS),
-                      dtype=np.float64)
+    grey = np.asarray(
+        image.convert("L").resize((HASH_INPUT, HASH_INPUT), Image.LANCZOS), dtype=np.float64
+    )
     low = (_DCT @ grey @ _DCT.T)[:HASH_SIZE, :HASH_SIZE]
     bits = (low > np.median(low)).flatten()
     return int("".join("1" if bit else "0" for bit in bits), 2)
@@ -104,9 +105,11 @@ def read_corpus(corpus: Path) -> tuple[Path, list[dict]]:
             asset = json.loads(line)
             for item in [asset, *asset.get("merged", [])]:
                 images[item["asset_id"]] = {
-                    "asset_id": item["asset_id"], "image_path": item["image_path"],
-                    "bytes": item["bytes"], "entity_ids": sorted(item.get("entity_ids")
-                                                                  or asset["entity_ids"])}
+                    "asset_id": item["asset_id"],
+                    "image_path": item["image_path"],
+                    "bytes": item["bytes"],
+                    "entity_ids": sorted(item.get("entity_ids") or asset["entity_ids"]),
+                }
     return Path(manifest["image_root"]), [images[key] for key in sorted(images)]
 
 
@@ -114,28 +117,43 @@ def load_cache(path: Path) -> dict[str, tuple]:
     if not path.exists():
         return {}
     data = np.load(path, allow_pickle=False)
-    return {str(asset_id): (int(h), bytes(t), int(w), int(hh))
-            for asset_id, h, t, w, hh in zip(data["asset_id"], data["phash"], data["thumb"],
-                                             data["width"], data["height"], strict=True)}
+    return {
+        str(asset_id): (int(h), bytes(t), int(w), int(hh))
+        for asset_id, h, t, w, hh in zip(
+            data["asset_id"],
+            data["phash"],
+            data["thumb"],
+            data["width"],
+            data["height"],
+            strict=True,
+        )
+    }
 
 
 def save_cache(path: Path, cache: dict[str, tuple]) -> None:
     keys = sorted(cache)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.stem + ".tmp.npz")
-    np.savez(temporary, asset_id=np.array(keys),
-             phash=np.array([cache[k][0] for k in keys], dtype=np.uint64),
-             thumb=np.array([np.frombuffer(cache[k][1], dtype=np.uint8) for k in keys]),
-             width=np.array([cache[k][2] for k in keys], dtype=np.int64),
-             height=np.array([cache[k][3] for k in keys], dtype=np.int64))
+    np.savez(
+        temporary,
+        asset_id=np.array(keys),
+        phash=np.array([cache[k][0] for k in keys], dtype=np.uint64),
+        thumb=np.array([np.frombuffer(cache[k][1], dtype=np.uint8) for k in keys]),
+        width=np.array([cache[k][2] for k in keys], dtype=np.int64),
+        height=np.array([cache[k][3] for k in keys], dtype=np.int64),
+    )
     temporary.replace(path)
 
 
-def compute_features(image_root: Path, images: list[dict], cache_path: Path,
-                     workers: int) -> tuple[dict[str, tuple], dict[str, str]]:
+def compute_features(
+    image_root: Path, images: list[dict], cache_path: Path, workers: int
+) -> tuple[dict[str, tuple], dict[str, str]]:
     cache = load_cache(cache_path)
-    todo = [(i["asset_id"], str(image_root / i["image_path"])) for i in images
-            if i["asset_id"] not in cache]
+    todo = [
+        (i["asset_id"], str(image_root / i["image_path"]))
+        for i in images
+        if i["asset_id"] not in cache
+    ]
     errors: dict[str, str] = {}
     if todo:
         print(f"Computing features for {len(todo)} images ({len(cache)} cached)", flush=True)
@@ -143,15 +161,18 @@ def compute_features(image_root: Path, images: list[dict], cache_path: Path,
             for start in range(0, len(todo), SAVE_EVERY):
                 try:
                     for asset_id, value, thumb, width, height, error in pool.map(
-                            features, todo[start:start + SAVE_EVERY], chunksize=16):
+                        features, todo[start : start + SAVE_EVERY], chunksize=16
+                    ):
                         if value is None:
                             errors[asset_id] = error
                         else:
                             cache[asset_id] = (value, thumb, width, height)
                 except BrokenProcessPool:
                     save_cache(cache_path, cache)
-                    raise SystemExit(f"A worker died (often memory); {len(cache)} images are "
-                                     "cached. Rerun, with fewer --workers, to continue.") from None
+                    raise SystemExit(
+                        f"A worker died (often memory); {len(cache)} images are "
+                        "cached. Rerun, with fewer --workers, to continue."
+                    ) from None
                 save_cache(cache_path, cache)
                 print(f"  {min(start + SAVE_EVERY, len(todo))}/{len(todo)}", flush=True)
     return cache, errors
@@ -160,7 +181,7 @@ def compute_features(image_root: Path, images: list[dict], cache_path: Path,
 def candidate_pairs(hashes: np.ndarray, max_hamming: int, block: int = 1024):
     """All (i, j, distance) with i < j and Hamming distance <= max_hamming; exact, O(n^2 / 2)."""
     for start in range(0, len(hashes), block):
-        rows = hashes[start:start + block]
+        rows = hashes[start : start + block]
         distance = np.bitwise_count(rows[:, None] ^ hashes[None, :])
         for i, j in zip(*np.nonzero(distance <= max_hamming), strict=True):
             a = start + int(i)
@@ -188,8 +209,16 @@ def fine_p99(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.percentile(np.abs(a - b).max(axis=2), 99))
 
 
-def find(images: list[dict], cache: dict[str, tuple], fine_of, *, max_hamming: int,
-         max_mae: float, max_aspect: float, max_p99: float) -> tuple[list[dict], list[dict]]:
+def find(
+    images: list[dict],
+    cache: dict[str, tuple],
+    fine_of,
+    *,
+    max_hamming: int,
+    max_mae: float,
+    max_aspect: float,
+    max_p99: float,
+) -> tuple[list[dict], list[dict]]:
     """Return (groups, verified pairs). Images without `entity_ids` count as one entity set."""
     ids = [i["asset_id"] for i in images if i["asset_id"] in cache]
     size = {i["asset_id"]: i["bytes"] for i in images}
@@ -210,8 +239,16 @@ def find(images: list[dict], cache: dict[str, tuple], fine_of, *, max_hamming: i
             continue
         p99 = fine_p99(fine_of(ka), fine_of(kb))
         if p99 <= max_p99:
-            pairs.append({"a": ka, "b": kb, "hamming": distance, "mae": round(mae, 2),
-                          "p99": round(p99, 1), "aspect": round(float(aspect), 4)})
+            pairs.append(
+                {
+                    "a": ka,
+                    "b": kb,
+                    "hamming": distance,
+                    "mae": round(mae, 2),
+                    "p99": round(p99, 1),
+                    "aspect": round(float(aspect), 4),
+                }
+            )
 
     neighbours: dict[str, dict[str, dict]] = {}
     for pair in pairs:
@@ -227,10 +264,20 @@ def find(images: list[dict], cache: dict[str, tuple], fine_of, *, max_hamming: i
         if not members:
             continue
         assigned.update([representative, *members])
-        groups.append({"representative": representative, "members": [
-            {"asset_id": k, "hamming": neighbours[representative][k]["hamming"],
-             "mae": neighbours[representative][k]["mae"],
-             "p99": neighbours[representative][k]["p99"]} for k in members]})
+        groups.append(
+            {
+                "representative": representative,
+                "members": [
+                    {
+                        "asset_id": k,
+                        "hamming": neighbours[representative][k]["hamming"],
+                        "mae": neighbours[representative][k]["mae"],
+                        "p99": neighbours[representative][k]["p99"],
+                    }
+                    for k in members
+                ],
+            }
+        )
     groups.sort(key=lambda g: g["representative"])
     return groups, pairs
 
@@ -242,40 +289,69 @@ def main() -> int:
     parser.add_argument("--cache", type=Path, help="feature cache (.npz); default under --corpus")
     parser.add_argument("--pairs", type=Path, help="also write every verified pair (jsonl)")
     parser.add_argument("--max-hamming", type=int, default=6)
-    parser.add_argument("--max-mae", type=float, default=8.0,
-                        help="mean absolute RGB difference of 16x16 thumbnails, 0..255")
-    parser.add_argument("--max-aspect", type=float, default=0.03,
-                        help="|log(aspect_a / aspect_b)|")
-    parser.add_argument("--max-p99", type=float, default=16.0,
-                        help="99th percentile of the 64x64 per-pixel difference, 0..255")
+    parser.add_argument(
+        "--max-mae",
+        type=float,
+        default=8.0,
+        help="mean absolute RGB difference of 16x16 thumbnails, 0..255",
+    )
+    parser.add_argument("--max-aspect", type=float, default=0.03, help="|log(aspect_a / aspect_b)|")
+    parser.add_argument(
+        "--max-p99",
+        type=float,
+        default=16.0,
+        help="99th percentile of the 64x64 per-pixel difference, 0..255",
+    )
     parser.add_argument("--workers", type=int, default=min(6, os.cpu_count() or 1))
     args = parser.parse_args()
 
     image_root, images = read_corpus(args.corpus)
-    cache, errors = compute_features(image_root, images, args.cache or (
-        args.corpus / "cache" / "image_features.npz"), args.workers)
-    groups, pairs = find(images, cache, fine_loader(image_root, images),
-                         max_hamming=args.max_hamming, max_mae=args.max_mae,
-                         max_aspect=args.max_aspect, max_p99=args.max_p99)
+    cache, errors = compute_features(
+        image_root,
+        images,
+        args.cache or (args.corpus / "cache" / "image_features.npz"),
+        args.workers,
+    )
+    groups, pairs = find(
+        images,
+        cache,
+        fine_loader(image_root, images),
+        max_hamming=args.max_hamming,
+        max_mae=args.max_mae,
+        max_aspect=args.max_aspect,
+        max_p99=args.max_p99,
+    )
     entity_ids = {i["asset_id"]: i["entity_ids"] for i in images}
-    cross = sum(any(entity_ids[m["asset_id"]] != entity_ids[g["representative"]]
-                    for m in g["members"]) for g in groups)
+    cross = sum(
+        any(entity_ids[m["asset_id"]] != entity_ids[g["representative"]] for m in g["members"])
+        for g in groups
+    )
     result = {
         "version": VERSION,
-        "params": {"hash": f"phash {HASH_SIZE}x{HASH_SIZE} from {HASH_INPUT}x{HASH_INPUT}",
-                   "thumb": f"{THUMB}x{THUMB} RGB", "fine": f"{FINE}x{FINE} RGB p99",
-                   "max_hamming": args.max_hamming, "max_mae": args.max_mae,
-                   "max_aspect": args.max_aspect, "max_p99": args.max_p99,
-                   "grouping": "star, best first by pixel area, bytes, asset_id",
-                   "scope": "same entity ids only"},
-        "counts": {"images": len(images), "hashed": len(images) - len(errors),
-                   "unreadable": len(errors), "verified_pairs": len(pairs),
-                   "groups": len(groups),
-                   "merged_members": sum(len(g["members"]) for g in groups),
-                   "groups_across_entities": cross,
-                   "largest_group": max((len(g["members"]) + 1 for g in groups), default=0)},
-        "phash": {k: f"{cache[k][0]:016x}" for k in sorted(cache)
-                  if k in {i["asset_id"] for i in images}},
+        "params": {
+            "hash": f"phash {HASH_SIZE}x{HASH_SIZE} from {HASH_INPUT}x{HASH_INPUT}",
+            "thumb": f"{THUMB}x{THUMB} RGB",
+            "fine": f"{FINE}x{FINE} RGB p99",
+            "max_hamming": args.max_hamming,
+            "max_mae": args.max_mae,
+            "max_aspect": args.max_aspect,
+            "max_p99": args.max_p99,
+            "grouping": "star, best first by pixel area, bytes, asset_id",
+            "scope": "same entity ids only",
+        },
+        "counts": {
+            "images": len(images),
+            "hashed": len(images) - len(errors),
+            "unreadable": len(errors),
+            "verified_pairs": len(pairs),
+            "groups": len(groups),
+            "merged_members": sum(len(g["members"]) for g in groups),
+            "groups_across_entities": cross,
+            "largest_group": max((len(g["members"]) + 1 for g in groups), default=0),
+        },
+        "phash": {
+            k: f"{cache[k][0]:016x}" for k in sorted(cache) if k in {i["asset_id"] for i in images}
+        },
         "unreadable": dict(sorted(errors.items())),
         "groups": groups,
     }

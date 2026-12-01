@@ -81,7 +81,9 @@ def main() -> None:
     parser.add_argument("--public-url", default=os.environ.get("S3_PUBLIC_URL", ""))
     parser.add_argument("--only", choices=["all", "thumbs", "details", "originals"], default="all")
     parser.add_argument("--workers", type=int, default=16)
-    parser.add_argument("--limit", type=int, default=0, help="Upload at most N assets (for quick testing)")
+    parser.add_argument(
+        "--limit", type=int, default=0, help="Upload at most N assets (for quick testing)"
+    )
     args = parser.parse_args()
 
     if not (args.endpoint and args.bucket and args.access_key and args.secret_key):
@@ -96,7 +98,11 @@ def main() -> None:
     image_root = (
         Path(env_img_root)
         if env_img_root
-        else Path(json.loads((artifacts.parent / "manifest.json").read_text(encoding="utf-8"))["image_root"])
+        else Path(
+            json.loads((artifacts.parent / "manifest.json").read_text(encoding="utf-8"))[
+                "image_root"
+            ]
+        )
     )
 
     sources = collect_sources(artifacts, image_root, admin_data)
@@ -126,9 +132,7 @@ def main() -> None:
 
     def run_phase(kind: str) -> None:
         todo = [
-            (asset_id, src)
-            for asset_id, src in sources
-            if f"{kind}:{asset_id}" not in done_keys
+            (asset_id, src) for asset_id, src in sources if f"{kind}:{asset_id}" not in done_keys
         ]
         if not todo:
             print(f"[{kind}] Tất cả {len(sources)} ảnh đã có trên S3 (bỏ qua).")

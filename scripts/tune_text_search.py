@@ -405,16 +405,20 @@ def rules() -> dict:
         )
     for plain in ALPHAS:
         out[f"attribute or not a goods name: a=0.1 (plain a={plain}), else text"] = (
-            lambda row, p=plain: fused(0.1)
-            if row["features"]["attribute"]
-            else ("text" if row["features"]["names_goods"] else fused(p))
+            lambda row, p=plain: (
+                fused(0.1)
+                if row["features"]["attribute"]
+                else ("text" if row["features"]["names_goods"] else fused(p))
+            )
         )
     for threshold in (0.3, 0.5, 0.7, 0.8, 0.9, 1.0):
         for plain in (0.1, 0.3, 0.5):
             out[f"attribute a=0.1, else agree>={threshold} a={plain}, else text"] = (
-                lambda row, t=threshold, p=plain: fused(0.1)
-                if row["features"]["attribute"]
-                else (fused(p) if row["features"]["agree"] >= t else "text")
+                lambda row, t=threshold, p=plain: (
+                    fused(0.1)
+                    if row["features"]["attribute"]
+                    else (fused(p) if row["features"]["agree"] >= t else "text")
+                )
             )
     return out
 

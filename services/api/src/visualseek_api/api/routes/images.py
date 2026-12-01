@@ -51,14 +51,10 @@ async def image(
     if path is None and admin is not None:
         # An image of a CSV import that is not in the collection yet (admin thumbnails).
         path = admin.imports.staged_file(asset_id)
-    variant: ImageVariant = (
-        "orig" if w is None else ("thumb" if w == THUMB_EDGE else "detail")
-    )
+    variant: ImageVariant = "orig" if w is None else ("thumb" if w == THUMB_EDGE else "detail")
     s3 = get_s3_storage(settings)
     # Only S3 needs the asset tables; without it any service that can find the file will do.
-    known = s3 is not None and (
-        asset_id in service.image_paths or asset_id in service.upload_paths
-    )
+    known = s3 is not None and (asset_id in service.image_paths or asset_id in service.upload_paths)
     if (
         s3 is not None
         and known

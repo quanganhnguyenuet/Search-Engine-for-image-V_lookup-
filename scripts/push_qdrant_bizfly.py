@@ -256,8 +256,7 @@ def main() -> None:
     unknown = present - set(plan)
     missing = [pid for pid in plan if pid not in present]
     print(
-        f"Remote: {len(present)} points; missing {len(missing)}; "
-        f"not in local files {len(unknown)}"
+        f"Remote: {len(present)} points; missing {len(missing)}; not in local files {len(unknown)}"
     )
 
     if args.recreate and unknown and not args.allow_loss:

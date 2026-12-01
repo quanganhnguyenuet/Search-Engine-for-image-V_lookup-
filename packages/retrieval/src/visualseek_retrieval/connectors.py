@@ -79,9 +79,7 @@ CONNECTORS: dict[str, tuple[re.Pattern, re.Pattern]] = {
         _compile("hoac la|hoac|hay la"),
     ),
     "and": (
-        _compile(
-            "cùng với|cũng như|với cả|với lại|kèm theo|đi kèm với|kèm với|kết hợp với|lẫn|và"
-        ),
+        _compile("cùng với|cũng như|với cả|với lại|kèm theo|đi kèm với|kèm với|kết hợp với|lẫn|và"),
         _compile("cung voi|cung nhu|voi ca|voi lai|kem theo|di kem voi|kem voi|ket hop voi|va"),
     ),
 }

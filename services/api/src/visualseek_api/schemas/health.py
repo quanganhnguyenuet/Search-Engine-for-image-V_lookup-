@@ -7,4 +7,3 @@ class HealthResponse(BaseModel):
     service: str
     status: Literal["ok"]
     version: str
-

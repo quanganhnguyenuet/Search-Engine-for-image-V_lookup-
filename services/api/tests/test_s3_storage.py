@@ -30,8 +30,14 @@ def test_keys_and_urls():
         secret_key="secret456",
         public_url="https://hn.ss.bfcplatform.vn/vlookup-images",
     )
-    assert public_s3.url_for(aid, thumb=True) == f"https://hn.ss.bfcplatform.vn/vlookup-images/thumbs/480/ab/{aid}.webp"
-    assert public_s3.url_for(aid, thumb=False) == f"https://hn.ss.bfcplatform.vn/vlookup-images/originals/ab/{aid}"
+    assert (
+        public_s3.url_for(aid, thumb=True)
+        == f"https://hn.ss.bfcplatform.vn/vlookup-images/thumbs/480/ab/{aid}.webp"
+    )
+    assert (
+        public_s3.url_for(aid, thumb=False)
+        == f"https://hn.ss.bfcplatform.vn/vlookup-images/originals/ab/{aid}"
+    )
 
     private_s3 = S3ImageStorage(
         endpoint_url="https://hn.ss.bfcplatform.vn",
@@ -42,7 +48,9 @@ def test_keys_and_urls():
     )
     fixed = datetime(2026, 11, 30, 12, 0, 0, tzinfo=UTC)
     presigned = private_s3.url_for(aid, thumb=True, now=fixed)
-    assert presigned.startswith(f"https://hn.ss.bfcplatform.vn/vlookup-images/thumbs/480/ab/{aid}.webp?")
+    assert presigned.startswith(
+        f"https://hn.ss.bfcplatform.vn/vlookup-images/thumbs/480/ab/{aid}.webp?"
+    )
     assert "X-Amz-Algorithm=AWS4-HMAC-SHA256" in presigned
     assert "X-Amz-Credential=AKIA123%2F20261130%2Fhn%2Fs3%2Faws4_request" in presigned
     assert "X-Amz-Signature=" in presigned

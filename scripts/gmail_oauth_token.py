@@ -34,7 +34,9 @@ CONSENT_TIMEOUT_SECONDS = 300
 def load_client(path: Path) -> tuple[str, str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if "installed" not in data:
-        sys.exit("The OAuth client must be a 'Desktop app'. Create one and download its JSON again.")
+        sys.exit(
+            "The OAuth client must be a 'Desktop app'. Create one and download its JSON again."
+        )
     return data["installed"]["client_id"], data["installed"]["client_secret"]
 
 

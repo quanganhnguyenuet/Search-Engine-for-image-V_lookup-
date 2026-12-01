@@ -145,9 +145,7 @@ def rank_scores(
         product: product_score([c for _, c in images], s.group_images)
         for product, images in groups.items()
     }
-    order = sorted(
-        groups, key=lambda p: (-round(scored[p], 6), -round(groups[p][0][1], 6), p)
-    )
+    order = sorted(groups, key=lambda p: (-round(scored[p], 6), -round(groups[p][0][1], 6), p))
     margin = scored[order[0]] - scored[order[1]] if len(order) > 1 else None
     confident = margin is None or margin >= s.confident_margin
 

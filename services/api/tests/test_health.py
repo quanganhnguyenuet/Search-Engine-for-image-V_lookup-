@@ -16,7 +16,6 @@ def test_health_check() -> None:
     assert response.headers["x-request-id"]
 
 
-
 def test_docs_are_off_in_production(monkeypatch) -> None:
     from visualseek_api.core.config import get_settings
     from visualseek_api.main import create_app

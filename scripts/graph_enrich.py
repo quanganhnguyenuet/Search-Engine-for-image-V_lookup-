@@ -96,7 +96,10 @@ def render_pack(p: dict, cat_info: dict | None = None) -> str:
 # Canonical therapeutic / functional purpose rules matched on accented text (product_type, name,
 # title, desc). Maps canonical purpose label -> tuple of accented regex triggers.
 PURPOSE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("dạ dày", ("dạ dày", "loét dạ dày", "đau dạ dày", "trào ngược dạ dày", "dư axit", "kháng axit")),
+    (
+        "dạ dày",
+        ("dạ dày", "loét dạ dày", "đau dạ dày", "trào ngược dạ dày", "dư axit", "kháng axit"),
+    ),
     ("đầy hơi chướng bụng", ("đầy hơi", "chướng bụng", "khó tiêu", "rối loạn tiêu hóa")),
     ("tiêu chảy", ("tiêu chảy", "đi ngoài", "bù nước và điện giải")),
     ("táo bón", ("táo bón", "nhuận tràng")),
@@ -379,10 +382,51 @@ PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 MATERIAL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("đồng", ("bằng đồng", "đúc đồng", "đỉnh đồng", "trống đồng", "tượng đồng", "hạc đồng", "đồ đồng")),
-    ("đá", ("bằng đá", "đá tự nhiên", "đá nguyên khối", "hương án đá", "bàn thờ đá", "bia đá", "tượng đá")),
-    ("gỗ", ("bằng gỗ", "gỗ mít", "gỗ hương", "gỗ gụ", "gỗ sồi", "gỗ trắc", "sập gỗ", "tượng gỗ", "ghế gỗ", "bàn gỗ", "tủ gỗ")),
-    ("gốm sứ", ("gốm sứ", "bằng sứ", "bằng gốm", "men lam", "men rạn", "đất nung", "chum sành", "niêu đất")),
+    (
+        "đồng",
+        ("bằng đồng", "đúc đồng", "đỉnh đồng", "trống đồng", "tượng đồng", "hạc đồng", "đồ đồng"),
+    ),
+    (
+        "đá",
+        (
+            "bằng đá",
+            "đá tự nhiên",
+            "đá nguyên khối",
+            "hương án đá",
+            "bàn thờ đá",
+            "bia đá",
+            "tượng đá",
+        ),
+    ),
+    (
+        "gỗ",
+        (
+            "bằng gỗ",
+            "gỗ mít",
+            "gỗ hương",
+            "gỗ gụ",
+            "gỗ sồi",
+            "gỗ trắc",
+            "sập gỗ",
+            "tượng gỗ",
+            "ghế gỗ",
+            "bàn gỗ",
+            "tủ gỗ",
+        ),
+    ),
+    (
+        "gốm sứ",
+        (
+            "gốm sứ",
+            "bằng sứ",
+            "bằng gốm",
+            "men lam",
+            "men rạn",
+            "đất nung",
+            "chum sành",
+            "niêu đất",
+        ),
+    ),
     ("inox", ("bằng inox", "inox 304", "inox 316", "thép không gỉ")),
     ("thép", ("bằng thép", "hợp kim thép", "thép hợp kim")),
     ("nhôm", ("bằng nhôm", "hợp kim nhôm")),
@@ -397,7 +441,19 @@ MATERIAL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 FORM_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("dạng viên", ("dạng viên", "viên nén", "viên nang", "viên sủi", "viên ngậm", "viên bao phim", "tablet", "capsule")),
+    (
+        "dạng viên",
+        (
+            "dạng viên",
+            "viên nén",
+            "viên nang",
+            "viên sủi",
+            "viên ngậm",
+            "viên bao phim",
+            "tablet",
+            "capsule",
+        ),
+    ),
     ("siro", ("siro", "syrup")),
     ("hỗn dịch uống", ("hỗn dịch", "dung dịch uống", "ống uống")),
     ("thuốc tiêm", ("thuốc tiêm", "bột pha tiêm", "dịch truyền", "tiêm tĩnh mạch")),
@@ -421,7 +477,9 @@ AUDIENCE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def _match_rules(text: str, rules: tuple[tuple[str, tuple[str, ...]], ...], limit: int = 4) -> list[str]:
+def _match_rules(
+    text: str, rules: tuple[tuple[str, tuple[str, ...]], ...], limit: int = 4
+) -> list[str]:
     out = []
     for canonical, triggers in rules:
         if any(re.search(r"\b" + re.escape(t) + r"\b", text) for t in triggers):
@@ -455,7 +513,9 @@ def extract_free_entity(pack: dict, cat_info: dict) -> dict:
         surface(s["text"]) for s in pack["snippets"] if s["kind"] in ("name", "title")
     )
     all_surf = " ; ".join(
-        surface(s["text"]) for s in pack["snippets"] if s["kind"] in ("name", "title", "desc", "ocr")
+        surface(s["text"])
+        for s in pack["snippets"]
+        if s["kind"] in ("name", "title", "desc", "ocr")
     )
     all_folded = normalize(all_surf)
     name_plus_type = f"{name_surf} ; {ptype} ; {titles_surf}"
@@ -495,7 +555,9 @@ def extract_free_entity(pack: dict, cat_info: dict) -> dict:
         or l2 in ("phone.accessory", "tech.printer", "tech.peripheral", "tech.camera")
     )
     if is_part_or_acc:
-        fits = _match_rules(f"{name_folded_and_surf(name_surf)} ; {normalize(titles_surf)}", VEHICLE_MODELS, limit=3)
+        fits = _match_rules(
+            f"{name_folded_and_surf(name_surf)} ; {normalize(titles_surf)}", VEHICLE_MODELS, limit=3
+        )
 
     # 4. ORIGIN
     origin = ""
@@ -520,11 +582,9 @@ def extract_free_entity(pack: dict, cat_info: dict) -> dict:
     audiences = _match_rules(name_plus_type, AUDIENCE_RULES, limit=1)
     target_audience = audiences[0] if audiences else ""
 
-    cited = [
-        s["id"]
-        for s in pack["snippets"]
-        if s["kind"] in ("name", "title", "desc")
-    ][:3] or ["n1"]
+    cited = [s["id"] for s in pack["snippets"] if s["kind"] in ("name", "title", "desc")][:3] or [
+        "n1"
+    ]
 
     return {
         "entity_id": pack["entity_id"],
@@ -769,8 +829,7 @@ def run(args: argparse.Namespace) -> None:
     cache_dir.mkdir(parents=True, exist_ok=True)
     if args.ids == "remaining":
         done = {
-            json.loads(p.read_text(encoding="utf-8"))["entity_id"]
-            for p in cache_dir.glob("*.json")
+            json.loads(p.read_text(encoding="utf-8"))["entity_id"] for p in cache_dir.glob("*.json")
         }
         wanted = [e for e in wanted if e not in done]
     if args.limit:

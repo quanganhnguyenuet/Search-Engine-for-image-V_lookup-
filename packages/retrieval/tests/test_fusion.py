@@ -279,6 +279,7 @@ def test_scoped_visual_fusion_filters_image_candidates_to_scope():
         img_dense,
         FusionSettings(text_candidates=10, img_candidates=3, alpha_attribute=0.1, alpha_plain=0.1),
     )
+
     def build(**settings):
         return SearchPipeline(
             graph,

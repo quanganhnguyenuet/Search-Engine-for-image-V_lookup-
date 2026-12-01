@@ -46,4 +46,3 @@ async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResp
 def register_exception_handlers(application: FastAPI) -> None:
     application.add_exception_handler(ApplicationError, application_error_handler)
     application.add_exception_handler(Exception, unexpected_error_handler)
-

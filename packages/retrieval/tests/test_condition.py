@@ -238,7 +238,10 @@ def test_the_audience_can_be_taken_out_of_a_query() -> None:
 
 def scoped_plan(query: str, stomach: list[str]):
     pipeline = SearchPipeline(
-        GRAPH, np.eye(5, 4, dtype=np.float32), encoder=None, client=None,
+        GRAPH,
+        np.eye(5, 4, dtype=np.float32),
+        encoder=None,
+        client=None,
         categories=categories(stomach),
     )
     return pipeline.plan(query, pipeline.spotter.spot(query, None), frozenset(stomach))
@@ -258,7 +261,10 @@ def test_a_section_search_for_an_audience_still_finds_the_complaint() -> None:
 
 def test_the_complaint_lifts_the_gate_the_audience_words_closed() -> None:
     pipeline = SearchPipeline(
-        GRAPH, np.eye(5, 4, dtype=np.float32), encoder=None, client=None,
+        GRAPH,
+        np.eye(5, 4, dtype=np.float32),
+        encoder=None,
+        client=None,
         categories=categories(DRUGS),
     )
 

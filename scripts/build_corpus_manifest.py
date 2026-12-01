@@ -113,8 +113,12 @@ def read_yes_rows(path: Path) -> tuple[list[dict], int]:
                 duplicates += 1
                 continue
             seen.add(key)
-            row.update(width=to_int(row["width"]), height=to_int(row["height"]),
-                       source_csv=path.name, csv_line=line)
+            row.update(
+                width=to_int(row["width"]),
+                height=to_int(row["height"]),
+                source_csv=path.name,
+                csv_line=line,
+            )
             rows.append(row)
     return rows, duplicates
 
@@ -129,8 +133,11 @@ class ReviewIndex:
         self.items = 0
         for item_id, data, evidence in db.execute("select id, data, evidence from items"):
             fields, proof = json.loads(data), json.loads(evidence)
-            record = (item_id, (proof.get("asset_path") or "").replace("\\", "/"),
-                      proof.get("image_sha256") or "")
+            record = (
+                item_id,
+                (proof.get("asset_path") or "").replace("\\", "/"),
+                proof.get("image_sha256") or "",
+            )
             self.by_pair.setdefault((fields["entity_id"], fields["image_url"]), record)
             self.by_url[fields["image_url"]].append(record)
             self.items += 1
@@ -160,9 +167,11 @@ def load_ocr(paths: list[Path]) -> list[dict] | None:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        texts = [{"text": str(box["text"]).strip(), "score": box.get("score")}
-                 for box in data.get("ocr") or []
-                 if isinstance(box, dict) and str(box.get("text", "")).strip()]
+        texts = [
+            {"text": str(box["text"]).strip(), "score": box.get("score")}
+            for box in data.get("ocr") or []
+            if isinstance(box, dict) and str(box.get("text", "")).strip()
+        ]
         rank = (bool(texts), str(data.get("at", "")))
         if best is None or rank > best[0]:
             best = (rank, texts)
@@ -181,8 +190,10 @@ class PageContext:
             name = hashlib.sha1(page_url.encode("utf-8")).hexdigest()[:24] + ".json"
             try:
                 data = json.loads((self.pages_dir / name).read_text(encoding="utf-8"))
-                self.cache[page_url] = {key: data.get(key) for key in (
-                    "status", "title", "h1", "og_title", "description", "products")}
+                self.cache[page_url] = {
+                    key: data.get(key)
+                    for key in ("status", "title", "h1", "og_title", "description", "products")
+                }
             except (OSError, ValueError):
                 self.cache[page_url] = None
         return self.cache[page_url]
@@ -194,13 +205,15 @@ class PageContext:
         products = []
         for item in page.get("products") or []:
             if isinstance(item, dict):
-                products.append({
-                    "type": item.get("type") or "",
-                    "name": str(item.get("name") or "")[:200],
-                    "brand": str(item.get("brand") or "")[:100],
-                    "model": str(item.get("model") or "")[:100],
-                    "lists_this_image": image_url in (item.get("images") or []),
-                })
+                products.append(
+                    {
+                        "type": item.get("type") or "",
+                        "name": str(item.get("name") or "")[:200],
+                        "brand": str(item.get("brand") or "")[:100],
+                        "model": str(item.get("model") or "")[:100],
+                        "lists_this_image": image_url in (item.get("images") or []),
+                    }
+                )
         products.sort(key=lambda product: not product["lists_this_image"])
         return {
             "status": page.get("status") or "",
@@ -239,25 +252,34 @@ def merge_near_duplicates(assets: list[dict], path: Path) -> tuple[list[dict], d
         representative = by_id.get(group["representative"])
         members = [(by_id.get(m["asset_id"]), m) for m in group["members"]]
         if representative is None or any(asset is None for asset, _ in members):
-            raise SystemExit(f"{path.name} does not match this corpus (unknown asset id); "
-                             "rerun find_near_duplicates.py")
+            raise SystemExit(
+                f"{path.name} does not match this corpus (unknown asset id); "
+                "rerun find_near_duplicates.py"
+            )
         for member, info in members:
             if member["asset_id"] in merged_away or member is representative:
                 raise SystemExit(f"{path.name}: asset {member['asset_id']} merged twice")
             merged_away.add(member["asset_id"])
             representative["entity_ids"] = sorted(
-                set(representative["entity_ids"]) | set(member["entity_ids"]))
+                set(representative["entity_ids"]) | set(member["entity_ids"])
+            )
             representative["sources"].extend(member["sources"])
             # Prefer OCR that found text; otherwise any OCR result over none.
             if member["ocr"] and not representative["ocr"]:
                 representative["ocr"] = member["ocr"]
             elif member["ocr"] is not None and representative["ocr"] is None:
                 representative["ocr"] = member["ocr"]
-            representative["merged"].append({
-                "asset_id": member["asset_id"], "image_path": member["image_path"],
-                "format": member["format"], "bytes": member["bytes"],
-                "entity_ids": member["entity_ids"], "hamming": info["hamming"],
-                "mae": info["mae"]})
+            representative["merged"].append(
+                {
+                    "asset_id": member["asset_id"],
+                    "image_path": member["image_path"],
+                    "format": member["format"],
+                    "bytes": member["bytes"],
+                    "entity_ids": member["entity_ids"],
+                    "hamming": info["hamming"],
+                    "mae": info["mae"],
+                }
+            )
         representative["sources"].sort(key=lambda s: (s["entity_id"], s["image_url"]))
         representative["merged"].sort(key=lambda m: m["asset_id"])
     return [a for a in assets if a["asset_id"] not in merged_away], data.get("phash", {})
@@ -278,14 +300,22 @@ def tree_digest(directory: Path) -> dict:
 
 def lock_of(manifest: dict) -> dict:
     """The machine-independent part of a manifest: what a frozen corpus must reproduce."""
-    body = {key: manifest[key] for key in ("version", "counts", "checks", "files", "sources",
-                                           "inputs")}
+    body = {
+        key: manifest[key] for key in ("version", "counts", "checks", "files", "sources", "inputs")
+    }
     body["corpus_fingerprint"] = hashlib.sha256(dump(manifest["files"]).encode()).hexdigest()
     return body
 
 
-def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: int,
-          near_duplicates: Path | None = None, ocr_dir: Path | None = None) -> dict:
+def build(
+    handoff_root: Path,
+    csv_paths: list[Path],
+    output: Path,
+    *,
+    workers: int,
+    near_duplicates: Path | None = None,
+    ocr_dir: Path | None = None,
+) -> dict:
     review_dir = handoff_root / "CodexReview"
     review = ReviewIndex(review_dir / "review.sqlite3")
     pages = PageContext(review_dir / "pages")
@@ -296,8 +326,14 @@ def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: i
         part, duplicates = read_yes_rows(path)
         rows.extend(part)
         duplicate_rows += duplicates
-        sources.append({"file": path.name, "bytes": path.stat().st_size,
-                        "sha256": sha256_file(path), "yes_rows": len(part)})
+        sources.append(
+            {
+                "file": path.name,
+                "bytes": path.stat().st_size,
+                "sha256": sha256_file(path),
+                "yes_rows": len(part),
+            }
+        )
     names: dict[str, set[str]] = defaultdict(set)
     for row in rows:
         names[row["entity_id"]].add(row["entity_name"])
@@ -327,25 +363,50 @@ def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: i
             elif kind not in RASTER_FORMATS:
                 reason = "not_raster_image"
         if reason:
-            missing.append({"entity_id": row["entity_id"], "entity_name": row["entity_name"],
-                            "image_url": row["image_url"], "page_url": row["page_url"],
-                            "source_csv": row["source_csv"], "item_id": item_id or None,
-                            "asset_path": asset_path or None, "reason": reason})
+            missing.append(
+                {
+                    "entity_id": row["entity_id"],
+                    "entity_name": row["entity_name"],
+                    "image_url": row["image_url"],
+                    "page_url": row["page_url"],
+                    "source_csv": row["source_csv"],
+                    "item_id": item_id or None,
+                    "asset_path": asset_path or None,
+                    "reason": reason,
+                }
+            )
             continue
         hash_mismatch += bool(expected) and sha != expected
-        asset = assets.setdefault(sha, {
-            "asset_id": sha, "format": kind, "bytes": size, "entity_ids": set(),
-            "sources": [], "merged": [], "_items": {}})
+        asset = assets.setdefault(
+            sha,
+            {
+                "asset_id": sha,
+                "format": kind,
+                "bytes": size,
+                "entity_ids": set(),
+                "sources": [],
+                "merged": [],
+                "_items": {},
+            },
+        )
         asset["entity_ids"].add(row["entity_id"])
         asset["_items"][item_id] = asset_path
-        asset["sources"].append({
-            "entity_id": row["entity_id"], "image_url": row["image_url"],
-            "page_url": row["page_url"], "page_title": row["page_title"],
-            "domain": row["domain"], "width": row["width"], "height": row["height"],
-            "source_csv": row["source_csv"], "item_id": item_id, "match": match,
-            "content_id": sha,
-            "page": pages.summary(row["page_url"], row["image_url"]),
-        })
+        asset["sources"].append(
+            {
+                "entity_id": row["entity_id"],
+                "image_url": row["image_url"],
+                "page_url": row["page_url"],
+                "page_title": row["page_title"],
+                "domain": row["domain"],
+                "width": row["width"],
+                "height": row["height"],
+                "source_csv": row["source_csv"],
+                "item_id": item_id,
+                "match": match,
+                "content_id": sha,
+                "page": pages.summary(row["page_url"], row["image_url"]),
+            }
+        )
 
     asset_records = []
     for sha in sorted(assets):
@@ -383,28 +444,35 @@ def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: i
     for record in missing:
         per_entity[record["entity_id"]]["missing_rows"] += 1
     images = Counter(eid for asset in asset_records for eid in asset["entity_ids"])
-    entity_records = [{"entity_id": eid, "name": next(iter(names[eid])),
-                       "assets": images.get(eid, 0), **counts}
-                      for eid, counts in sorted(per_entity.items())]
+    entity_records = [
+        {"entity_id": eid, "name": next(iter(names[eid])), "assets": images.get(eid, 0), **counts}
+        for eid, counts in sorted(per_entity.items())
+    ]
     missing.sort(key=lambda r: (r["entity_id"], r["image_url"]))
 
-    accounted = all(c["yes_rows"] == c["usable_rows"] + c["missing_rows"]
-                    for c in per_entity.values())
+    accounted = all(
+        c["yes_rows"] == c["usable_rows"] + c["missing_rows"] for c in per_entity.values()
+    )
     usable_rows = sum(len(asset["sources"]) for asset in asset_records)
     checks = {
         "every_yes_row_is_asset_source_or_missing": accounted
         and len(rows) == usable_rows + len(missing),
         "entity_count_matches_csv": len(entity_records) == len(names),
         "asset_ids_are_sha256": all(len(a["asset_id"]) == 64 for a in asset_records),
-        "merged_assets_accounted": hashed_assets == len(asset_records) + sum(
-            len(a["merged"]) for a in asset_records),
+        "merged_assets_accounted": hashed_assets
+        == len(asset_records) + sum(len(a["merged"]) for a in asset_records),
         "no_sha256_disagreement_with_review_db": hash_mismatch == 0,
     }
 
     output.mkdir(parents=True, exist_ok=True)
-    checksums = {name: write_jsonl(output / name, records) for name, records in (
-        ("assets.jsonl", asset_records), ("entities.jsonl", entity_records),
-        ("missing.jsonl", missing))}
+    checksums = {
+        name: write_jsonl(output / name, records)
+        for name, records in (
+            ("assets.jsonl", asset_records),
+            ("entities.jsonl", entity_records),
+            ("missing.jsonl", missing),
+        )
+    }
     without_images = [e for e in entity_records if not e["assets"]]
     manifest = {
         "version": VERSION,
@@ -420,8 +488,9 @@ def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: i
             "near_duplicates_merged": hashed_assets - len(asset_records),
             "assets": len(asset_records),
             "asset_source_rows": usable_rows,
-            "assets_shared_by_multiple_entities": sum(len(a["entity_ids"]) > 1
-                                                      for a in asset_records),
+            "assets_shared_by_multiple_entities": sum(
+                len(a["entity_ids"]) > 1 for a in asset_records
+            ),
             "missing_rows": len(missing),
             "missing_by_reason": dict(Counter(r["reason"] for r in missing)),
             "entities_without_assets": len(without_images),
@@ -429,7 +498,8 @@ def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: i
             "assets_with_ocr_file": sum(a["ocr"] is not None for a in asset_records),
             "assets_with_backfilled_ocr": backfilled,
             "source_rows_with_page_context": sum(
-                s["page"] is not None for a in asset_records for s in a["sources"]),
+                s["page"] is not None for a in asset_records for s in a["sources"]
+            ),
             "formats": dict(Counter(a["format"] for a in asset_records)),
             "total_bytes": sum(a["bytes"] for a in asset_records),
             "assets_per_entity": _spread(sorted(images.values())),
@@ -438,30 +508,45 @@ def build(handoff_root: Path, csv_paths: list[Path], output: Path, *, workers: i
         "files": checksums,
         "sources": sources,
         "inputs": {
-            "near_duplicates": None if near_duplicates is None else {
-                "file": near_duplicates.name, "sha256": sha256_file(near_duplicates)},
+            "near_duplicates": None
+            if near_duplicates is None
+            else {"file": near_duplicates.name, "sha256": sha256_file(near_duplicates)},
             "ocr_backfill": None if ocr_dir is None else tree_digest(ocr_dir),
         },
         "review_db": {"items": review.items},
     }
     temporary = output / "manifest.json.tmp"
     temporary.write_bytes(
-        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    )
     temporary.replace(output / "manifest.json")
     return manifest
 
 
 def _spread(values: list[int]) -> dict | None:
-    return ({"min": values[0], "median": values[len(values) // 2], "max": values[-1]}
-            if values else None)
+    return (
+        {"min": values[0], "median": values[len(values) // 2], "max": values[-1]}
+        if values
+        else None
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--handoff-root", type=Path, required=True,
-                        help="the LabelPortable directory (contains CodexReview/)")
-    parser.add_argument("--csv", type=Path, action="append", required=True, dest="csvs",
-                        help="candidate CSV; repeat for each part")
+    parser.add_argument(
+        "--handoff-root",
+        type=Path,
+        required=True,
+        help="the LabelPortable directory (contains CodexReview/)",
+    )
+    parser.add_argument(
+        "--csv",
+        type=Path,
+        action="append",
+        required=True,
+        dest="csvs",
+        help="candidate CSV; repeat for each part",
+    )
     parser.add_argument("--output", type=Path, default=ROOT / "data/processed/products-v1")
     parser.add_argument("--workers", type=int, default=min(16, (os.cpu_count() or 4) * 2))
     parser.add_argument("--near-duplicates", type=Path, help="find_near_duplicates.py output")
@@ -470,11 +555,21 @@ def main() -> int:
     lock.add_argument("--write-lock", type=Path, help="freeze: write the corpus fingerprint")
     lock.add_argument("--check-lock", type=Path, help="fail unless the outputs match this lock")
     args = parser.parse_args()
-    manifest = build(args.handoff_root.resolve(), [p.resolve() for p in args.csvs],
-                     args.output, workers=args.workers, near_duplicates=args.near_duplicates,
-                     ocr_dir=args.ocr_dir)
-    print(json.dumps({"counts": manifest["counts"], "checks": manifest["checks"]},
-                     ensure_ascii=False, indent=2))
+    manifest = build(
+        args.handoff_root.resolve(),
+        [p.resolve() for p in args.csvs],
+        args.output,
+        workers=args.workers,
+        near_duplicates=args.near_duplicates,
+        ocr_dir=args.ocr_dir,
+    )
+    print(
+        json.dumps(
+            {"counts": manifest["counts"], "checks": manifest["checks"]},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     if not all(manifest["checks"].values()):
         print("P0 gate FAILED", file=sys.stderr)
         return 1
@@ -483,7 +578,8 @@ def main() -> int:
     if args.write_lock:
         args.write_lock.parent.mkdir(parents=True, exist_ok=True)
         args.write_lock.write_bytes(
-            (json.dumps(body, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+            (json.dumps(body, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        )
         print(f"Locked corpus {body['corpus_fingerprint']} -> {args.write_lock}")
     if args.check_lock:
         expected = json.loads(args.check_lock.read_text(encoding="utf-8"))

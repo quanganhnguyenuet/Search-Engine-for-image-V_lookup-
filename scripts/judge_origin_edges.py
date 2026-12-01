@@ -215,9 +215,7 @@ def main() -> None:
         "both_right": sum(r["codex_verdict"] == r["gemini_verdict"] == "right" for r in rows),
         "agreement": round(len(agree) / len(rows), 3),
         "codex_by_written_in_text": {
-            flag: summary(
-                [r["codex_verdict"] for r in rows if r["written_in_text"] == flag]
-            )
+            flag: summary([r["codex_verdict"] for r in rows if r["written_in_text"] == flag])
             for flag in ("yes", "no")
         },
         "codex_right_by_basis": dict(
