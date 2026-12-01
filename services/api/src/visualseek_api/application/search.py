@@ -248,12 +248,37 @@ class SearchService:
     ) -> dict:
         """One section of the drug catalogue as product cards. Run it on ``executor``."""
         from visualseek_retrieval.condition import audiences
-        from visualseek_retrieval.drug_search import drug_cards, drug_scope
+        from visualseek_retrieval.drug_search import drug_cards, drug_scope, infer_query_filters
 
         labels = self.categories["entities"]
-        scope = drug_scope(labels, section, groups, forms) & self.pipeline.entities.keys()
+        q_groups, q_forms, q_pred, pure_form = infer_query_filters(query)
+        eff_groups = (
+            list(set(groups) & set(q_groups))
+            if (groups and q_groups)
+            else (groups or q_groups or None)
+        )
+        eff_forms = (
+            list(set(forms) & set(q_forms)) if (forms and q_forms) else (forms or q_forms or None)
+        )
+        scope = (
+            drug_scope(labels, section, eff_groups, eff_forms, predicate=q_pred)
+            & self.pipeline.entities.keys()
+        )
+        if not scope and (q_groups or q_forms) and not (groups or forms):
+            # The inferred form has no product: search the whole section rather than answer nothing.
+            scope = drug_scope(labels, section, groups, forms) & self.pipeline.entities.keys()
+            pure_form = False
         result = self.pipeline.search(query, scope=scope)
-        cards = drug_cards(self.pipeline, result, labels, scope)
+        if pure_form and result.get("out_of_scope") and scope:
+            # Pure group/form queries ("thuốc đông y dạng siro") are valid in-scope browse queries;
+            # rank all products in the narrowed scope directly if the OOS gate tripped.
+            prev_oos = self.pipeline.settings.out_of_scope_max
+            try:
+                self.pipeline.settings.out_of_scope_max = 0.0
+                result = self.pipeline.search(query, scope=scope)
+            finally:
+                self.pipeline.settings.out_of_scope_max = prev_oos
+        cards = drug_cards(self.pipeline, result, labels, scope, pure_form=pure_form)
         asked = audiences(query)
         self._flag_cautions(cards, asked)
         return {**result, "cards": cards, "audience": asked}

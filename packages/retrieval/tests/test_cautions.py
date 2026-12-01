@@ -46,9 +46,11 @@ def test_only_the_asked_audiences_are_flagged() -> None:
 
 
 def test_lookalike_names_are_not_flagged() -> None:
-    # Nystatin is an antifungal, not a statin; paracetamol has no flag at all.
+    # Nystatin is an antifungal, not a statin; 500 mg paracetamol only flags children.
     assert flagged(["Nystatin 500000 IU"], "pregnancy") == set()
-    for audience in AUDIENCES:
+    assert flagged(["Paracetamol TW3 500 mg"], "children") == {"paracetamol_500mg"}
+    assert flagged(["Hapacol 250 mg", "Paracetamol"], "children") == set()
+    for audience in ("pregnancy", "lactation"):
         assert flagged(["Paracetamol TW3 500 mg", "Paracetamol"], audience) == set()
 
 
@@ -59,6 +61,7 @@ def test_only_the_text_read_off_the_pictures_counts_not_the_web_page() -> None:
     )
 
     assert "Ibuprofen" not in box_text(doc)
-    assert flagged(["Effer Paralmax", box_text(doc)], "children") == {"codeine"}
+    found = flagged(["Effer Paralmax", box_text(doc)], "children")
+    assert "codeine" in found and found <= {"codeine", "paracetamol_500mg"}
     assert flagged(["Effer Paralmax", box_text(doc)], "pregnancy") == {"codeine"}
     assert box_text("Sản phẩm: x Trang: y") == "" and box_text(None) == ""

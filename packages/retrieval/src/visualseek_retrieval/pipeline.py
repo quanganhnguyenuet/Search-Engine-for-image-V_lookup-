@@ -29,7 +29,9 @@ from visualseek_retrieval.enrichment import (
     INGREDIENT_SPELLING_ALIASES,
     REL_KIND,
     RelationIndex,
+    origin_wording_spans,
     query_material,
+    strip_origin_wording,
 )
 from visualseek_retrieval.entity_review import EntityReview
 from visualseek_retrieval.fusion import (
@@ -65,8 +67,14 @@ RELATION_FOLDED = re.compile(
 # Exclusion cues come from connectors.py ("trừ", "không lấy", "ngoài X ra", but not the
 # additive "ngoài ra"); "khác" (other) is the multi-hop cue and stays here, as does the
 # folded "tru" the folded rule always accepted.
-OTHER_ACCENTED = re.compile(r"\b(khác)\b")
-OTHER_FOLDED = re.compile(r"\b(khac|tru)\b")
+OTHER_ACCENTED = re.compile(
+    r"\b(khác|còn\s+(?:bán|có|làm|sản xuất)\s+(?:những\s+|các\s+|mấy\s+)?"
+    r"(?:sản phẩm\s+|mặt hàng\s+|món\s+|đồ\s+|mẫu\s+|loại\s+)?(?:gì|nào))\b"
+)
+OTHER_FOLDED = re.compile(
+    r"\b(khac|tru|con\s+(?:ban|co|lam|san xuat)\s+(?:nhung\s+|cac\s+|may\s+)?"
+    r"(?:san pham\s+|mat hang\s+|mon\s+|do\s+|mau\s+|loai\s+)?(?:gi|nao))\b"
+)
 
 # Direct value-filter cues for HAS_INGREDIENT ("thuốc chứa paracetamol", "kem chứa vitamin e")
 # and FITS ("gạt mưa cho xe Honda BR-V", "phụ tùng dành cho Yamaha Exciter").
@@ -157,9 +165,7 @@ MEDICINE_WORDS = "thuốc|dược phẩm|thực phẩm chức năng|đông dư�
 # In "không chứa X trị ho", what the drug is for starts at one of these.
 PURPOSE_STARTS = "điều trị|trị|chữa|hỗ trợ|giảm|chống|dành cho|dùng cho|cho"
 # Words around the substances named that are not one of them (folded).
-WITHOUT_FILLER = frozenset(
-    "va hoac hay lan ca cung chat hoat thanh phan duoc nao gi a nhe".split()
-)
+WITHOUT_FILLER = frozenset("va hoac hay lan ca cung chat hoat thanh phan duoc nao gi a nhe".split())
 
 
 def _alternatives(words: str, accented: bool) -> re.Pattern:
@@ -167,11 +173,13 @@ def _alternatives(words: str, accented: bool) -> re.Pattern:
 
 
 FITS_PREP_ACCENTED = re.compile(
-    r"\b(dành cho|dùng cho|thay cho|thay thế cho xe|gắn cho|gắn trên|lắp vừa|lắp trên|"
+    r"\b(dành cho|dùng cho|dùng được cho|thay cho|thay thế cho xe|thay thế cho|"
+    r"gắn cho|gắn trên|lắp cho|lắp vừa|lắp trên|tương thích với|tương thích cho|vừa cho|"
     r"cho xe|cho dòng|của xe)\b"
 )
 FITS_PREP_FOLDED = re.compile(
-    r"\b(danh cho|dung cho|thay cho|thay the cho xe|gan cho|gan tren|lap vua|lap tren|"
+    r"\b(danh cho|dung cho|dung duoc cho|thay cho|thay the cho xe|thay the cho|"
+    r"gan cho|gan tren|lap cho|lap vua|lap tren|tuong thich voi|tuong thich cho|vua cho|"
     r"cho xe|cho dong|cua xe)\b"
 )
 FITS_PART_PHRASES = (
@@ -189,9 +197,34 @@ SELLING_WORDS = re.compile(
 )
 GENERIC_LINE_STOP = frozenset(
     {
-        "lite", "note", "pro", "max", "plus", "mini", "ultra", "air", "super", "neo",
-        "smart", "dual", "power", "active", "classic", "standard", "premium", "genuine",
-        "series", "new", "all", "one", "set", "kit", "box", "pack", "type", "model",
+        "lite",
+        "note",
+        "pro",
+        "max",
+        "plus",
+        "mini",
+        "ultra",
+        "air",
+        "super",
+        "neo",
+        "smart",
+        "dual",
+        "power",
+        "active",
+        "classic",
+        "standard",
+        "premium",
+        "genuine",
+        "series",
+        "new",
+        "all",
+        "one",
+        "set",
+        "kit",
+        "box",
+        "pack",
+        "type",
+        "model",
     }
 )
 KIND_TO_REL = {kind: rel for rel, kind in REL_KIND.items()}
@@ -255,6 +288,48 @@ PLACE_FILLER = frozenset(
                  "nổi", "tiếng", "truyền", "thống", "sản", "phẩm", "hàng", "đồ", "ngon", "đặc",
                  "trưng", "nào", "gì", "có", "còn")
 )  # fmt: skip
+# "X xuất xứ ở đâu": what may close a question about origin, and questions that ask it without
+# an origin wording. Matched on accented words when the query is accented, else folded.
+ORIGIN_ASKS = (
+    "ở đâu|từ đâu|đâu|ở nước nào|nước nào|vùng nào|tỉnh nào|miền nào|nơi nào|là gì|là ở đâu|"
+    "là nước nào|của nước nào|gì|nào"
+)
+ORIGIN_QUESTIONS = (
+    r"(sản xuất|làm ra|được làm) (ở |tại |từ )?(đâu|nước nào|vùng nào|tỉnh nào|nơi nào)$",
+    r"(là )?đặc sản (của |ở )?(đâu|vùng nào|tỉnh nào|miền nào|nơi nào)$",
+    r"(là )?(hàng|đồ) của nước nào$",
+    r"của nước nào$",
+)
+ORIGIN_ANSWER_PRODUCTS = 3
+
+
+def asks_origin(query: str) -> bool:
+    """Whether the query asks where something comes from: it opens with an origin wording
+    ("nguồn gốc của X"), ends with one ("X xuất xứ"), or ends with a question after one or in
+    one of ORIGIN_QUESTIONS. Stating an origin ("X xuất xứ Nhật Bản") asks nothing."""
+    text = surface(query)
+    folded = text == normalize(query)
+
+    def written(pattern: str) -> str:
+        return normalize_pattern(pattern) if folded else pattern
+
+    if any(re.search(r"\b(" + written(p) + ")", text) for p in ORIGIN_QUESTIONS):
+        return True
+    words = text.split()
+    spans = origin_wording_spans(words)
+    if not spans:
+        return False
+    if spans[0][0] == 0 or spans[-1][1] == len(words):
+        return True
+    tail = " ".join(words[spans[-1][1] :])
+    return re.fullmatch(r"(" + written(ORIGIN_ASKS) + ")", tail) is not None
+
+
+def normalize_pattern(pattern: str) -> str:
+    """An accented regex of words folded letter by letter; its operators are ASCII already."""
+    return "".join("d" if c == "đ" else unicodedata.normalize("NFD", c)[0] for c in pattern)
+
+
 # What S1 found in a query that names no product: nothing.
 _NO_SPOTTING = SimpleNamespace(matches=[], ambiguous=[])
 
@@ -469,6 +544,10 @@ class Plan:
     # The query is then answered by its content alone: the vehicle's and its maker's other
     # products are not what was asked.
     part_not_fitted: bool = False
+    # True when every segment of the query names a pure lexicon category with no extra modifiers.
+    pure_category: bool = False
+    # Set on the general search page when a medicine query names a sensitive audience (/thuoc).
+    drug_redirect: dict | None = None
 
 
 class SearchPipeline:
@@ -538,6 +617,7 @@ class SearchPipeline:
             words = surface(info.get("product_type") or "").split()
             self.product_types[entity_id] = {
                 "category": info.get("category"),
+                "form_factor": info.get("form_factor"),
                 "accented": tuple(words),
                 "folded": tuple(normalize(word) for word in words),
                 "name_accented": tuple(surface(info.get("name") or "").split()),
@@ -558,6 +638,15 @@ class SearchPipeline:
                         for start in range(len(words))
                         for end in range(start + 1, len(words) + 1)
                     )
+        self._corpus_bigrams: set[tuple[str, str]] | None = None
+        if asset_texts is not None:
+            bigrams: set[tuple[str, str]] = {
+                pair for pair in self.goods_phrases[False] if len(pair) == 2
+            }
+            for raw_text in asset_texts.values():
+                if raw_text:
+                    bigrams.update(itertools.pairwise(normalize(raw_text).split()))
+            self._corpus_bigrams = bigrams
         self._head_nouns: dict[tuple[tuple[str, ...], bool], bool] = {}
         self._head_nouns_lock = threading.Lock()
         self.by_brand: dict[str, list[str]] = defaultdict(list)
@@ -665,9 +754,7 @@ class SearchPipeline:
             return None
         ignored = ignored_brands or set()
         relevant_matches = [
-            m
-            for m in spotting.matches
-            if not (m.kind == "brand" and set(m.ids) <= ignored)
+            m for m in spotting.matches if not (m.kind == "brand" and set(m.ids) <= ignored)
         ]
         accented = surface(query) != normalize(query)
         keys = words if accented else [normalize(w) for w in words]
@@ -692,8 +779,7 @@ class SearchPipeline:
             )
         consume_end = end
         while (
-            consume_end < len(keys)
-            and normalize(keys[consume_end]) in type_request.EXCLUSION_END
+            consume_end < len(keys) and normalize(keys[consume_end]) in type_request.EXCLUSION_END
         ):
             consume_end += 1
         if not all(cue_start <= m.start and m.end <= consume_end for m in relevant_matches):
@@ -897,6 +983,26 @@ class SearchPipeline:
             entities, brands, has_line, plan.dense_seed = [], [], False, False
         if not entities and not brands and not has_line and self.lexicon is not None:
             self._category_intent(plan, query, spotting)
+        if (
+            not plan.out_of_scope
+            and scope is None
+            and not entities
+            and not brands
+            and not has_line
+            and not plan.unsupported_cues
+            and not plan.part_not_fitted
+            and plan.category is None
+            and spotting.dense_top
+            and spotting.dense_top[0][1] < s.out_of_scope_max + 0.015
+            and not has_visual_attribute(query)
+            and not self.names_goods(query)
+            and self._corpus_bigrams is not None
+        ):
+            q_norm_words = [w for w in normalize(query).split() if w not in ASKING_PREFIX_FOLDED]
+            if len(q_norm_words) >= 2 and all(
+                pair not in self._corpus_bigrams for pair in itertools.pairwise(q_norm_words)
+            ):
+                plan.out_of_scope = True
         if plan.out_of_scope:
             # In a drug section, the words naming who it is for can push a drug question under
             # this gate; a complaint the catalogue knows says it is in scope after all.
@@ -910,16 +1016,36 @@ class SearchPipeline:
                 and self._expand_condition(plan, query, spotting, scope)
             ):
                 plan.out_of_scope = False
+            elif (
+                scope is None
+                and (auds := condition.audience_medicine_query(query))
+                and spotting.dense_top
+                and spotting.dense_top[0][1] > 0.25
+                and self._expand_condition(Plan(), query, spotting, frozenset(self.product_types))
+            ):
+                plan.out_of_scope = False
+                plan.drug_redirect = {"audiences": auds, "query": query}
+                plan.no_target = True
+            return plan
+        # On the general search page, human medicine queries naming a sensitive audience
+        # (children, pregnancy, lactation, elderly) are routed to /thuoc where cautions exist.
+        if scope is None and (auds := condition.audience_medicine_query(query)):
+            plan.drug_redirect = {"audiences": auds, "query": query}
+            plan.no_target = True
             return plan
         if not plan.relation and not plan.unsupported_cues:
             if ing_cue and self._expand_ingredient(plan, query, spotting, scope, ing_cue.group()):
                 return plan
             if s.condition_search and self._expand_condition(plan, query, spotting, scope):
                 return plan
-            if not plan.negation and self._expand_multi_segment_hops(
-                plan, query, spotting, scope
-            ):
+            if not plan.negation and self._expand_multi_segment_hops(plan, query, spotting, scope):
                 return plan
+            if not plan.negation and not entities and not brands:
+                exact_type = self._exact_product_type_hits(query, accented, scope)
+                if exact_type:
+                    plan.generic_hits = exact_type
+                    plan.intents = len(exact_type)
+                    return plan
 
         if plan.relation and entities:
             # "sản phẩm khác của hãng làm X": X is the anchor, the targets are X's brand siblings.
@@ -1084,8 +1210,7 @@ class SearchPipeline:
         allowed = set(pool)
         for value_ids in condition.match_purposes(phrase, purposes):
             drugs = dict.fromkeys(
-                self.review.canonical(o)
-                for o in self.enrichment.entities_of("TREATS", value_ids)
+                self.review.canonical(o) for o in self.enrichment.entities_of("TREATS", value_ids)
             )
             if targets := [d for d in drugs if d in allowed]:
                 return targets
@@ -1132,38 +1257,70 @@ class SearchPipeline:
                 return False
             text, exclusions, accented = base_query, [], True
         phrase = condition.condition_phrase(text)
+        siro_only = False
+        if phrase is None and not plan.negation and not named:
+            phrase = condition.siro_condition_phrase(text)
+            siro_only = phrase is not None
         if phrase is None:
             return False
         spans = (
             []
-            if (named or plan.negation)
+            if (named or plan.negation or siro_only)
             else [(m.start, m.end) for m in [*spotting.matches, *spotting.ambiguous]]
         )
         if len(connectors.segments(text, spans)) >= 2:
             return False
         asked = {c.split(".")[0] for c in plan.category.categories} if plan.category else set()
-        if asked and "drug" not in asked and not named and not plan.negation:
+        if asked and "drug" not in asked and not named and not plan.negation and not siro_only:
             return False
+        from visualseek_retrieval.drugs import form_group
+
         purposes = {
             node_id: node["label"]
             for node_id, node in self.enrichment.nodes.items()
             if node["kind"] == REL_KIND["TREATS"]
         }
-        for value_ids in condition.match_purposes(phrase, purposes):
+        core_phrase = phrase
+        while (shorter := condition._strip(core_phrase, condition.LEADING_WORDS, True)) is not None:
+            if shorter not in condition.TOO_VAGUE:
+                core_phrase = shorter
+            else:
+                break
+        tiers = condition.match_purposes(phrase, purposes)
+        for idx, value_ids in enumerate(tiers):
             found: dict[str, list[str]] = {}
             for value_id in value_ids:
-                drugs = [
-                    product
-                    for product in dict.fromkeys(
-                        self.review.canonical(o)
-                        for o in self.enrichment.entities_of("TREATS", [value_id])
-                    )
-                    if self._answers_complaint(product, scope)
-                ]
+                drugs = []
+                for product in dict.fromkeys(
+                    self.review.canonical(o)
+                    for o in self.enrichment.entities_of("TREATS", [value_id])
+                ):
+                    if not self._answers_complaint(product, scope):
+                        continue
+                    if siro_only:
+                        pinfo = self.product_types.get(product) or {}
+                        ename = surface(self.entities.get(product, {}).get("name") or "")
+                        ff = surface(pinfo.get("form_factor") or "")
+                        if (
+                            form_group(ff) != "oral_liquid"
+                            and "siro" not in ename
+                            and "si rô" not in ename
+                        ):
+                            continue
+                    drugs.append(product)
                 if drugs:
                     found[value_id] = drugs
             targets = list(dict.fromkeys(o for drugs in found.values() for o in drugs))
-            if len(targets) >= self.settings.condition_min_targets:
+            is_last_tier = idx == len(tiers) - 1
+            exact_label = is_last_tier and any(
+                surface(purposes[v]) in (surface(phrase), surface(core_phrase)) for v in found
+            )
+            needed = (
+                1
+                if is_last_tier and (scope is not None or siro_only or exact_label)
+                else self.settings.condition_min_targets
+            )
+            if len(targets) >= needed:
                 break
         else:
             return False
@@ -1232,9 +1389,7 @@ class SearchPipeline:
         brand_allowed: set[str] | None = None
         if real_brands:
             brand_allowed = {
-                self.review.canonical(o)
-                for b in real_brands
-                for o in self.by_brand.get(b, ())
+                self.review.canonical(o) for b in real_brands for o in self.by_brand.get(b, ())
             }
         found: dict[str, list[str]] = {}
         for value_id in value_ids:
@@ -1338,9 +1493,7 @@ class SearchPipeline:
             return False
         # Ensure no third-party maker brand or unrelated vehicle entity was asked for.
         model_words = {
-            w
-            for vid in val_ids
-            for w in normalize(self.enrichment.nodes[vid]["label"]).split()
+            w for vid in val_ids for w in normalize(self.enrichment.nodes[vid]["label"]).split()
         }
         pos_sp = self.spotter.spot(work_query, None)
         model_vehicles: list[str] = []
@@ -1489,10 +1642,8 @@ class SearchPipeline:
         s = self.settings
         return best >= s.dense_seed_min and best - runner >= s.dense_seed_margin
 
-    def _expand_place(
-        self, plan: Plan, query: str, spotting: Spotting | None = None
-    ) -> bool:
-        """"đặc sản Bến Tre": a Vietnamese place with no product, brand or relation cue, or
+    def _expand_place(self, plan: Plan, query: str, spotting: Spotting | None = None) -> bool:
+        """ "đặc sản Bến Tre": a Vietnamese place with no product, brand or relation cue, or
         with an exclusion ('đặc sản Bến Tre ngoài Kẹo gừng Thành Long').
 
         The products whose ORIGIN is that place are the answer, and only they: when fewer than
@@ -1513,7 +1664,12 @@ class SearchPipeline:
             work_query = query
         if not plan.negation and len(connectors.segments(work_query)) >= 2:
             return False
-        value_ids, rest = self.enrichment.resolve_places_from_query(work_query)
+        # A country counts only when the query states it as the origin ("xuất xứ từ Đức").
+        value_ids, rest = self.enrichment.resolve_stated_countries(work_query)
+        if not value_ids:
+            value_ids, rest = self.enrichment.resolve_places_from_query(work_query)
+        # "xuất xứ", "nguồn gốc" say that the place is an origin; they are no kind of goods.
+        rest = strip_origin_wording(rest)
         if not value_ids or not self._names_only_goods(rest):
             return False
         scope, asked = self._relation_scope(rest, "", _NO_SPOTTING, [])
@@ -1574,6 +1730,42 @@ class SearchPipeline:
         matches = self.lexicon.detect(" ".join(remaining)).matches
         covered = {word for m in matches for word in m["text"].split()}
         return all(word in covered for word in meaning)
+
+    def origin_answer(self, query: str, plan: Plan) -> dict | None:
+        """The ORIGIN edges of the products a query asks the origin of ("X xuất xứ ở đâu").
+
+        Only for products the query names (S1), never for a guessed one, and it changes no
+        ranking. An empty ``origins`` means the graph records none: nothing is inferred."""
+        if (
+            plan.relation
+            or plan.negation
+            or plan.out_of_scope
+            or plan.clarification is not None
+            or plan.dense_seed
+            or not plan.seeds
+            or not asks_origin(query)
+        ):
+            return None
+        products = []
+        for entity_id in list(dict.fromkeys(plan.seeds))[:ORIGIN_ANSWER_PRODUCTS]:
+            sources = self.review.indexed_ids([entity_id])
+            values = self.enrichment.values_of("ORIGIN", sources)
+            edges = [
+                self.enrichment.edges[("ORIGIN", source, value)]
+                for value in values
+                for source in sources
+                if ("ORIGIN", source, value) in self.enrichment.edges
+            ]
+            products.append(
+                {
+                    **self._entity_ref(entity_id),
+                    "origins": [
+                        {"id": v, "label": self.enrichment.nodes[v]["label"]} for v in values
+                    ],
+                    "reviewed": bool(edges) and all(edge["reviewed"] for edge in edges),
+                }
+            )
+        return {"products": products}
 
     def _entity_l1(self, entity_id: str) -> str:
         return ((self.product_types.get(entity_id) or {}).get("category") or "").split(".")[0]
@@ -1690,9 +1882,7 @@ class SearchPipeline:
                     ):
                         # "cùng vùng" is a region; a country holds hundreds of unrelated products.
                         val_ids = [
-                            v
-                            for v in val_ids
-                            if self.enrichment.nodes[v].get("scope") != "country"
+                            v for v in val_ids if self.enrichment.nodes[v].get("scope") != "country"
                         ]
                     siblings = [
                         self.review.canonical(o)
@@ -1712,9 +1902,7 @@ class SearchPipeline:
                             o
                             for o in siblings
                             if self._entity_l1(o) in scope
-                            and not (
-                                scope == {"drug"} and self._entity_category(o) == VETERINARY
-                            )
+                            and not (scope == {"drug"} and self._entity_category(o) == VETERINARY)
                         ]
                         if scope and not kept and not asked:
                             # A category the lexicon guessed is not worth an empty answer.
@@ -2059,10 +2247,14 @@ class SearchPipeline:
                     # it qualifies ("Bugi ô tô"). "máy in" mostly heads its types: Canon's
                     # "Hộp mực máy in" is not a printer.
                     hits = loose
-            if not hits and head != "only" and (
-                len(run) >= 2
-                or any(c.isdigit() for c in "".join(run))
-                or any(normalize(w) in self.product_lines for w in run)
+            if (
+                not hits
+                and head != "only"
+                and (
+                    len(run) >= 2
+                    or any(c.isdigit() for c in "".join(run))
+                    or any(normalize(w) in self.product_lines for w in run)
+                )
             ):
                 # A product line in the names, whole ("Air Blade" in "Piston Honda Air Blade",
                 # "Redmi" in "Redmi Note 11").
@@ -2182,9 +2374,7 @@ class SearchPipeline:
             # The type is read on the products the query leaves: in "Canon còn máy ảnh nào
             # khác ngoài PowerShot" the excluded PowerShot is the only "Máy ảnh ..." type.
             remaining = [p for p in kept if p not in named_away] or kept
-            chosen = self._type_hits(
-                remaining, request, accented, expand=self.settings.type_expand
-            )
+            chosen = self._type_hits(remaining, request, accented, expand=self.settings.type_expand)
             info["status"] = "no_match" if not chosen else "no_narrowing"
             if not chosen and (categories := self._catalogue_categories(request, accented)):
                 # The type exists in the catalogue: keep the brand's products of its category
@@ -2273,6 +2463,21 @@ class SearchPipeline:
             groups = [intent.categories[0] for _, intent, _ in useful if intent.categories]
             if len(set(groups)) >= 2:
                 plan.category_groups = list(dict.fromkeys(groups))
+
+        def _part_pure_category(part_text: str, intent: CategoryIntent) -> bool:
+            if not intent.categories or not intent.matches:
+                return False
+            rem = normalize(part_text)
+            for m in sorted(intent.matches, key=lambda x: -len(x["text"])):
+                if m.get("share", 0.0) >= 0.9:
+                    rem = re.sub(rf"\b{re.escape(normalize(m['text']))}\b", " ", rem)
+            rem_words = [w for w in rem.split() if w not in ASKING_PREFIX_FOLDED]
+            return len(rem_words) == 0
+
+        if all(_part_pure_category(part, intent) for part, intent, _ in found):
+            plan.pure_category = True
+            if len(found) >= 2 and not plan.intents:
+                plan.intents = 1
         # When a segment explicitly asks for a material ("đồ thờ cúng bằng đồng"), penalise
         # entities of that segment's category whose known material conflicts ("gốm sứ", "đá", "gỗ").
         for part, intent, _ in useful:
@@ -2293,9 +2498,43 @@ class SearchPipeline:
                     if known_mat and known_mat != req_mat and eid not in plan.anchors:
                         plan.anchors.append(eid)
 
+    def _exact_product_type_hits(
+        self, query: str, accented: bool, scope: frozenset[str] | None
+    ) -> list[str]:
+        """Entities whose ``product_type`` matches the query verbatim ('máy phân tích khí
+        máu'), when the type is specific enough (2+ words, <= 12 products)."""
+        if not self.product_types or has_visual_attribute(query):
+            return []
+        words = (surface(query) if accented else normalize(query)).split()
+        asking = ASKING_PREFIX_ACCENTED if accented else ASKING_PREFIX_FOLDED
+        start = 0
+        while start < len(words) - 1 and words[start] in asking:
+            start += 1
+        target = tuple(words[start:])
+        if len(target) < 2:
+            return []
+        key = "accented" if accented else "folded"
+        matches = [
+            eid
+            for eid, info in self.product_types.items()
+            if info[key] == target and eid in self.entities and (scope is None or eid in scope)
+        ]
+        return matches if 1 <= len(matches) <= 12 else []
+
     def _segment_intent(self, text: str, scores) -> tuple[CategoryIntent, str]:
         s = self.settings
         intent, source = self.lexicon.detect(text), "lexicon"
+        surf = surface(text)
+        if (
+            intent.categories
+            and re.match(r"^(?:thuốc|dược phẩm|đông dược)\b", surf)
+            and not any(
+                re.search(rf"\b{re.escape(t)}\b", surf) for t in condition.NOT_HUMAN_MEDICINE
+            )
+        ):
+            # Prevent "bón" in "thuốc táo bón" from matching agri.chemical (fertilizers).
+            intent.categories = [c for c in intent.categories if c.startswith("drug.")]
+            intent.matches = [m for m in intent.matches if m["category"].startswith("drug.")]
         votes, similarity = {}, 0.0
         if scores is not None:
             votes, similarity = knn_votes(scores, self.entity_category)
@@ -2569,6 +2808,7 @@ class SearchPipeline:
             and not plan.no_target
         ):
             all_hops = list(dict.fromkeys([*plan.hops, *plan.generic_hits]))
+            multi_pure_cat = plan.pure_category and len(plan.category_segments) >= 2
             boosts = EntityBoosts(
                 seeds=self.review.indexed_ids(plan.seeds),
                 hops=self.review.indexed_ids(all_hops),
@@ -2578,9 +2818,9 @@ class SearchPipeline:
                 w_anchor=s.w_anchor,
                 categories=plan.category.categories if plan.category else [],
                 tiers=plan.category.tiers if plan.category else [],
-                w_category=s.w_category,
+                w_category=max(s.w_category, 1.0) if multi_pure_cat else s.w_category,
                 w_tier=s.w_tier,
-                category_prefetch=s.category_prefetch,
+                category_prefetch=s.category_prefetch or multi_pure_cat,
                 graph_prefetch=s.graph_prefetch,
                 category_groups=plan.category_groups if s.group_prefetch else [],
             )
@@ -2599,6 +2839,7 @@ class SearchPipeline:
                 or bool(plan.hops)
                 or bool(plan.generic_hits)
                 or len(plan.category_groups) >= 2
+                or multi_pure_cat
             )
             grouped = scope is not None or unscoped_grouped
             # Fusion was tuned on queries about one object. One image vector for "A và B" leans
@@ -2742,6 +2983,8 @@ class SearchPipeline:
             },
             "timings": timings,
             "trace": trace,
+            "origin_answer": self.origin_answer(query, plan),
+            "drug_redirect": plan.drug_redirect,
             "cache": {"embedding": False, "result": False},
             "graph_fingerprint": self.graph["fingerprint"],
         }
@@ -2872,17 +3115,13 @@ class SearchPipeline:
             bonuses = np.array(
                 [
                     boosts.category_score(
-                        (
-                            by_asset[a].payload
-                            if a in by_asset
-                            else self.payloads.get(a) or {}
-                        ).get("categories")
+                        (by_asset[a].payload if a in by_asset else self.payloads.get(a) or {}).get(
+                            "categories"
+                        )
                         or [],
-                        (
-                            by_asset[a].payload
-                            if a in by_asset
-                            else self.payloads.get(a) or {}
-                        ).get("market_tiers")
+                        (by_asset[a].payload if a in by_asset else self.payloads.get(a) or {}).get(
+                            "market_tiers"
+                        )
                         or [],
                     )
                     for a in cands
@@ -2983,9 +3222,7 @@ class SearchPipeline:
                 result.groups, str, size, set(plan.category_groups), tie_score=tie_score
             )
         primary_targets = {self.review.canonical(e) for e in plan.seeds + plan.hops}
-        secondary_targets = {
-            self.review.canonical(e) for e in plan.generic_hits
-        } - primary_targets
+        secondary_targets = {self.review.canonical(e) for e in plan.generic_hits} - primary_targets
         if primary_targets and secondary_targets:
             # Mixed query ("Kindle Paperwhite và tai nghe", "nhẫn cưới Bvlgari và dây chuyền
             # vàng"): a fair share of top-k for the named/brand targets, the rest for generic hits.
@@ -3030,6 +3267,8 @@ class SearchPipeline:
             # Spread top-k over the graph targets, including when a brand has few products.
             targets = len(set(plan.seeds) | set(plan.hops))
             size = min(s.top_k, max(s.min_group_size, math.ceil(s.top_k / targets)))
+        elif not plan.intents:
+            size = s.min_group_size
         else:
             size = max(1, s.top_k // plan.intents)
         # Payload entity_ids are the corpus ids, so an entity merged by SAME_AS comes back as
@@ -3122,9 +3361,7 @@ def _hit_sort_key(
     return (-round(float(hit.score), 6), -secondary, str(asset))
 
 
-def _sort_tied_points(
-    points: list, tie_score: Callable[[object], float] | None = None
-) -> list:
+def _sort_tied_points(points: list, tie_score: Callable[[object], float] | None = None) -> list:
     """Break exact RRF score ties deterministically while preserving non-tied Qdrant order."""
     if len(points) <= 1:
         return list(points)
@@ -3136,9 +3373,7 @@ def _sort_tied_points(
         while end < len(points) and round(float(points[end].score), 6) == score:
             end += 1
         run = points[idx:end]
-        out.extend(
-            sorted(run, key=lambda h: _hit_sort_key(h, tie_score)) if len(run) > 1 else run
-        )
+        out.extend(sorted(run, key=lambda h: _hit_sort_key(h, tie_score)) if len(run) > 1 else run)
         idx = end
     return out
 

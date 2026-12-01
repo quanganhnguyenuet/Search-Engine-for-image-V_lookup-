@@ -94,14 +94,17 @@ QUERY_BUCKETS = {
     "rát họng": "viêm họng",
     "sổ mũi": "cảm cúm",
     "nghẹt mũi": "cảm cúm",
+    "táo bón": "nhuận tràng",
 }
 # Words between "thuốc" and the complaint. Stripped one at a time, and only while the phrase
 # still does not match, so "giảm đau" stays whole.
 LEADING_WORDS = (
+    "có công dụng", "công dụng", "có tác dụng", "tác dụng", "có chỉ định", "chỉ định",
+    "dùng để điều trị", "dùng để trị", "dùng để chữa",
     "đặc trị", "điều trị", "chuyên trị", "hỗ trợ", "ngăn ngừa", "làm giảm", "cải thiện",
     "trị", "chữa", "giảm", "chống", "phòng", "ngừa", "dùng", "uống", "dành cho", "cho",
     "ở", "người", "bị", "mắc", "bệnh", "chứng", "hội chứng", "triệu chứng", "cơn",
-    "khi", "để",
+    "khi", "để", "giúp",
 )  # fmt: skip
 TRAILING_WORDS = (
     "loại nào", "nào", "gì", "tốt nhất", "nhanh nhất", "tốt", "nhanh", "hiệu quả",
@@ -155,9 +158,27 @@ def strip_audience(query: str) -> str:
     return " ".join(text.split())
 
 
+def audience_medicine_query(query: str) -> list[str]:
+    """Audiences of a query asking about human medicine ("thuốc ... cho bà bầu/trẻ em/người già").
+
+    Used on the general search page to route sensitive medicine queries to ``/thuoc`` where
+    active-ingredient cautions are evaluated and displayed."""
+    auds = audiences(query)
+    if not auds:
+        return []
+    text = surface(query)
+    if any(re.search(rf"\b{re.escape(term)}\b", text) for term in NOT_HUMAN_MEDICINE):
+        return []
+    if re.search(r"\b(?:thuốc|dược phẩm|đông dược|siro|si rô)\b", text):
+        return auds
+    if text == normalize(query) and re.search(r"\b(?:thuoc|duoc pham|dong duoc|siro)\b", text):
+        return auds
+    return []
+
+
 def condition_phrase(query: str) -> str | None:
-    """What follows "thuốc" in a query about medicine for people, else None. None too when the
-    query says who it is for or which dosage form it wants.
+    """What follows "thuốc" (or an explicit purpose cue) in a query about medicine for people,
+    else None. None too when the query says who it is for or which dosage form it wants.
 
     Only accented queries are read: without accents "thuoc" is also "thuộc", and complaints
     such as "ho" cannot be told apart from other words.
@@ -166,7 +187,28 @@ def condition_phrase(query: str) -> str | None:
     excluded = (*NOT_HUMAN_MEDICINE, *AUDIENCE, *FORMS)
     if audiences(query) or any(re.search(rf"\b{re.escape(term)}\b", text) for term in excluded):
         return None
-    found = re.search(r"\b(?:thuốc|dược phẩm|đông dược)\b(.*)$", text)
+    found = re.search(
+        r"\b(?:thuốc|dược phẩm|đông dược|"
+        r"(?:sản phẩm|mặt hàng|loại thuốc)\s+(?:có\s+(?:công dụng|tác dụng|chỉ định)|"
+        r"dùng\s+để\s+(?:điều trị|trị|chữa)|điều trị|hỗ trợ\s+điều trị))\b(.*)$",
+        text,
+    )
+    if not found:
+        return None
+    phrase = found.group(1).strip()
+    while (shorter := _strip(phrase, TRAILING_WORDS, leading=False)) is not None:
+        phrase = shorter
+    return phrase or None
+
+
+def siro_condition_phrase(query: str) -> str | None:
+    """Complaint of a syrup query ("siro ho", "siro trị cảm cúm"); None otherwise."""
+    text = surface(query)
+    other_forms = tuple(f for f in FORMS if f not in ("siro", "si rô"))
+    excluded = (*NOT_HUMAN_MEDICINE, *AUDIENCE, *other_forms)
+    if audiences(query) or any(re.search(rf"\b{re.escape(term)}\b", text) for term in excluded):
+        return None
+    found = re.match(r"^(?:tìm\s+|mua\s+|các\s+|loại\s+)?(?:thuốc\s+)?(?:siro|si rô)\s+(.+)$", text)
     if not found:
         return None
     phrase = found.group(1).strip()

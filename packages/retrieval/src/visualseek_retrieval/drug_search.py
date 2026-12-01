@@ -8,6 +8,7 @@ products and says why each one is there.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 
@@ -20,6 +21,7 @@ from visualseek_retrieval.drugs import (
     form_group,
 )
 from visualseek_retrieval.image_search import ImageRanking, rank_images
+from visualseek_retrieval.text import surface
 
 SECTIONS = {
     "medicine": ("western", "traditional", "vaccine"),
@@ -39,11 +41,103 @@ def _form(label: dict) -> str:
     return form_group(label.get("form_factor")) or UNKNOWN_FORM
 
 
+def infer_query_filters(
+    query: str,
+) -> tuple[list[str], list[str], Callable[[dict], bool] | None, bool]:
+    """Infer explicit drug group & dosage-form filters stated in ``query``.
+
+    Returns ``(groups, forms, predicate, pure_form)`` where ``pure_form`` is True when the query
+    asks solely for a drug group / dosage form (e.g. "thuốc đông y dạng siro",
+    "thuốc bột pha hỗn dịch uống") without naming a disease or active ingredient.
+    """
+    text = surface(query)
+    groups: list[str] = []
+    forms: list[str] = []
+    pred: Callable[[dict], bool] | None = None
+    consumed: list[str] = []
+
+    group_patterns: tuple[tuple[str, str], ...] = (
+        ("traditional", r"\b(?:đông y|đông dược|y học cổ truyền|thuốc nam|thuốc bắc)\b"),
+        ("western", r"\b(?:tân dược|thuốc tây)\b"),
+        ("vaccine", r"\b(?:vắc[\s-]?xin|vaccine|sinh phẩm)\b"),
+    )
+    for gid, pat in group_patterns:
+        if m := re.search(pat, text):
+            groups.append(gid)
+            consumed.append(m.group())
+            break
+
+    if m := re.search(r"\b(?:thuốc\s+)?(?:bột|cốm)\s+pha\s+(?:hỗn dịch|dung dịch)\s+uống\b", text):
+        forms = ["powder", "oral_liquid"]
+        consumed.append(m.group())
+
+        def _oral_powder_susp(lbl: dict) -> bool:
+            ff = surface(lbl.get("form_factor") or "")
+            return lbl.get("category") == "drug.oral" and (
+                "bột pha hỗn dịch uống" in ff
+                or "hỗn dịch uống" in ff
+                or ff in ("bột", "cốm", "thuốc bột", "thuốc cốm")
+            )
+
+        pred = _oral_powder_susp
+    elif m := re.search(
+        r"\b(?:thuốc\s+)?(?:bột\s+pha\s+tiêm|hỗn\s+dịch\s+tiêm(?:\s+truyền)?|dạng\s+tiêm|thuốc\s+tiêm|tiêm\s+truyền|dịch\s+truyền)\b",
+        text,
+    ):
+        forms = ["injection"]
+        consumed.append(m.group())
+    elif m := re.search(r"\b(?:dạng\s+)?(?:siro|si rô)\b", text):
+        forms = ["oral_liquid"]
+        consumed.append(m.group())
+
+        def _syrup_only(lbl: dict) -> bool:
+            blob = surface(f"{lbl.get('form_factor') or ''} {lbl.get('name') or ''}")
+            return any(t in blob for t in ("siro", "si rô", "cao lỏng"))
+
+        pred = _syrup_only
+    elif m := re.search(r"\b(?:dạng\s+)?(?:hỗn dịch uống|dung dịch uống|nhũ dịch uống)\b", text):
+        forms = ["oral_liquid"]
+        consumed.append(m.group())
+    elif m := re.search(r"\b(?:dạng\s+|thuốc\s+)?(?:nhỏ mắt|tra mắt|nhỏ mũi)\b", text):
+        forms = ["eye_nose"]
+        consumed.append(m.group())
+    elif m := re.search(r"\b(?:dạng\s+xịt|thuốc\s+xịt|xịt\s+mũi|xịt\s+họng)\b", text):
+        forms = ["spray"]
+        consumed.append(m.group())
+    elif m := re.search(
+        r"\b(?:dạng\s+bôi|thuốc\s+bôi|thuốc\s+mỡ|dạng\s+kem|dạng\s+gel|thuốc\s+dùng\s+ngoài)\b",
+        text,
+    ):
+        forms = ["topical"]
+        consumed.append(m.group())
+    elif (
+        m := re.search(r"\b(?:dạng\s+bột|dạng\s+cốm|thuốc\s+bột|thuốc\s+cốm)\b", text)
+    ) and "tiêm" not in text:
+        forms = ["powder"]
+        consumed.append(m.group())
+    elif m := re.search(r"\b(?:dạng\s+viên|viên\s+nén|viên\s+nang|viên\s+sủi|viên\s+ngậm)\b", text):
+        forms = ["tablet"]
+        consumed.append(m.group())
+
+    rest = text
+    for piece in consumed:
+        rest = rest.replace(piece, " ")
+    rest = re.sub(
+        r"\b(?:tìm|kiếm|mua|các|những|mọi|loại|sản phẩm|thuốc|dược phẩm|"
+        r"thực phẩm chức năng|dạng|nào|gì)\b",
+        " ",
+        rest,
+    )
+    pure_form = bool((groups or forms) and not rest.strip())
+    return groups, forms, pred, pure_form
+
+
 def drug_scope(
     labels: dict[str, dict],
     section: str,
     groups: list[str] | None = None,
     forms: list[str] | None = None,
+    predicate: Callable[[dict], bool] | None = None,
 ) -> frozenset[str]:
     """The products of a section (``labels``: entity_categories "entities"), narrowed to the
     chosen drug groups and dosage forms. Veterinary products are in no section."""
@@ -53,7 +147,9 @@ def drug_scope(
     return frozenset(
         entity_id
         for entity_id, label in labels.items()
-        if drug_group(label.get("category")) in wanted and (not forms or _form(label) in forms)
+        if drug_group(label.get("category")) in wanted
+        and (not forms or _form(label) in forms)
+        and (predicate is None or predicate(label))
     )
 
 
@@ -75,7 +171,13 @@ def _values(pipeline, rel: str, entity_id: str, matched: set[str]) -> list[dict]
 
 
 def drug_cards(
-    pipeline, result: dict, labels: dict[str, dict], scope: frozenset[str], limit: int = 10
+    pipeline,
+    result: dict,
+    labels: dict[str, dict],
+    scope: frozenset[str],
+    limit: int = 10,
+    *,
+    pure_form: bool = False,
 ) -> list[dict]:
     """``result`` of ``pipeline.search(..., scope=scope)`` as product cards, in rank order."""
     named = {pipeline.review.canonical(e) for e in result["plan"]["seeds"]}
@@ -107,6 +209,8 @@ def drug_cards(
             reason = {"TREATS": "purpose", "HAS_INGREDIENT": "ingredient"}.get(relation, "relation")
         elif result["trace"].get("without") and entity_id in targets:
             reason = "without"
+        elif pure_form:
+            reason = "form"
         else:
             reason = "content"
         asset_ids = [hit["asset_id"] for hit in hits]

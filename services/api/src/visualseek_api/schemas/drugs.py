@@ -64,7 +64,9 @@ class DrugCard(BaseModel):
     # is related through the graph, or only its text and images are close to the query.
     # "image": found by a photo, ``score`` is then the image cosine.
     # "without": nothing written about it names the substance the query leaves out.
-    reason: Literal["name", "purpose", "ingredient", "relation", "without", "content", "image"]
+    reason: Literal[
+        "name", "purpose", "ingredient", "relation", "without", "form", "content", "image"
+    ]
     ingredients: list[DrugValue]
     purposes: list[DrugValue]
     images: list[DrugImage]

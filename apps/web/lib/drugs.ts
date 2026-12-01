@@ -31,7 +31,7 @@ export type DrugImage = {
   description: string | null;
 };
 
-export type Reason = "name" | "purpose" | "ingredient" | "relation" | "without" | "content" | "image";
+export type Reason = "name" | "purpose" | "ingredient" | "relation" | "without" | "form" | "content" | "image";
 
 export type Audience = "children" | "pregnancy" | "lactation" | "elderly";
 

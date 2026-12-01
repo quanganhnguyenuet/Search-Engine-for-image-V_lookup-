@@ -314,8 +314,14 @@ def test_loading_gives_a_cancer_label_no_organ_bucket():
 
     graph = {"entities": [{"id": "drug", "name": "Docetaxel"}], "edges": []}
     categories = {
-        "entities": {"drug": {"category": "drug.injection", "category_l1": "drug",
-                              "treats": ["ung thư dạ dày"], "source": "gemini"}},
+        "entities": {
+            "drug": {
+                "category": "drug.injection",
+                "category_l1": "drug",
+                "treats": ["ung thư dạ dày"],
+                "source": "gemini",
+            }
+        },
     }
 
     index = RelationIndex.build(graph, categories, None)
@@ -434,6 +440,90 @@ def test_a_place_outside_vietnam_is_never_a_place_query():
         assert p.plan(query, p.spotter.spot(query, None)).relation_name != "ORIGIN"
     assert not any(is_vietnamese_place(x) for x in ("Cuba", "USA", "Milan", "Đức", "Nhật Bản"))
     assert all(is_vietnamese_place(x) for x in ("Bến Tre", "Hà Nội", "Huế", "Bát Tràng"))
+
+
+def test_origin_wording_does_not_block_a_place_query():
+    for query in (
+        "sản phẩm xuất xứ từ Bến Tre",
+        "sản phẩm có nguồn gốc từ Bến Tre",
+        "sản phẩm xuất sứ Bến Tre",
+        "san pham xuat xu ben tre",
+        "hàng sản xuất tại Bến Tre",
+    ):
+        _, plan = _place_plan(query)
+        assert plan.relation_name == "ORIGIN" and plan.value_ids == ["place:ben-tre"], query
+        assert set(plan.hops) >= {"keo", "dua"}, query
+    _, food = _place_plan("đặc sản xuất xứ từ Bến Tre")
+    assert set(food.hops) == {"keo", "dua"}
+
+
+def test_origin_wording_does_not_open_the_place_gate_to_other_questions():
+    for query in (
+        "giấy chứng nhận xuất xứ Bến Tre",
+        "nguồn gốc lễ hội Bến Tre",
+        "bộ nguồn Bến Tre",  # "nguồn" alone is a power supply, not an origin
+        "góc học tập Bến Tre",
+    ):
+        _, plan = _place_plan(query)
+        assert plan.relation_name != "ORIGIN" and plan.value_ids == [], query
+
+
+def test_a_country_is_a_place_only_when_stated_as_the_origin():
+    for query, product in (
+        ("sản phẩm xuất xứ từ Đức", "ngong"),
+        ("san pham xuat xu duc", "ngong"),
+        ("hàng có nguồn gốc Cuba", "xi_ga"),
+        ("sản phẩm nhập khẩu từ nước Đức", "ngong"),
+    ):
+        _, plan = _place_plan(query)
+        assert plan.relation_name == "ORIGIN" and plan.hops == [product], query
+    for query in (
+        "sản phẩm Đức",
+        "vé máy bay đi Cuba",
+        "xuất xứ rõ ràng, món ăn Đức",  # the country does not follow the wording
+        "thủ tục xin giấy xuất xứ Cuba",  # asks for something else than goods
+    ):
+        _, plan = _place_plan(query)
+        assert plan.relation_name != "ORIGIN" and plan.value_ids == [], query
+
+
+def test_a_vietnamese_place_is_not_mistaken_for_a_country_alias():
+    from visualseek_retrieval.enrichment import RelationIndex
+
+    idx = RelationIndex()
+    idx.add_edge("ORIGIN", "a", "place:thai-lan", "Thái Lan")
+    idx.add_edge("ORIGIN", "b", "place:thai-nguyen", "Thái Nguyên")
+    idx.index_places()
+    assert idx.resolve_stated_countries("chè xuất xứ Thái Nguyên")[0] == []
+    assert idx.resolve_stated_countries("chè xuất xứ Thái")[0] == ["place:thai-lan"]
+
+
+def test_the_origin_of_a_named_product_is_answered_from_the_graph():
+    p = _place_pipeline()
+
+    def answer(query: str) -> dict | None:
+        return p.origin_answer(query, p.plan(query, p.spotter.spot(query, None)))
+
+    for query in (
+        "Kẹo gừng Thành Long xuất xứ ở đâu",
+        "nguồn gốc của Kẹo gừng Thành Long",
+        "Kẹo gừng Thành Long xuất xứ",
+        "keo gung thanh long xuat su nuoc nao",
+        "Kẹo gừng Thành Long là đặc sản vùng nào?",
+        "Kẹo gừng Thành Long sản xuất ở đâu",
+    ):
+        got = answer(query)
+        assert got is not None, query
+        assert [o["label"] for o in got["products"][0]["origins"]] == ["Bến Tre"], query
+        assert got["products"][0]["reviewed"] is False
+    for query in (
+        "Kẹo gừng Thành Long",
+        "Kẹo gừng Thành Long xuất xứ Bến Tre",  # states an origin, asks nothing
+        "sản phẩm cùng xuất xứ với Kẹo gừng Thành Long",
+        "nguồn gốc loài người",
+        "đặc sản Bến Tre",
+    ):
+        assert answer(query) is None, query
 
 
 def test_a_product_named_with_its_place_is_not_a_place_query():

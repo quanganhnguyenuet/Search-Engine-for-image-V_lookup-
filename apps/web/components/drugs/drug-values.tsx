@@ -60,6 +60,8 @@ export function reasonText(reason: Reason, matched: DrugValue[], fuzzyName: bool
       return "Liên quan qua đồ thị";
     case "without":
       return "Không thấy ghi chất bạn muốn tránh";
+    case "form":
+      return "Khớp nhóm và dạng bào chế bạn tìm";
     case "image":
       // "Close", not "alike": the nearest pictures are listed even when none looks much like it.
       return "Ảnh gần ảnh bạn gửi";

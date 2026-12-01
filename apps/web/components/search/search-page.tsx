@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   type DragEvent,
   type FormEvent,
@@ -12,8 +14,10 @@ import {
 
 import { AccountBar } from "@/components/auth/account-bar";
 import { QueryGraph } from "@/components/graph/query-graph";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { AUDIENCE_LABEL } from "@/lib/drugs";
 import { ImageDetail } from "@/components/search/image-detail";
+import { OriginAnswerCard } from "@/components/search/origin-answer";
 import { SiteNav } from "@/components/site-nav";
 import { PlanChips } from "@/components/search/plan-chips";
 import { SearchIntro } from "@/components/search/search-intro";
@@ -87,6 +91,7 @@ function failure(error: unknown): string {
 const imageUrlOf = (assetId: string) => `${API_URL}/api/v1/images/${assetId}`;
 
 export function SearchPage() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -147,6 +152,9 @@ export function SearchPage() {
     try {
       const data = await searchText(trimmed, signal);
       setState({ kind: "done", data, clientMs: performance.now() - started });
+      if (data.drug_redirect) {
+        router.push(`/thuoc?q=${encodeURIComponent(trimmed)}`);
+      }
     } catch (error) {
       if (signal.aborted) return;
       setState({ kind: "error", query: trimmed, message: failure(error), retry: () => void run(trimmed) });
@@ -487,6 +495,25 @@ function Results({
   onPick: (text: string) => void;
   onOpen: (index: number) => void;
 }) {
+  if (data.drug_redirect) {
+    const who = data.drug_redirect.audiences.map((a) => AUDIENCE_LABEL[a] ?? a).join(", ");
+    return (
+      <div role="note" className="rounded-lg border border-warn/40 bg-warn-soft p-4 text-sm">
+        <p className="text-base font-semibold">
+          Đang chuyển sang mục Thuốc để kiểm tra cảnh báo cho {who}
+        </p>
+        <p className="mt-1">
+          Trang tìm kiếm chung không kiểm tra cảnh báo hoạt chất theo đối tượng nhạy cảm. Hãy xem kết quả tại mục Thuốc để tách riêng các thuốc cần tránh hoặc cần hỏi bác sĩ.
+        </p>
+        <Link
+          href={`/thuoc?q=${encodeURIComponent(data.query)}`}
+          className={cn(buttonVariants({ variant: "brand" }), "mt-3 h-10")}
+        >
+          Xem trong mục Thuốc
+        </Link>
+      </div>
+    );
+  }
   if (data.clarification) {
     return (
       <div className="rounded-lg border border-warn/40 bg-warn-soft p-4">
@@ -530,6 +557,7 @@ function Results({
             <p className="mt-1">{without.body}</p>
           </div>
         )}
+        {data.origin_answer && <OriginAnswerCard answer={data.origin_answer} />}
       </div>
       {data.results.length === 0 && without ? (
         <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">

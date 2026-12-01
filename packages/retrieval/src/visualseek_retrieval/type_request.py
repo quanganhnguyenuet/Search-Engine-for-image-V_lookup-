@@ -154,10 +154,30 @@ def extract(
         exclusion = range(begin, end)
     positive = [i for i in range(len(keys)) if i not in exclusion]
 
-    include = _runs(positive, consumed, starts)
+    def _drop_bare_goods(runs: list[list[int]]) -> list[list[int]]:
+        # Standalone "hàng" ("hàng thương hiệu Mobil") means goods/products, whereas multi-word
+        # phrases ("xe nâng hàng", "cửa hàng", "hàng rào") name a real product type.
+        return [
+            run
+            for run in runs
+            if not (
+                len(run) == 1
+                and (
+                    words[run[0]] == "hàng"
+                    or (
+                        not accented and relation is not None and normalize(words[run[0]]) == "hang"
+                    )
+                )
+            )
+        ]
+
+    include = _drop_bare_goods(_runs(positive, consumed, starts))
     return Request(
         include=[tuple(words[i] for i in run) for run in include],
-        exclude=[tuple(words[i] for i in run) for run in _runs(exclusion, consumed, starts)],
+        exclude=[
+            tuple(words[i] for i in run)
+            for run in _drop_bare_goods(_runs(exclusion, consumed, starts))
+        ],
         clauses=[sum(cut < run[0] for cut in separators) for run in include],
         anchor=anchor_runs,
     )

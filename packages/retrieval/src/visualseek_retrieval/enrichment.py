@@ -463,6 +463,56 @@ def is_vietnamese_place(label: str) -> bool:
     return folded not in COUNTRIES and folded not in FOREIGN_PLACES
 
 
+# Words that ask or state where goods come from. They are matched as whole phrases: "nguồn" in
+# "bộ nguồn" or "gốc" in "góc" (without accents) says nothing about origin.
+ORIGIN_WORDINGS: tuple[tuple[str, ...], ...] = tuple(
+    tuple(phrase.split())
+    for phrase in (
+        "nơi sản xuất", "nước sản xuất", "sản xuất tại", "sản xuất ở", "nhập khẩu từ",
+        "xuất xứ", "xuất sứ", "nguồn gốc", "made in",
+    )
+)  # fmt: skip
+# Words that may stand between an origin wording and the country it states.
+ORIGIN_LINKS = ("từ", "tại", "ở", "của", "là", "nước", "bên")
+# Other ways to write a country of the graph. Each label is looked up among the ORIGIN nodes.
+COUNTRY_ALIASES: dict[str, tuple[str, ...]] = {
+    "nhật": ("Nhật Bản",),
+    "hàn": ("Hàn Quốc",),
+    "thái": ("Thái Lan",),
+    "mỹ": ("Mỹ", "Hoa Kỳ", "USA"),
+    "hoa kỳ": ("Mỹ", "Hoa Kỳ", "USA"),
+    "usa": ("Mỹ", "Hoa Kỳ", "USA"),
+}
+
+
+def _words_match(window: list[str], wanted: tuple[str, ...]) -> bool:
+    return len(window) == len(wanted) and all(
+        token_matches(word, token) for word, token in zip(window, wanted, strict=True)
+    )
+
+
+def origin_wording_spans(words: list[str]) -> list[tuple[int, int]]:
+    """(start, end) of every origin wording in the ``surface`` words, left to right."""
+    spans: list[tuple[int, int]] = []
+    start = 0
+    while start < len(words):
+        for wording in ORIGIN_WORDINGS:
+            if _words_match(words[start : start + len(wording)], wording):
+                spans.append((start, start + len(wording)))
+                start += len(wording)
+                break
+        else:
+            start += 1
+    return spans
+
+
+def strip_origin_wording(text: str) -> str:
+    """``text`` (``surface`` form) without its origin wordings."""
+    words = text.split()
+    covered = {i for start, end in origin_wording_spans(words) for i in range(start, end)}
+    return " ".join(word for i, word in enumerate(words) if i not in covered)
+
+
 def origin_allowed(origin: str, l1: str) -> bool:
     """A province or village is kept for specialties only: for a drug or a machine it is the
     manufacturer's address ("Công ty Dược phẩm Bến Tre"), not where the product comes from."""
@@ -762,12 +812,8 @@ def edge_reviewed(edge: dict, label: dict | None = None) -> bool:
 class RelationIndex:
     """In-memory multi-hop graph index for TREATS, HAS_INGREDIENT, FITS, ORIGIN, IS_A."""
 
-    by_entity: dict[tuple[str, str], list[str]] = field(
-        default_factory=lambda: defaultdict(list)
-    )
-    by_node: dict[tuple[str, str], list[str]] = field(
-        default_factory=lambda: defaultdict(list)
-    )
+    by_entity: dict[tuple[str, str], list[str]] = field(default_factory=lambda: defaultdict(list))
+    by_node: dict[tuple[str, str], list[str]] = field(default_factory=lambda: defaultdict(list))
     nodes: dict[str, dict] = field(default_factory=dict)
     edges: dict[tuple[str, str, str], dict] = field(default_factory=dict)
     materials: dict[str, str] = field(default_factory=dict)
@@ -924,9 +970,7 @@ class RelationIndex:
             for item in dict.fromkeys([*treats, *purpose_buckets(treats)]):
                 canon_p = surface(item).strip()
                 if canon_p and (nid := slug_id("purpose", canon_p)):
-                    idx.add_edge(
-                        "TREATS", eid, nid, canon_p, source=info.get("source", "inferred")
-                    )
+                    idx.add_edge("TREATS", eid, nid, canon_p, source=info.get("source", "inferred"))
 
             # HAS_INGREDIENT
             ingredients = list(info.get("ingredients") or ())
@@ -952,9 +996,7 @@ class RelationIndex:
                 or l2 in ("phone.accessory", "tech.printer", "tech.peripheral", "tech.camera")
             )
             if not fits and is_part:
-                fits = _match_rules(
-                    f"{combined_surf} ; {combined_folded}", VEHICLE_MODELS, limit=3
-                )
+                fits = _match_rules(f"{combined_surf} ; {combined_folded}", VEHICLE_MODELS, limit=3)
             for item in fits:
                 canon_m = canonical_fits_model(item)
                 if canon_m and (nid := slug_id("model", canon_m)):
@@ -1050,6 +1092,55 @@ class RelationIndex:
         node_ids = list(dict.fromkeys(node for _, node in sorted(found)))
         rest = " ".join(word for i, word in enumerate(words) if not covered[i])
         return node_ids, rest
+
+    def resolve_stated_countries(self, query: str) -> tuple[list[str], str]:
+        """ORIGIN nodes outside the Vietnamese place index (countries, "Cuba", "Milan") that a
+        query states right after an origin wording ("xuất xứ từ Nhật Bản"), and the words left
+        over. A bare country name is never read this way: "nước hoa Pháp" or "vé máy bay đi
+        Nhật" do not ask where goods were made. A longer Vietnamese place at the same position
+        wins ("xuất xứ Thái Nguyên" is not Thái Lan)."""
+        words = surface(query).split()
+        forms: dict[tuple[str, ...], list[str]] = defaultdict(list)
+        by_label: dict[str, str] = {}
+        for node_id, node in self.nodes.items():
+            label = node["label"]
+            if (
+                node["kind"] == REL_KIND["ORIGIN"]
+                and not is_vietnamese_place(label)
+                and self.by_node.get(("ORIGIN", node_id))
+            ):
+                forms[tuple(surface(label).split())].append(node_id)
+                by_label[surface(label)] = node_id
+        for alias, labels in COUNTRY_ALIASES.items():
+            ids = [by_label[surface(x)] for x in labels if surface(x) in by_label]
+            known = forms[tuple(alias.split())]
+            known.extend(i for i in ids if i not in known)
+        for _, after in origin_wording_spans(words):
+            start = after
+            while start < len(words) and any(token_matches(words[start], x) for x in ORIGIN_LINKS):
+                start += 1
+            best: tuple[int, list[str]] = (0, [])
+            for form, ids in forms.items():
+                window = words[start : start + len(form)]
+                if ids and len(form) > best[0] and _words_match(window, form):
+                    best = (len(form), ids)
+            size, ids = best
+            if not ids:
+                continue
+            vietnamese = max(
+                (
+                    len(accented)
+                    for accented in (entry[1] for entry in self.place_forms.values())
+                    if _words_match(words[start : start + len(accented)], accented)
+                ),
+                default=0,
+            )
+            if vietnamese >= size:
+                continue
+            # The linking words ("từ nước") belong to the statement, like the country.
+            rest = [w for i, w in enumerate(words) if not after <= i < start + size]
+            return list(ids), " ".join(rest)
+        return [], " ".join(words)
 
     def resolve_ingredients_from_query(self, query: str) -> tuple[list[str], str]:
         """Ingredient nodes named in a query (longest span first) and the remaining words."""
@@ -1159,9 +1250,34 @@ class RelationIndex:
         if out:
             return out
         cue_stop = {
-            "cung", "chung", "giong", "tuong", "thay", "the", "doi", "sang", "voi", "nhu",
-            "cho", "cua", "khac", "ngoai", "tru", "loai", "benh", "hoat", "chat", "thanh",
-            "phan", "duoc", "nguyen", "lieu", "vung", "xuat", "nguon", "goc",
+            "cung",
+            "chung",
+            "giong",
+            "tuong",
+            "thay",
+            "the",
+            "doi",
+            "sang",
+            "voi",
+            "nhu",
+            "cho",
+            "cua",
+            "khac",
+            "ngoai",
+            "tru",
+            "loai",
+            "benh",
+            "hoat",
+            "chat",
+            "thanh",
+            "phan",
+            "duoc",
+            "nguyen",
+            "lieu",
+            "vung",
+            "xuat",
+            "nguon",
+            "goc",
         }
         for token in folded.split():
             if token in cue_stop:

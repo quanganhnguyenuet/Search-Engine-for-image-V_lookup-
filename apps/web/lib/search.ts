@@ -163,8 +163,21 @@ export type SearchPlan = {
   seed_names: string[];
 };
 
+/** The origin of the products a query asks about ("X xuất xứ ở đâu"), from the graph. */
+export type OriginAnswer = {
+  products: { id: string; label: string; origins: { id: string; label: string }[]; reviewed: boolean }[];
+};
+
+export type DrugRedirect = {
+  audiences: ("children" | "pregnancy" | "lactation" | "elderly")[];
+  query: string;
+};
+
 export type SearchResponse = {
   query: string;
+  /** Absent from an older API. */
+  origin_answer?: OriginAnswer | null;
+  drug_redirect?: DrugRedirect | null;
   results: SearchHit[];
   out_of_scope: boolean;
   clarification: { text: string; options: ClarificationOption[] }[] | null;

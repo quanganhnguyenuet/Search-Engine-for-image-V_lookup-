@@ -220,8 +220,29 @@ class ComposedSearchResponse(BaseModel):
     timings: dict[str, float]
 
 
+class OriginAnswerProduct(TraceNode):
+    # Empty: the graph records no origin for this product.
+    origins: list[TraceNode]
+    reviewed: bool  # every ORIGIN edge shown was checked by a person
+
+
+class OriginAnswer(BaseModel):
+    """The origin of the products a query asks about ("X xuất xứ ở đâu")."""
+
+    products: list[OriginAnswerProduct]
+
+
+class DrugRedirect(BaseModel):
+    """Sensitive medicine query on the general page: route to /thuoc where cautions exist."""
+
+    audiences: list[str]
+    query: str
+
+
 class TextSearchResponse(BaseModel):
     query: str
+    origin_answer: OriginAnswer | None = None
+    drug_redirect: DrugRedirect | None = None
     results: list[SearchHit]
     out_of_scope: bool
     clarification: list[dict[str, Any]] | None

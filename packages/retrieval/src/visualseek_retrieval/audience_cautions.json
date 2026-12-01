@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "compiled_by": "claude-sonnet-5-5",
-  "compiled_on": "2026-11-29",
+  "compiled_on": "2026-12-01",
   "reviewed_by_pharmacist": false,
   "note": "Ingredient-level flags for queries that name children, pregnancy or breastfeeding. A drug is flagged when a source says to avoid it, that it is not usually used or not recommended, that it is contraindicated, or that a doctor must be asked first. Not complete; no dose, strength, age band or trimester is judged. No flag never means safe. Elderly people are not covered. Each source quote was read on the page or label it names.",
   "sources": {
@@ -212,6 +212,34 @@
       "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/214408s000lbl.pdf",
       "page_date": "2022-07",
       "quotes": ["Pemetrexed Injection can cause fetal harm when administered to a pregnant woman.", "Lactation: Advise not to breastfeed. (8.2)"]
+    },
+    "nhs-indapamide": {
+      "publisher": "NHS",
+      "title": "Indapamide",
+      "url": "https://www.nhs.uk/medicines/indapamide/",
+      "page_date": "2026-07-03",
+      "quotes": [
+        "Indapamide is not usually recommended for use in pregnancy.",
+        "Indapamide is not usually used if you're breastfeeding as small amounts may pass into breast milk."
+      ]
+    },
+    "nhs-amlodipine": {
+      "publisher": "NHS",
+      "title": "Pregnancy, breastfeeding and fertility while taking amlodipine",
+      "url": "https://www.nhs.uk/medicines/amlodipine/pregnancy-breastfeeding-and-fertility-while-taking-amlodipine/",
+      "page_date": "2026-06-09",
+      "quotes": [
+        "Amlodipine is not usually recommended during pregnancy, as there are similar medicines that are safer."
+      ]
+    },
+    "nhs-paracetamol-children": {
+      "publisher": "NHS",
+      "title": "Paracetamol for children",
+      "url": "https://www.nhs.uk/medicines/paracetamol-for-children/",
+      "page_date": "2025-10-02",
+      "quotes": [
+        "Tablets and capsules containing 500mg of paracetamol can usually be given to children aged 10 years and over."
+      ]
     }
   },
   "rules": [
@@ -413,6 +441,51 @@
       "audiences": {
         "pregnancy": {"reason": "Có thể gây hại cho thai.", "sources": ["fda-pemetrexed"]},
         "lactation": {"reason": "Khuyến cáo không cho con bú.", "sources": ["fda-pemetrexed"]}
+      }
+    },
+    {
+      "id": "paracetamol_500mg",
+      "label": "Paracetamol 500 mg",
+      "match": "(?=.*\\b(?:paracetamol|acetaminophen)\\b)(?=.*\\b500\\s*mg\\b)",
+      "audiences": {
+        "children": {
+          "reason": "NHS: viên paracetamol 500 mg thường dùng được cho trẻ từ 10 tuổi trở lên. Với trẻ nhỏ hơn, hãy hỏi bác sĩ hoặc dược sĩ.",
+          "sources": [
+            "nhs-paracetamol-children"
+          ]
+        }
+      }
+    },
+    {
+      "id": "indapamide",
+      "label": "Indapamid",
+      "match": "\\bindapamid",
+      "audiences": {
+        "pregnancy": {
+          "reason": "Thường không được khuyến nghị dùng khi mang thai.",
+          "sources": [
+            "nhs-indapamide"
+          ]
+        },
+        "lactation": {
+          "reason": "Thường không dùng khi cho con bú: một lượng nhỏ có thể qua sữa mẹ.",
+          "sources": [
+            "nhs-indapamide"
+          ]
+        }
+      }
+    },
+    {
+      "id": "amlodipine",
+      "label": "Amlodipin",
+      "match": "\\bamlodipin",
+      "audiences": {
+        "pregnancy": {
+          "reason": "Thường không được khuyến nghị khi mang thai vì có thuốc tương tự an toàn hơn.",
+          "sources": [
+            "nhs-amlodipine"
+          ]
+        }
       }
     }
   ]
