@@ -84,6 +84,8 @@ def test_image_route_serves_the_thumbnail_only_when_asked(tmp_path, monkeypatch)
         get_settings.cache_clear()
 
     assert full.content == source.read_bytes()
+    # The test client accepts gzip; images must still go out as they are.
+    assert not any("content-encoding" in r.headers for r in (full, small, detail))
     assert small.headers["content-type"] == "image/webp"
     assert detail.headers["content-type"] == "image/webp"
     assert len(small.content) < len(detail.content) < len(full.content) / 2

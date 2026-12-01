@@ -179,9 +179,9 @@ class S3ImageStorage:
                 with ckpt.open("a", encoding="utf-8", newline="\n") as handle:
                     for tag in missing or tags:
                         handle.write(f"{tag}\n")
+                # The mtime stays untouched: the next refresh rereads the whole file, so a write
+                # made before the first read (or beside a push script) hides no earlier tags.
                 self._synced_tags.update(tags)
-                self._synced_mtime = ckpt.stat().st_mtime
-                self._synced_checked_at = time.monotonic()
             except OSError:
                 pass
 

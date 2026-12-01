@@ -3,7 +3,22 @@ from uuid import uuid4
 
 import structlog
 from fastapi import Request, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.types import Receive, Scope, Send
+
+IMAGE_PATH_PREFIX = "/api/v1/images/"
+
+
+class TextGZipMiddleware(GZipMiddleware):
+    """Gzip for every route but the images: they are already compressed, and recompressing
+    them on the event loop only delays other requests."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"].startswith(IMAGE_PATH_PREFIX):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):

@@ -5,7 +5,6 @@ from threading import Event, Thread
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
 
 from visualseek_api import __version__
 from visualseek_api.api.router import api_router
@@ -13,7 +12,7 @@ from visualseek_api.core.auth import keep_keys_warm
 from visualseek_api.core.config import get_settings
 from visualseek_api.core.errors import register_exception_handlers
 from visualseek_api.core.logging import configure_logging
-from visualseek_api.core.middleware import RequestContextMiddleware
+from visualseek_api.core.middleware import RequestContextMiddleware, TextGZipMiddleware
 
 QDRANT_HEARTBEAT_SECONDS = 20.0
 
@@ -102,7 +101,7 @@ def create_app() -> FastAPI:
         openapi_url=None if public else "/openapi.json",
     )
     application.add_middleware(RequestContextMiddleware)
-    application.add_middleware(GZipMiddleware, minimum_size=1000)
+    application.add_middleware(TextGZipMiddleware, minimum_size=1000)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],

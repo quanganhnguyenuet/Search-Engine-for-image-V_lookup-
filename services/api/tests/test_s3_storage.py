@@ -126,6 +126,23 @@ def test_presigned_urls_stay_stable_within_bucket_and_media_urls_follow_sync(tmp
     assert after["detail_url"].startswith(f"{base}/thumbs/1200/ab/{aid}.webp?")
 
 
+def test_write_before_the_first_read_keeps_earlier_synced_tags(tmp_path):
+    old, new = "a" * 64, "b" * 64
+    ckpt = tmp_path / "s3_synced_vlookup-images.txt"
+    ckpt.write_text(f"thumb:{old}\n", encoding="utf-8")
+    s3 = S3ImageStorage(
+        endpoint_url="https://hn.ss.bfcplatform.vn",
+        region="hn",
+        bucket="vlookup-images",
+        access_key="AKIA123",
+        secret_key="secret456",
+        admin_data_dir=tmp_path,
+    )
+    s3._record_synced(new)
+    assert s3.has_synced(old, variant="thumb")
+    assert s3.has_synced(new, variant="thumb")
+
+
 def test_qdrant_tunnel_keeps_pooled_connections_and_dedicated_grpc_port():
     client = connect("http://127.0.0.1:16333", None, prefer_grpc=False)
     try:
