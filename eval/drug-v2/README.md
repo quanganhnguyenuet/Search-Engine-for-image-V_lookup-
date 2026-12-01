@@ -161,7 +161,7 @@ Phân tích **làm sau khi xem điểm** (không định trước, chỉ để h
 Sửa: bỏ các quy tắc gộp sai nghĩa ("giảm đau" thành "hạ sốt", "hạ đường huyết" thành "tiểu đường",
 "lo âu/động kinh/trầm cảm" thành "an thần", "nhiễm khuẩn" của thuốc sát khuẩn thành "kháng sinh"),
 nhãn ung thư không còn vào nhóm của cơ quan, và dọn 30 nhãn nhóm đã ghi sẵn trong
-`graph/entity_categories.json` (`scripts/prune_purpose_buckets.py`). Bản sửa được thiết kế **sau khi
+`graph/entity_categories.json` (`scripts/prune_purpose_buckets.py`, đã gỡ sau khi áp dụng; còn trong lịch sử git). Bản sửa được thiết kế **sau khi
 xem điểm bộ này**, nên mọi số đo dưới đây là điểm dev.
 
 **Đo ở tầng không dao động** (đích mà đồ thị chọn cho từng câu): bỏ 22 đích trên 6 câu, không thêm
