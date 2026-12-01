@@ -37,6 +37,7 @@ client_secret*.json
 
 # Local Next.js environment files
 .env*.local
+apps/web/next-env.d.ts
 
 # Stray logs and local tool settings
 *.log
