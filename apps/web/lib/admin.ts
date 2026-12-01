@@ -655,10 +655,12 @@ export type SearchSettingsState = {
   history: SearchSettingsHistoryEntry[];
 };
 
+export type PreviewBranchScore = number | { rank: number; score: number } | null;
+
 export type SearchPreviewHit = {
   asset_id: string;
   score: number;
-  scores: Record<string, number | null>;
+  scores: Record<string, PreviewBranchScore>;
   entity_ids: string[];
   product_names: string[];
   categories: string[];

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   admin,
   formatTime,
+  type PreviewBranchScore,
   type SearchPreviewResult,
   type SearchSettingsGroup,
   type SearchSettingsPatch,
@@ -570,6 +571,21 @@ export function SearchSettingsScreen() {
   );
 }
 
+function formatBranchScore(value: PreviewBranchScore | undefined): string | null {
+  if (value == null) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value.toFixed(2) : null;
+  if (typeof value === "object" && typeof value.score === "number") {
+    return typeof value.rank === "number" ? `${value.score.toFixed(2)} (#${value.rank})` : value.score.toFixed(2);
+  }
+  return null;
+}
+
+function numericScore(value: PreviewBranchScore | undefined): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value && typeof value === "object" && typeof value.score === "number") return value.score;
+  return null;
+}
+
 function LivePreviewPanel({ draftPatch, hasDraft }: { draftPatch: SearchSettingsPatch; hasDraft: boolean }) {
   const [query, setQuery] = useState("chuột không dây");
   const [loading, setLoading] = useState(false);
@@ -679,19 +695,27 @@ function LivePreviewPanel({ draftPatch, hasDraft }: { draftPatch: SearchSettings
                         {hit.product_names[0] ?? hit.asset_id.slice(0, 10)}
                       </p>
                       <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-brand">
-                        {hit.score.toFixed(3)}
+                        {Number(hit.score ?? 0).toFixed(3)}
                       </span>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1 font-mono text-[10px] text-muted-foreground">
-                      {hit.scores.dense != null && <span className="rounded bg-muted px-1">dense {hit.scores.dense.toFixed(2)}</span>}
-                      {hit.scores.sparse != null && <span className="rounded bg-muted px-1">bm25 {hit.scores.sparse.toFixed(2)}</span>}
-                      {hit.scores.graph != null && hit.scores.graph !== 0 && (
-                        <span className="rounded bg-brand-soft px-1 text-brand">graph {hit.scores.graph.toFixed(2)}</span>
+                      {formatBranchScore(hit.scores?.dense) && (
+                        <span className="rounded bg-muted px-1">dense {formatBranchScore(hit.scores?.dense)}</span>
                       )}
-                      {hit.scores.category != null && hit.scores.category !== 0 && (
-                        <span className="rounded bg-muted px-1">cat {hit.scores.category.toFixed(2)}</span>
+                      {formatBranchScore(hit.scores?.sparse) && (
+                        <span className="rounded bg-muted px-1">bm25 {formatBranchScore(hit.scores?.sparse)}</span>
                       )}
-                      {hit.scores.img != null && <span className="rounded bg-muted px-1">img {hit.scores.img.toFixed(2)}</span>}
+                      {numericScore(hit.scores?.graph) != null && numericScore(hit.scores?.graph) !== 0 && (
+                        <span className="rounded bg-brand-soft px-1 text-brand">
+                          graph {formatBranchScore(hit.scores?.graph)}
+                        </span>
+                      )}
+                      {numericScore(hit.scores?.category) != null && numericScore(hit.scores?.category) !== 0 && (
+                        <span className="rounded bg-muted px-1">cat {formatBranchScore(hit.scores?.category)}</span>
+                      )}
+                      {formatBranchScore(hit.scores?.img) && (
+                        <span className="rounded bg-muted px-1">img {formatBranchScore(hit.scores?.img)}</span>
+                      )}
                     </div>
                   </div>
                 </li>
