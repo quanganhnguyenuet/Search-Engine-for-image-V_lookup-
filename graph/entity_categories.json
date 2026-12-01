@@ -109,8 +109,8 @@
  "corpus_fingerprint": "861911cb10dd5651e2b2297585230bf8dfe72a2265820011914791f4777e3455",
  "coverage": {
   "by_source": {
-   "gemini": 2068,
-   "human": 219,
+   "gemini": 2063,
+   "human": 224,
    "other": 3
   },
   "canonical_entities": 2290,
@@ -121,7 +121,7 @@
   "with_form_factor": 660,
   "with_ingredients": 524,
   "with_material": 924,
-  "with_origin": 692,
+  "with_origin": 691,
   "with_target_audience": 629,
   "with_treats": 1200
  },
@@ -11584,26 +11584,20 @@
    "src": "01b79cc0-40d1-496f-9376-89cdec035c8b"
   },
   {
-   "dst": "category:drug.oral",
+   "dst": "category:drug.injection",
    "rel": "IS_A",
    "src": "01b7d15b-dc09-4b5a-905e-8798768f275b"
   },
   {
-   "dst": "purpose:ha-sot",
+   "dst": "purpose:tang-calci-huyet",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "01b7d15b-dc09-4b5a-905e-8798768f275b"
   },
   {
-   "dst": "purpose:giam-dau",
+   "dst": "purpose:tieu-xuong-do-di-can",
    "rel": "TREATS",
-   "source": "gemini",
-   "src": "01b7d15b-dc09-4b5a-905e-8798768f275b"
-  },
-  {
-   "dst": "purpose:giam-dau-ha-sot",
-   "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "01b7d15b-dc09-4b5a-905e-8798768f275b"
   },
   {
@@ -19386,12 +19380,6 @@
    "src": "02d1e950-5fa4-4236-a564-3219d0688555"
   },
   {
-   "dst": "place:nhat-ban",
-   "rel": "ORIGIN",
-   "source": "gemini",
-   "src": "02d1e950-5fa4-4236-a564-3219d0688555"
-  },
-  {
    "dst": "category:animal.pet_supply",
    "rel": "IS_A",
    "src": "02d35748-d63e-4b34-9cc4-b7be1f239968"
@@ -22825,27 +22813,27 @@
    "src": "034688f3-6577-4f40-9e6c-fdb4c5cca2bf"
   },
   {
-   "dst": "purpose:nhiem-khuan",
+   "dst": "purpose:nhiem-khuan-ky-khi",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "034688f3-6577-4f40-9e6c-fdb4c5cca2bf"
   },
   {
-   "dst": "purpose:viem-loet-da-day",
+   "dst": "purpose:nhiem-ky-sinh-trung",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "034688f3-6577-4f40-9e6c-fdb4c5cca2bf"
   },
   {
    "dst": "purpose:khang-sinh",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "034688f3-6577-4f40-9e6c-fdb4c5cca2bf"
   },
   {
-   "dst": "purpose:da-day",
+   "dst": "purpose:tay-giun",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "034688f3-6577-4f40-9e6c-fdb4c5cca2bf"
   },
   {
@@ -25241,44 +25229,14 @@
    "src": "0397c20a-6e13-44f6-9f67-8b8026b5382a"
   },
   {
-   "dst": "category:drug.injection",
+   "dst": "category:drug.topical",
    "rel": "IS_A",
-   "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
-  },
-  {
-   "dst": "purpose:co-that-phe-quan",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
-  },
-  {
-   "dst": "purpose:ia-chay",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
-  },
-  {
-   "dst": "purpose:viem-loet-da-day-ta-trang",
-   "rel": "TREATS",
-   "source": "gemini",
    "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
   },
   {
    "dst": "purpose:can-thi",
    "rel": "TREATS",
-   "source": "gemini",
-   "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
-  },
-  {
-   "dst": "purpose:hen-suyen",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
-  },
-  {
-   "dst": "purpose:da-day",
-   "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "03998a7e-69c2-452c-b652-3d898f3fb9e4"
   },
   {
@@ -25481,33 +25439,21 @@
    "src": "039e7893-49dd-4d61-80e5-247019801e84"
   },
   {
-   "dst": "purpose:tang-tuan-hoan-mau-nao",
+   "dst": "purpose:thieu-nang-tuan-hoan-nao",
    "rel": "TREATS",
-   "source": "gemini",
-   "src": "039e7893-49dd-4d61-80e5-247019801e84"
-  },
-  {
-   "dst": "purpose:mat-ngu",
-   "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "039e7893-49dd-4d61-80e5-247019801e84"
   },
   {
    "dst": "purpose:suy-giam-tri-nho",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "039e7893-49dd-4d61-80e5-247019801e84"
   },
   {
-   "dst": "purpose:bo-mau",
+   "dst": "purpose:bo-nao",
    "rel": "TREATS",
-   "source": "gemini",
-   "src": "039e7893-49dd-4d61-80e5-247019801e84"
-  },
-  {
-   "dst": "purpose:an-than",
-   "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "039e7893-49dd-4d61-80e5-247019801e84"
   },
   {
@@ -34958,25 +34904,13 @@
   {
    "dst": "purpose:tram-cam",
    "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "0e016ed4-57f1-4072-99dd-c76a4c51ad25"
   },
   {
    "dst": "purpose:roi-loan-lo-au",
    "rel": "TREATS",
-   "source": "gemini",
-   "src": "0e016ed4-57f1-4072-99dd-c76a4c51ad25"
-  },
-  {
-   "dst": "purpose:mat-ngu",
-   "rel": "TREATS",
-   "source": "gemini",
-   "src": "0e016ed4-57f1-4072-99dd-c76a4c51ad25"
-  },
-  {
-   "dst": "purpose:an-than",
-   "rel": "TREATS",
-   "source": "gemini",
+   "source": "admin",
    "src": "0e016ed4-57f1-4072-99dd-c76a4c51ad25"
   },
   {
@@ -37525,7 +37459,7 @@
    "category_l1": "drug",
    "category_name": "Thuốc dùng ngoài",
    "confidence": "high",
-   "form_factor": "hỗn dịch uống",
+   "form_factor": "hỗn dịch nhỏ mắt",
    "ingredients": [
     "Prednisolon"
    ],
@@ -37534,7 +37468,7 @@
    "name": "Prednilone eye drop",
    "needs_review": false,
    "product_type": "Thuốc nhỏ mắt",
-   "source": "gemini",
+   "source": "human",
    "treats": [
     "chống viêm",
     "dị ứng",
@@ -50070,11 +50004,11 @@
   "01b7d15b-dc09-4b5a-905e-8798768f275b": {
    "basis": "knowledge",
    "brand_id": null,
-   "category": "drug.oral",
+   "category": "drug.injection",
    "category_l1": "drug",
-   "category_name": "Tân dược dạng uống",
+   "category_name": "Thuốc tiêm & dịch truyền",
    "confidence": "high",
-   "form_factor": "viên nén",
+   "form_factor": "dung dịch tiêm truyền",
    "ingredients": [
     "pamidronat"
    ],
@@ -50082,12 +50016,11 @@
    "model": "agy:gemini-3.8-flash-low",
    "name": "Pamisol",
    "needs_review": false,
-   "product_type": "Thuốc hạ sốt giảm đau",
+   "product_type": "Thuốc điều trị bệnh xương",
    "source": "human",
    "treats": [
-    "hạ sốt",
-    "giảm đau",
-    "giảm đau hạ sốt"
+    "tăng calci huyết",
+    "tiêu xương do di căn"
    ]
   },
   "01b82baa-62da-4836-a91c-e6a6f8f37f5f": {
@@ -59217,9 +59150,8 @@
    "model": "agy:gemini-3.8-flash-low",
    "name": "Bỉm Bobby siêu mỏng L",
    "needs_review": false,
-   "origin": "Nhật Bản",
    "product_type": "Tã bỉm cho bé",
-   "source": "gemini",
+   "source": "human",
    "target_audience": "trẻ em",
    "treats": [
     "chống tràn",
@@ -62985,10 +62917,10 @@
    "product_type": "Thuốc kháng sinh",
    "source": "human",
    "treats": [
-    "nhiễm khuẩn",
-    "viêm loét dạ dày",
+    "nhiễm khuẩn kỵ khí",
+    "nhiễm ký sinh trùng",
     "kháng sinh",
-    "dạ dày"
+    "tẩy giun"
    ]
   },
   "0346ff73-8105-4d1e-95ce-be3ffd5887cb": {
@@ -65608,11 +65540,11 @@
   "03998a7e-69c2-452c-b652-3d898f3fb9e4": {
    "basis": "evidence",
    "brand_id": null,
-   "category": "drug.injection",
+   "category": "drug.topical",
    "category_l1": "drug",
-   "category_name": "Thuốc tiêm & dịch truyền",
+   "category_name": "Thuốc dùng ngoài",
    "confidence": "high",
-   "form_factor": "thuốc tiêm",
+   "form_factor": "dung dịch nhỏ mắt",
    "ingredients": [
     "Atropin"
    ],
@@ -65620,15 +65552,10 @@
    "model": "agy:gemini-3.8-flash-low",
    "name": "Atropin sulfat",
    "needs_review": false,
-   "product_type": "Thuốc tiêm",
-   "source": "gemini",
+   "product_type": "Thuốc nhỏ mắt",
+   "source": "human",
    "treats": [
-    "co thắt phế quản",
-    "ỉa chảy",
-    "viêm loét dạ dày tá tràng",
-    "cận thị",
-    "hen suyễn",
-    "dạ dày"
+    "cận thị"
    ]
   },
   "0399d254-58e5-4298-a7e2-58bb10777378": {
@@ -65921,13 +65848,11 @@
    "name": "Hoạt huyết thông mạch Đại Bắc",
    "needs_review": false,
    "product_type": "Thuốc hoạt huyết",
-   "source": "gemini",
+   "source": "human",
    "treats": [
-    "tăng tuần hoàn máu não",
-    "mất ngủ",
+    "thiểu năng tuần hoàn não",
     "suy giảm trí nhớ",
-    "bổ máu",
-    "an thần"
+    "bổ não"
    ]
   },
   "039e9c8a-3ad5-42c1-b4b7-bd6cad613c07": {
@@ -77198,12 +77123,10 @@
    "needs_review": false,
    "origin": "Đan Mạch",
    "product_type": "Thuốc chống trầm cảm",
-   "source": "gemini",
+   "source": "human",
    "treats": [
     "trầm cảm",
-    "rối loạn lo âu",
-    "mất ngủ",
-    "an thần"
+    "rối loạn lo âu"
    ]
   },
   "0e01a303-cc0e-4525-a442-91edb3a13d72": {
@@ -80394,7 +80317,6 @@
   "purpose:huy-tai-lieu": "hủy tài liệu",
   "purpose:huyet-ap": "huyết áp",
   "purpose:huyet-ap-cao": "huyết áp cao",
-  "purpose:ia-chay": "ỉa chảy",
   "purpose:ich-khi": "ích khí",
   "purpose:in": "in",
   "purpose:in-an": "in ấn",
@@ -80645,6 +80567,7 @@
   "purpose:nhiem-khuan-duong-tieu-hoa": "nhiễm khuẩn đường tiêu hóa",
   "purpose:nhiem-khuan-ho-hap": "nhiễm khuẩn hô hấp",
   "purpose:nhiem-khuan-huyet": "nhiễm khuẩn huyết",
+  "purpose:nhiem-khuan-ky-khi": "nhiễm khuẩn kỵ khí",
   "purpose:nhiem-khuan-mo-mem": "nhiễm khuẩn mô mềm",
   "purpose:nhiem-khuan-nang": "nhiễm khuẩn nặng",
   "purpose:nhiem-khuan-ngoai-da": "nhiễm khuẩn ngoài da",
@@ -80828,6 +80751,7 @@
   "purpose:tan-nhiet": "tản nhiệt",
   "purpose:tang-amoniac-mau": "tăng amoniac máu",
   "purpose:tang-ap": "tăng áp",
+  "purpose:tang-calci-huyet": "tăng calci huyết",
   "purpose:tang-calci-mau": "tăng calci máu",
   "purpose:tang-can": "tăng cân",
   "purpose:tang-chieu-cao": "tăng chiều cao",
@@ -80853,7 +80777,6 @@
   "purpose:tang-toc-do": "tăng tốc độ",
   "purpose:tang-truong-luc-co": "tăng trương lực cơ",
   "purpose:tang-truong-thuc-vat": "tăng trưởng thực vật",
-  "purpose:tang-tuan-hoan-mau-nao": "tăng tuần hoàn máu não",
   "purpose:tang-tuan-hoan-nao": "tăng tuần hoàn não",
   "purpose:tao-bon": "táo bón",
   "purpose:tao-bong": "tạo bóng",
@@ -80922,6 +80845,7 @@
   "purpose:thieu-mau": "thiếu máu",
   "purpose:thieu-mau-cuc-bo": "thiếu máu cục bộ",
   "purpose:thieu-mau-do-thieu-sat": "thiếu máu do thiếu sắt",
+  "purpose:thieu-nang-tuan-hoan-nao": "thiểu năng tuần hoàn não",
   "purpose:thieu-nang-tuy-ngoai-tiet": "thiểu năng tụy ngoại tiết",
   "purpose:thieu-sat": "thiếu sắt",
   "purpose:thieu-vitamin-b": "thiếu vitamin B",
@@ -80974,6 +80898,7 @@
   "purpose:tieu-duong": "tiểu đường",
   "purpose:tieu-hoa": "tiêu hóa",
   "purpose:tieu-nhay": "tiêu nhầy",
+  "purpose:tieu-xuong-do-di-can": "tiêu xương do di căn",
   "purpose:tim-do-vat-that-lac": "tìm đồ vật thất lạc",
   "purpose:tim-mach": "tim mạch",
   "purpose:tinh-tao": "tỉnh táo",
@@ -81110,7 +81035,6 @@
   "purpose:viem-khop-do-gut": "viêm khớp do gút",
   "purpose:viem-khop-man": "viêm khớp mạn",
   "purpose:viem-loet-da-day": "viêm loét dạ dày",
-  "purpose:viem-loet-da-day-ta-trang": "viêm loét dạ dày tá tràng",
   "purpose:viem-mang-nao": "viêm màng não",
   "purpose:viem-mui-di-ung": "viêm mũi dị ứng",
   "purpose:viem-nha-chu": "viêm nha chu",
