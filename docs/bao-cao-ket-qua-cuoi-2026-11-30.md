@@ -6,6 +6,8 @@
 
 ---
 
+> **Cập nhật 1/12:** số "chữ" ở phép so 3 chế độ không đo luồng chữ trên domain đồ thị (xuất xứ, hãng, quan hệ). Phần đó xem [bao-cao-bench-do-thi-2026-12-01.md](bao-cao-bench-do-thi-2026-12-01.md).
+
 ## 1. Tóm tắt
 
 | Hạng mục | Kết quả |
