@@ -10,62 +10,72 @@ baseline was removed; it remains available in git history (branch `feat/text-sea
 ## Repository layout
 
 ```text
-apps/web/             Next.js search page (POST /api/v1/search/text)
-services/api/         FastAPI service: health, text search, corpus images
-packages/retrieval/   Text forms, BM25, encoder, S1 spotting, pipeline, Qdrant request
-scripts/              Offline tooling: corpus, graph-lite, doc texts, Qdrant ingest, eval
-compose.yaml          Local stack with web, API, Qdrant and a graph-review profile
+apps/web/             Next.js search, drug & admin UI
+services/api/         FastAPI service: text, image, composed & drug search, admin API
+packages/retrieval/   Text forms, BM25, encoder, S1 spotting, pipeline, Qdrant client
+scripts/              Offline tooling: corpus, graph, Qdrant ingest, eval (see scripts/README.md)
+compose.yaml          Local infrastructure: Qdrant and optional Neo4j graph viewer
 ```
 
 The Python code is a `uv` workspace.
 
+> [!WARNING]
+> **Medical disclaimer:** The drug section and safety notices have **not** been reviewed by a pharmacist; most drug graph edges (`TREATS`, `HAS_INGREDIENT`) were AI-labelled. This project is a search-engine demonstration and is **not** medical advice.
+
 ## Prerequisites
 
-- Docker with Docker Compose
-- For host development: Node.js 22+, npm 10+, Python 3.12, and `uv`
+- Python 3.12 and `uv`
+- Node.js 22+ and npm 10+
+- Docker with Docker Compose (for local Qdrant and optional Neo4j)
 
-## Run
-
-```bash
-docker compose up --build
-```
-
-- Frontend: <http://localhost:3000>
-- API health: <http://localhost:8000/api/v1/health>
-- Qdrant dashboard: <http://localhost:6333/dashboard>
-
-Host development:
+## Install & verify (clean clone)
 
 ```bash
-uv sync
-uv run uvicorn visualseek_api.main:app --app-dir services/api/src --reload
+cp .env.example .env
+cp apps/web/.env.example apps/web/.env.local
 
-cd apps/web && npm ci && npm run dev
+# Python API, retrieval package, tests & linter
+uv sync --frozen
+uv run pytest
+uv run ruff check services packages scripts
+
+# Web typecheck (generates Next.js route types first)
+cd apps/web && npm ci && npm run typecheck
 ```
 
-## Quick start (local search stack)
+Start the API without search models (`SEARCH_ENABLED=false` by default) to verify the service boots:
+
+```bash
+uv run uvicorn visualseek_api.main:app --app-dir services/api/src --host 127.0.0.1 --port 8000
+```
+
+- API health: <http://127.0.0.1:8000/api/v1/health>
+- Frontend: `cd apps/web && npm run dev` → <http://localhost:3000>
+
+## Quick start (full search stack)
 
 Startup commands for every way of running the system (Vietnamese):
 [docs/huong-dan-khoi-dong.md](docs/huong-dan-khoi-dong.md).
 
-The search API reads Qdrant and the artifacts under `data/processed/products-v1/search`. Qdrant
-is only ever the local container of `compose.yaml` (since 2026-11-29 the project uses no cloud
-cluster): start it first with `docker compose up -d qdrant`, with `QDRANT_URL=http://127.0.0.1:6333`
-and an empty `QDRANT_API_KEY` in `.env`. `scripts/start_demo.ps1` and the compose `api` service
-point there whatever `.env` says.
-Start the other parts in separate terminals from the repository root. The commands use the
-`product-ingest` venv.
+Full search (`SEARCH_ENABLED=true`) requires:
+1. **Encoders (`bge-m3` + `SigLIP2`)**: install `visualseek-retrieval[encoder]` with the PyTorch CUDA build matching your GPU (and `visualseek-api[import]` if using admin CSV import).
+2. **Search artifacts on disk**: `data/processed/products-v1/search/` (`graph.json`, `entity_dense.npy`, `doc_texts.jsonl`, `img_siglip2.npy`, etc. — not tracked in git).
+3. **Qdrant**: local Docker (`docker compose up -d qdrant`, `QDRANT_URL=http://127.0.0.1:6333`) or a remote Qdrant instance (e.g. Bizfly).
+4. **Images**: local disk (`PRODUCTS_IMAGE_ROOT`) or S3-compatible storage (`S3_ENDPOINT_URL`, `S3_BUCKET`, ... in `.env`, e.g. Bizfly Simple Storage).
 
 ```powershell
-# 1. API on :8000 (loads bge-m3 and SigLIP2, takes 1-2 minutes before it answers)
+# 1. Start local Qdrant (if not using a remote Qdrant server)
+docker compose up -d qdrant
+
+# 2. API on :8000 (loads bge-m3 and SigLIP2, takes 1-2 minutes before it answers)
 $env:SEARCH_ENABLED = "true"
 $env:PYTHONPATH = "packages/retrieval/src"
 .\.venv\product-ingest\Scripts\python.exe -m uvicorn visualseek_api.main:app --app-dir services/api/src --host 127.0.0.1 --port 8000
 
-# 2. Web UI on :3000
+# 3. Web UI on :3000
 cd apps/web; npm run dev
 
-# 3. Neo4j on :7474 / :7687 (optional, only to view the graph; needs Docker running)
+# 4. Neo4j on :7474 / :7687 (optional, only to view the graph; needs Docker running)
 docker compose --profile graph up -d --wait neo4j
 ```
 
@@ -74,9 +84,8 @@ Qdrant is reached over gRPC (port 6334) with a keep-alive heartbeat; `search/inf
 `QDRANT_PREFER_GRPC=false` in `.env` to force REST. Always call the API as `127.0.0.1`, not
 `localhost`, when timing it from Windows tools (`localhost` adds ~200 ms to connect).
 
-Check that the API is up: <http://localhost:8000/api/v1/health>, then open
-<http://localhost:3000>. That is all you need day to day: the enriched graph is already
-on disk, in Qdrant and in Neo4j.
+Check that the API is up: <http://127.0.0.1:8000/api/v1/health>, then open
+<http://localhost:3000>.
 
 ### Demo (production build)
 
