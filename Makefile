@@ -1,7 +1,7 @@
-.PHONY: dev down logs check api-test web-check
+.PHONY: qdrant down logs check api-test web-check
 
-dev:
-	docker compose up --build
+qdrant:
+	docker compose up -d qdrant
 
 down:
 	docker compose down
@@ -13,7 +13,7 @@ check: api-test web-check
 
 api-test:
 	uv run pytest
-	uv run ruff check services packages
+	uv run ruff check services packages scripts
 
 web-check:
 	npm --prefix apps/web run typecheck
