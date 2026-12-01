@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, PageTitle } from "@/components/admin/admin-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { admin, formatTime, type Overview } from "@/lib/admin";
+import { explore } from "@/lib/graph-explore";
 
 type Tile = { label: string; value: number; href?: string; hint?: string; tone?: "warn" };
 
@@ -15,7 +16,22 @@ export function AdminOverview() {
 
   const load = useCallback(() => {
     setError("");
-    admin.overview().then(setData, (e: Error) => setError(e.message));
+    admin
+      .overview()
+      .then(async (ov) => {
+        if (typeof ov.categories === "number") {
+          setData(ov);
+          return;
+        }
+        // Fallback when talking to an API process started before `categories` was added.
+        const graphSize = await explore.overview().catch(() => null);
+        setData({
+          ...ov,
+          categories: graphSize?.values.category ?? 0,
+          category_groups: graphSize?.top_categories ?? 0,
+        });
+      })
+      .catch((e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
 
@@ -29,7 +45,18 @@ export function AdminOverview() {
           hint: "Nhãn do AI gán, chưa có người kiểm. Bấm để duyệt",
           tone: data.needs_review ? "warn" : undefined,
         },
-        { label: "Chưa có loại hàng", value: data.without_category, href: "/admin/entities?filter=no_category" },
+        {
+          label: "Loại hàng",
+          value: data.categories ?? 0,
+          href: data.without_category > 0 ? "/admin/entities?filter=no_category" : "/admin/graph?view=category",
+          hint:
+            data.without_category > 0
+              ? `Còn ${data.without_category} sản phẩm chưa có loại hàng · Bấm để gán`
+              : data.category_groups
+                ? `Thuộc ${data.category_groups} nhóm ngành hàng · Bấm để xem trên đồ thị`
+                : "Bấm để xem các loại hàng trên đồ thị",
+          tone: data.without_category > 0 ? "warn" : undefined,
+        },
         { label: "Có hãng", value: data.with_brand, href: "/admin/entities?filter=no_brand", hint: "Bấm để xem các sản phẩm chưa có hãng" },
         { label: "Ảnh trong kho", value: data.images },
         { label: "Ảnh đang ẩn", value: data.hidden_images, href: "/admin/entities?filter=hidden_images" },

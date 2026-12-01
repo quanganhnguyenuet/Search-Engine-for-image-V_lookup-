@@ -292,6 +292,9 @@ def test_routes_need_the_admin_role(client: TestClient) -> None:
 
     overview = client.get("/api/v1/admin/overview", headers=token()).json()
     assert overview["entities"] == 2
+    assert overview["categories"] == 1
+    assert overview["category_groups"] == 1
+    assert overview["without_category"] == 1
     assert overview["needs_review"] == 1
 
 
@@ -391,7 +394,9 @@ def test_one_review_approves_the_images_and_leaves_the_queue_at_once(admin) -> N
     # Out of the queue and the "needs review" list before any release.
     assert queue(service_admin, service) == []
     assert service_admin.review_queue(service)["approved_waiting"] == 1
-    assert service_admin.overview(service)["needs_review"] == 0
+    ov = service_admin.overview(service)
+    counts = ("needs_review", "categories", "category_groups", "without_category")
+    assert tuple(ov[key] for key in counts) == (0, 1, 1, 1)
     assert service_admin.list_entities(service, "", "needs_review", 0, 10)["total"] == 0
     row = service_admin.list_entities(service, "", "all", 1, 1)["items"][0]
     assert (row["id"], row["approved_images"], row["visible_images"]) == ("e1", 2, 2)

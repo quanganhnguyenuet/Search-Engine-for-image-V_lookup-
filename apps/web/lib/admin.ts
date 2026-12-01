@@ -25,6 +25,8 @@ export type FieldName = keyof Fields;
 
 export type Overview = {
   entities: number;
+  categories?: number;
+  category_groups?: number;
   with_brand: number;
   without_category: number;
   needs_review: number;

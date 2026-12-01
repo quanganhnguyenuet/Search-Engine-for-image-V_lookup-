@@ -335,10 +335,25 @@ class AdminService:
         state, released = self._states()
         pending = _pending(state, released, index)
         releases = self.store.releases()
+        active_cats = {
+            cat
+            for e in index.entities
+            if (cat := index.labels.get(e, {}).get("category"))
+        }
+        active_groups = {
+            index.labels[e].get("category_l1")
+            or index.category_names.get(cat, ("", cat.partition(".")[0]))[1]
+            for e in index.entities
+            if (cat := index.labels.get(e, {}).get("category"))
+        }
         return {
             "entities": len(index.entities),
+            "categories": len(active_cats),
+            "category_groups": len(active_groups),
             "with_brand": sum(bool(index.brand_of(e)) for e in index.entities),
-            "without_category": sum(e not in index.labels for e in index.entities),
+            "without_category": sum(
+                not bool(index.labels.get(e, {}).get("category")) for e in index.entities
+            ),
             "needs_review": sum(
                 _needs_review(index.labels.get(e), state.get(e)) for e in index.entities
             ),
