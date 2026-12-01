@@ -13,7 +13,7 @@ import {
   type Section,
   SECTION_LABEL,
 } from "@/lib/drugs";
-import { API_URL, thumbnailOf, withoutNotice } from "@/lib/search";
+import { hitThumbUrl, withoutNotice } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const NOUN: Record<Section, string> = { medicine: "thuốc", supplement: "sản phẩm" };
@@ -306,9 +306,9 @@ function CardList({
 }) {
   return (
     <ol className="grid gap-3 xl:grid-cols-2" aria-label={label}>
-      {drugs.map((drug) => (
+      {drugs.map((drug, index) => (
         <li key={drug.entity_id}>
-          <Card drug={drug} section={section} fuzzyName={fuzzyName} onOpen={() => onOpen(drug)} />
+          <Card drug={drug} index={index} section={section} fuzzyName={fuzzyName} onOpen={() => onOpen(drug)} />
         </li>
       ))}
     </ol>
@@ -317,11 +317,13 @@ function CardList({
 
 function Card({
   drug,
+  index,
   section,
   fuzzyName,
   onOpen,
 }: {
   drug: DrugCard;
+  index: number;
   section: Section;
   fuzzyName: boolean;
   onOpen: () => void;
@@ -338,13 +340,15 @@ function Card({
         className="block h-24 w-24 shrink-0 self-start overflow-hidden rounded-md border bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:h-32 sm:w-32"
       >
         {image && (
-          // eslint-disable-next-line @next/next/no-img-element -- served by the API, sizes vary
+          // eslint-disable-next-line @next/next/no-img-element -- served by S3 or the API, sizes vary
           <img
-            src={thumbnailOf(`${API_URL}${image.image_url}`)}
+            src={hitThumbUrl(image)}
             alt=""
             width={128}
             height={128}
-            loading="lazy"
+            decoding="async"
+            loading={index < 4 ? "eager" : "lazy"}
+            fetchPriority={index < 2 ? "high" : "auto"}
             className="h-full w-full object-contain p-1"
           />
         )}

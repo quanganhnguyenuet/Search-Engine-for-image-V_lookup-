@@ -13,6 +13,28 @@ export const isSupplement = (hit: { categories?: string[] }) => hit.categories?.
 /** The API's small WebP copy of an image, for grids. The same URL without it is the original. */
 export const thumbnailOf = (url: string) => `${url}?w=480`;
 
+/** Medium 1200 px WebP copy for detail dialogs, avoiding multi-megabyte raw originals. */
+export const detailOf = (url: string) => `${url}?w=1200`;
+
+export type MediaUrls = {
+  image_url: string;
+  thumb_url?: string | null;
+  detail_url?: string | null;
+  full_url?: string | null;
+};
+
+export const resolveMediaUrl = (url: string) =>
+  url.startsWith("http://") || url.startsWith("https://") ? url : `${API_URL}${url}`;
+
+export const hitThumbUrl = (item: MediaUrls) =>
+  item.thumb_url ? resolveMediaUrl(item.thumb_url) : thumbnailOf(`${API_URL}${item.image_url}`);
+
+export const hitDetailUrl = (item: MediaUrls) =>
+  item.detail_url ? resolveMediaUrl(item.detail_url) : detailOf(`${API_URL}${item.image_url}`);
+
+export const hitFullUrl = (item: MediaUrls) =>
+  item.full_url ? resolveMediaUrl(item.full_url) : `${API_URL}${item.image_url}`;
+
 /** Exact cosines of the query against one image; absent when the API cannot compute them. */
 export type Similarity = {
   /** bge-m3: query vs the description text that was embedded. */
@@ -37,6 +59,9 @@ export type SearchHit = {
   categories?: string[];
   market_tiers?: string[];
   image_url: string;
+  thumb_url?: string | null;
+  detail_url?: string | null;
+  full_url?: string | null;
 };
 
 type RankedScore = { rank: number; score: number };
@@ -196,6 +221,9 @@ export type ProductMatch = {
   images: number;
   asset_id: string;
   image_url: string;
+  thumb_url?: string | null;
+  detail_url?: string | null;
+  full_url?: string | null;
 };
 
 /** Search by image: hit scores are SigLIP2 image-to-image cosines (`scores.img`). */

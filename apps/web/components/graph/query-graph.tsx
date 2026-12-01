@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 
 import { RelationGraph } from "@/components/graph/relation-graph";
 import { Button } from "@/components/ui/button";
-import { useSubgraph } from "@/lib/graph";
-import { API_URL, type SearchResponse, thumbnailOf } from "@/lib/search";
+import { useLazyVisible, useSubgraph } from "@/lib/graph";
+import { hitThumbUrl, type SearchResponse } from "@/lib/search";
 
 const MAX_ENTITIES = 40;
 
@@ -13,6 +13,7 @@ const MAX_ENTITIES = 40;
 export function QueryGraph({ data }: { data: SearchResponse }) {
   const { trace, results } = data;
   const [open, setOpen] = useState(trace.status === "expanded");
+  const { ref, ready } = useLazyVisible<HTMLDetailsElement>(open, trace.status === "expanded" ? 180 : 0);
 
   const { query, thumbs, imageCounts } = useMemo(() => {
     const thumbs: Record<string, string> = {};
@@ -20,7 +21,7 @@ export function QueryGraph({ data }: { data: SearchResponse }) {
     for (const hit of results) {
       for (const id of hit.entity_ids) {
         imageCounts[id] = (imageCounts[id] ?? 0) + 1;
-        thumbs[id] ??= thumbnailOf(`${API_URL}${hit.image_url}`);
+        thumbs[id] ??= hitThumbUrl(hit);
       }
     }
     return {
@@ -34,11 +35,12 @@ export function QueryGraph({ data }: { data: SearchResponse }) {
     };
   }, [results, trace.origins]);
 
-  const state = useSubgraph(open ? query : null);
+  const state = useSubgraph(open && ready ? query : null);
   const origins = trace.origins.map((node) => node.label).join(", ");
 
   return (
     <details
+      ref={ref}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="rounded-lg border bg-surface text-sm"
@@ -55,7 +57,7 @@ export function QueryGraph({ data }: { data: SearchResponse }) {
           Hình dưới nối sản phẩm trong kết quả (và sản phẩm bạn nhắc tới, nếu có) với hãng, loại hàng, công
           dụng… của chúng. Hãng và loại hàng luôn hiện; thông tin khác chỉ hiện khi nối được từ hai sản phẩm.
         </p>
-        {state.status === "loading" && (
+        {(state.status === "idle" || state.status === "loading") && (
           <div className="h-[22rem] animate-pulse rounded-lg bg-muted sm:h-[28rem]" role="status" aria-label="Đang tải đồ thị" />
         )}
         {state.status === "error" && (

@@ -1,8 +1,8 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
-from visualseek_api.schemas.search import TraceWithout
+from visualseek_api.schemas.search import TraceWithout, _drop_empty_media_urls
 
 Section = Literal["medicine", "supplement"]
 Audience = Literal["children", "pregnancy", "lactation", "elderly"]
@@ -29,9 +29,16 @@ class DrugValue(BaseModel):
 class DrugImage(BaseModel):
     asset_id: str
     image_url: str
+    thumb_url: str | None = None
+    detail_url: str | None = None
+    full_url: str | None = None
     page_url: str | None = None
     domain: str | None = None
     description: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        return _drop_empty_media_urls(handler(self))
 
 
 class DrugCautionSource(BaseModel):

@@ -186,10 +186,11 @@ export function RelationGraph({
   }, [graph]);
 
   useEffect(() => {
-    build();
     setSelected(null);
     setMenu(null);
+    const frame = requestAnimationFrame(() => build());
     return () => {
+      cancelAnimationFrame(frame);
       simRef.current?.stop();
     };
   }, [build]);
@@ -307,7 +308,9 @@ export function RelationGraph({
     }
   };
 
-  if (!layout) return null;
+  if (!layout) {
+    return <div className="h-[22rem] animate-pulse rounded-lg bg-muted sm:h-[28rem]" role="status" aria-label="Đang sắp xếp đồ thị" />;
+  }
 
   const showAllEdgeLabels = layout.links.length < EDGE_LABELS_ALL_BELOW;
   const present = NODE_TYPES.filter((type) => layout.nodes.some((n) => n.type === type));

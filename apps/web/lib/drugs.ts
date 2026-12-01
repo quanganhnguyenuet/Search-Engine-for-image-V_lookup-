@@ -26,6 +26,9 @@ export type DrugValue = {
 export type DrugImage = {
   asset_id: string;
   image_url: string;
+  thumb_url?: string | null;
+  detail_url?: string | null;
+  full_url?: string | null;
   page_url: string | null;
   domain: string | null;
   description: string | null;

@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
+from visualseek_api.application.s3_storage import get_s3_storage
 from visualseek_api.application.search import SearchService
 from visualseek_api.core.config import Settings, get_settings
 from visualseek_api.core.errors import ApplicationError
@@ -32,13 +33,17 @@ def loaded_service(request: Request) -> SearchService:
 
 
 @router.post("/search/text", response_model=TextSearchResponse, summary="Text to image search")
-async def search_text(body: TextSearchRequest, request: Request) -> TextSearchResponse:
+async def search_text(
+    body: TextSearchRequest,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> TextSearchResponse:
     service = loaded_service(request)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(
         service.executor, service.search, body.query.strip(), body.brand_id, body.branch_scores
     )
-    decorate(service, result["results"])
+    decorate(service, result["results"], settings)
     return TextSearchResponse(**result)
 
 
@@ -56,12 +61,25 @@ async def similarity(body: SimilarityRequest, request: Request) -> dict:
     return {"image": image}
 
 
-def decorate(service: SearchService, hits: list[dict]) -> dict[str, str]:
-    """Names, image URL, description and source page of each hit; returns the name table."""
+def asset_urls(
+    service: SearchService, s3, asset_id: str, has_local_root: bool
+) -> dict[str, str]:
+    if s3 is None:
+        return {"image_url": f"/api/v1/images/{asset_id}"}
+    known = asset_id in service.image_paths or asset_id in service.upload_paths
+    return s3.media_urls(asset_id, known_asset=known, has_local_fallback=has_local_root)
+
+
+def decorate(
+    service: SearchService, hits: list[dict], settings: Settings | None = None
+) -> dict[str, str]:
+    """Names, image URLs, description and source page of each hit; returns the name table."""
     names = {e["id"]: e["name"] for e in service.pipeline.graph["entities"]}
+    s3 = get_s3_storage(settings) if settings is not None else None
+    has_local = bool(s3 is not None and service.image_root.exists())
     for hit in hits:
         hit["entity_names"] = [names.get(e, e) for e in hit.get("entity_ids") or []]
-        hit["image_url"] = f"/api/v1/images/{hit['asset_id']}"
+        hit.update(asset_urls(service, s3, hit["asset_id"], has_local))
         hit.update(service.details.get(hit["asset_id"], {}))
     return names
 
@@ -77,11 +95,15 @@ def image_ready(request: Request) -> SearchService:
     return service
 
 
-def image_response(service: SearchService, result: dict, started: float, **source) -> dict:
-    names = decorate(service, result["results"])
+def image_response(
+    service: SearchService, result: dict, started: float, settings: Settings, **source
+) -> dict:
+    names = decorate(service, result["results"], settings)
+    s3 = get_s3_storage(settings)
+    has_local = bool(s3 is not None and service.image_root.exists())
     for product in result["products"]:
         product["name"] = names.get(product["entity_id"], product["entity_id"])
-        product["image_url"] = f"/api/v1/images/{product['asset_id']}"
+        product.update(asset_urls(service, s3, product["asset_id"], has_local))
     result["timings"]["total"] = round((time.perf_counter() - started) * 1000, 2)
     return {**result, **source}
 
@@ -98,7 +120,7 @@ async def search_image(
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(service.executor, service.search_image, image)
     result["timings"]["decode"] = round(decode_ms, 2)
-    return image_response(service, result, started, source="upload")
+    return image_response(service, result, started, settings, source="upload")
 
 
 async def read_upload(file: UploadFile, settings: Settings) -> tuple:
@@ -142,7 +164,7 @@ async def search_composed(
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(service.executor, service.search_composed, image, words)
     result["timings"]["decode"] = round(decode_ms, 2)
-    return image_response(service, result, started)
+    return image_response(service, result, started, settings)
 
 
 @router.get(
@@ -150,14 +172,20 @@ async def search_composed(
     response_model=ImageSearchResponse,
     summary="Images that look like an image of the collection",
 )
-async def search_similar(asset_id: str, request: Request) -> dict:
+async def search_similar(
+    asset_id: str,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict:
     started = time.perf_counter()
     service = image_ready(request)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(service.executor, service.search_similar, asset_id)
     if result is None:
         raise ApplicationError("Unknown image.", code="not_found", status_code=404)
-    return image_response(service, result, started, source="similar", source_asset_id=asset_id)
+    return image_response(
+        service, result, started, settings, source="similar", source_asset_id=asset_id
+    )
 
 
 @router.get("/search/info", summary="Loaded index, graph and settings")

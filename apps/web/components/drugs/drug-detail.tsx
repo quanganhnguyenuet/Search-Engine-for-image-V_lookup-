@@ -7,8 +7,8 @@ import { RelationGraph } from "@/components/graph/relation-graph";
 import { Description, FullImage } from "@/components/search/image-detail";
 import { Button } from "@/components/ui/button";
 import { type DrugCard, type DrugValue, type Section, SECTION_LABEL } from "@/lib/drugs";
-import { useSubgraph } from "@/lib/graph";
-import { API_URL, thumbnailOf } from "@/lib/search";
+import { useLazyVisible, useSubgraph } from "@/lib/graph";
+import { hitDetailUrl, hitFullUrl, hitThumbUrl } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -86,7 +86,15 @@ function Body({
   return (
     <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:overflow-hidden">
       <div className="flex flex-col gap-3 bg-white p-4 lg:overflow-y-auto">
-        {image && <FullImage key={image.asset_id} url={`${API_URL}${image.image_url}`} alt={`Ảnh của ${drug.name}`} />}
+        {image && (
+          <FullImage
+            key={image.asset_id}
+            url={hitFullUrl(image)}
+            thumbUrl={hitThumbUrl(image)}
+            detailUrl={hitDetailUrl(image)}
+            alt={`Ảnh của ${drug.name}`}
+          />
+        )}
         {drug.images.length > 1 && (
           <ul className="flex justify-center gap-2" aria-label="Các ảnh của sản phẩm">
             {drug.images.map((item, index) => (
@@ -101,8 +109,8 @@ function Body({
                     index === shown && "border-brand",
                   )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- served by the API */}
-                  <img src={thumbnailOf(`${API_URL}${item.image_url}`)} alt="" className="h-full w-full object-contain" />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- served by S3 or the API */}
+                  <img src={hitThumbUrl(item)} alt="" decoding="async" className="h-full w-full object-contain" />
                 </button>
               </li>
             ))}
@@ -178,6 +186,15 @@ function Body({
                   </a>
                 </>
               )}
+              {" · "}
+              <a
+                href={hitFullUrl(image)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded text-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                Xem ảnh gốc
+              </a>
             </p>
             <p className="max-w-[70ch] text-xs text-muted-foreground">
               Đây là chữ thu thập từ trang bán hàng. Trang có thể ghi nhầm hoặc nói về sản phẩm khác.
@@ -245,18 +262,21 @@ function Values({ title, values }: { title: string; values: DrugValue[] }) {
 
 /** The product's own relations. No sibling products: the graph does not keep the sections apart. */
 function ProductGraph({ drug }: { drug: DrugCard }) {
-  const state = useSubgraph({ ids: [drug.entity_id] });
+  const { ref, ready } = useLazyVisible<HTMLDivElement>(true, 120);
+  const state = useSubgraph(ready ? { ids: [drug.entity_id] } : null);
   const first = drug.images[0];
-  const thumbs = first ? { [drug.entity_id]: thumbnailOf(`${API_URL}${first.image_url}`) } : {};
-  if (state.status === "error") {
-    return (
-      <p role="alert" className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm">
-        {state.message}
-      </p>
-    );
-  }
-  if (state.status !== "done") {
-    return <div className="h-[22rem] animate-pulse rounded-lg bg-muted" role="status" aria-label="Đang tải đồ thị" />;
-  }
-  return <RelationGraph graph={state.data} thumbs={thumbs} layout="stacked" />;
+  const thumbs = first ? { [drug.entity_id]: hitThumbUrl(first) } : {};
+  return (
+    <div ref={ref}>
+      {state.status === "error" ? (
+        <p role="alert" className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm">
+          {state.message}
+        </p>
+      ) : state.status !== "done" ? (
+        <div className="h-[22rem] animate-pulse rounded-lg bg-muted" role="status" aria-label="Đang tải đồ thị" />
+      ) : (
+        <RelationGraph graph={state.data} thumbs={thumbs} layout="stacked" />
+      )}
+    </div>
+  );
 }

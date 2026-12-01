@@ -6,13 +6,16 @@ import { RelationGraph } from "@/components/graph/relation-graph";
 import { Button } from "@/components/ui/button";
 import { PlanChips } from "@/components/search/plan-chips";
 import { CHANNELS, formatScore, STATUS } from "@/components/search/search-trace";
-import { useSubgraph } from "@/lib/graph";
+import { useLazyVisible, useSubgraph } from "@/lib/graph";
 import {
   type AnySearchResponse,
-  API_URL,
   type ComposedHit,
   type ComposedSearchResponse,
+  detailOf,
   fetchImageSimilarity,
+  hitDetailUrl,
+  hitFullUrl,
+  hitThumbUrl,
   type ImageSearchResponse,
   isComposedResponse,
   isImageResponse,
@@ -50,41 +53,72 @@ function useImageCosines(data: Props["data"], open: boolean): ImageCosines | nul
   useEffect(() => {
     if (!open || !query || !wanted || done) return;
     const controller = new AbortController();
-    fetchImageSimilarity(query, wanted.split(" "), controller.signal)
-      .then((values) => setLoaded({ query, values }))
-      .catch(() => {
-        if (!controller.signal.aborted) setLoaded({ query, values: null });
-      });
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      fetchImageSimilarity(query, wanted.split(" "), controller.signal)
+        .then((values) => setLoaded({ query, values }))
+        .catch(() => {
+          if (!controller.signal.aborted) setLoaded({ query, values: null });
+        });
+    }, 120);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [open, query, wanted, done]);
 
   return done ? loaded : null;
 }
 
-/** The original image. The grid's thumbnail (already cached) stands in until it has loaded. */
-export function FullImage({ url, alt }: { url: string; alt: string }) {
+/** 3-tier detail image: cached 480px thumbnail -> crisp 1200px WebP -> raw original fallback. */
+export function FullImage({
+  url,
+  thumbUrl,
+  detailUrl,
+  alt,
+}: {
+  url: string;
+  thumbUrl?: string;
+  detailUrl?: string;
+  alt: string;
+}) {
   const image = useRef<HTMLImageElement>(null);
+  const target = detailUrl ?? detailOf(url);
+  const [src, setSrc] = useState(target);
   const [settled, setSettled] = useState(false);
 
-  // A cached original can finish before React attaches onLoad.
   useEffect(() => {
-    if (image.current?.complete) setSettled(true);
-  }, []);
+    setSrc(target);
+    setSettled(false);
+  }, [target]);
 
+  // A cached image can finish before React attaches onLoad.
+  useEffect(() => {
+    if (image.current?.complete && image.current.naturalWidth > 0) setSettled(true);
+  }, [src]);
+
+  const preview = thumbUrl ?? thumbnailOf(url);
   const frame = "col-start-1 row-start-1 max-h-[70dvh] w-full object-contain";
   return (
     <span className="grid w-full">
       {!settled && (
-        // eslint-disable-next-line @next/next/no-img-element -- served by the API, sizes vary
-        <img src={thumbnailOf(url)} alt="" aria-hidden="true" className={frame} />
+        // eslint-disable-next-line @next/next/no-img-element -- cached 480px thumbnail
+        <img src={preview} alt="" aria-hidden="true" decoding="async" className={frame} />
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, sizes vary */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- 1200px WebP or fallback original */}
       <img
         ref={image}
-        src={url}
+        src={src}
         alt={alt}
+        decoding="async"
+        fetchPriority="high"
         onLoad={() => setSettled(true)}
-        onError={() => setSettled(true)}
+        onError={() => {
+          if (src !== url) {
+            setSrc(url);
+          } else {
+            setSettled(true);
+          }
+        }}
         className={settled ? frame : `${frame} opacity-0`}
       />
     </span>
@@ -161,7 +195,13 @@ export function ImageDetail({ data, queryImage, index, onIndex, onClose, onSimil
           </header>
           <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:overflow-hidden">
             <div className="flex items-start justify-center bg-white p-4 lg:overflow-y-auto">
-              <FullImage key={hit.asset_id} url={`${API_URL}${hit.image_url}`} alt={hit.entity_names.join(", ")} />
+              <FullImage
+                key={hit.asset_id}
+                url={hitFullUrl(hit)}
+                thumbUrl={hitThumbUrl(hit)}
+                detailUrl={hitDetailUrl(hit)}
+                alt={hit.entity_names.join(", ")}
+              />
             </div>
             <div className="space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
               {isImageResponse(data) ? (
@@ -330,6 +370,15 @@ function DetailBody({ hit, rank, children }: { hit: SearchHit; rank: number; chi
               </a>
             </>
           )}
+          {" · "}
+          <a
+            href={hitFullUrl(hit)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded text-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            Xem ảnh gốc
+          </a>
         </p>
       </div>
 
@@ -498,29 +547,30 @@ export function Description({ text, fallbackTitle }: { text?: string | null; fal
 }
 
 function FocusGraph({ hit }: { hit: SearchHit }) {
-  const state = useSubgraph({ ids: hit.entity_ids, siblings: 4 });
-  const thumb = thumbnailOf(`${API_URL}${hit.image_url}`);
+  const { ref, ready } = useLazyVisible<HTMLDivElement>(hit.entity_ids.length > 0, 120);
+  const state = useSubgraph(ready && hit.entity_ids.length > 0 ? { ids: hit.entity_ids, siblings: 4 } : null);
+  const thumb = hitThumbUrl(hit);
   const thumbs = Object.fromEntries(hit.entity_ids.map((id) => [id, thumb]));
   if (hit.entity_ids.length === 0) {
     return <p className="text-sm text-muted-foreground">Ảnh này chưa gắn với sản phẩm nào.</p>;
   }
-  if (state.status === "error") {
-    return (
-      <p role="alert" className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm">
-        {state.message}
-      </p>
-    );
-  }
-  if (state.status !== "done") {
-    return <div className="h-[22rem] animate-pulse rounded-lg bg-muted" role="status" aria-label="Đang tải đồ thị" />;
-  }
   return (
-    <>
-      <p className="max-w-[70ch] text-xs text-muted-foreground">
-        Sản phẩm trong ảnh (nút có hình) cùng hãng, loại hàng, công dụng, xuất xứ của nó. Nút nét đứt là vài sản
-        phẩm khác có chung thông tin.
-      </p>
-      <RelationGraph graph={state.data} thumbs={thumbs} layout="stacked" />
-    </>
+    <div ref={ref} className="space-y-3">
+      {state.status === "error" ? (
+        <p role="alert" className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm">
+          {state.message}
+        </p>
+      ) : state.status !== "done" ? (
+        <div className="h-[22rem] animate-pulse rounded-lg bg-muted" role="status" aria-label="Đang tải đồ thị" />
+      ) : (
+        <>
+          <p className="max-w-[70ch] text-xs text-muted-foreground">
+            Sản phẩm trong ảnh (nút có hình) cùng hãng, loại hàng, công dụng, xuất xứ của nó. Nút nét đứt là vài sản
+            phẩm khác có chung thông tin.
+          </p>
+          <RelationGraph graph={state.data} thumbs={thumbs} layout="stacked" />
+        </>
+      )}
+    </div>
   );
 }

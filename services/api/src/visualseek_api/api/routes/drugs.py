@@ -3,8 +3,10 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
-from visualseek_api.api.routes.search import image_ready, loaded_service, read_upload
+from visualseek_api.api.routes.search import asset_urls, image_ready, loaded_service, read_upload
+from visualseek_api.application.s3_storage import get_s3_storage
 from visualseek_api.application.search import SearchService
 from visualseek_api.core.config import Settings, get_settings
 from visualseek_api.core.errors import ApplicationError
@@ -30,22 +32,31 @@ def drug_service(request: Request) -> SearchService:
     return service
 
 
-def with_images(service: SearchService, cards: list[dict]) -> list[dict]:
-    return [{**card, "images": [image_of(service, a) for a in card["asset_ids"]]} for card in cards]
+def with_images(service: SearchService, cards: list[dict], settings: Settings) -> list[dict]:
+    s3 = get_s3_storage(settings)
+    has_local = bool(s3 is not None and service.image_root.exists())
+    return [
+        {**card, "images": [image_of(service, s3, has_local, a) for a in card["asset_ids"]]}
+        for card in cards
+    ]
 
 
-def image_of(service: SearchService, asset_id: str) -> dict:
+def image_of(service: SearchService, s3, has_local: bool, asset_id: str) -> dict:
     payload = service.pipeline.payloads.get(asset_id) or {}
     return {
         "asset_id": asset_id,
-        "image_url": f"/api/v1/images/{asset_id}",
+        **asset_urls(service, s3, asset_id, has_local),
         "domain": payload.get("domain"),
         **service.details.get(asset_id, {}),
     }
 
 
 @router.post("/drugs/search", response_model=DrugSearchResponse, summary="Search one drug section")
-async def search_drugs(body: DrugSearchRequest, request: Request) -> dict:
+async def search_drugs(
+    body: DrugSearchRequest,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict:
     service = drug_service(request)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(
@@ -60,7 +71,7 @@ async def search_drugs(body: DrugSearchRequest, request: Request) -> dict:
     return {
         "query": result["query"],
         "section": body.section,
-        "drugs": with_images(service, result["cards"]),
+        "drugs": with_images(service, result["cards"], settings),
         "relation": trace["relation"],
         "matched": [value["label"] for value in trace["values"]],
         "audience": result["audience"],
@@ -97,11 +108,11 @@ async def search_drug_image(
     )
     result["timings"]["decode"] = round(decode_ms, 2)
     result["timings"]["total"] = round((time.perf_counter() - started) * 1000, 2)
-    return {**result, "section": section, "drugs": with_images(service, result["cards"])}
+    return {**result, "section": section, "drugs": with_images(service, result["cards"], settings)}
 
 
 @router.get("/drugs/facets", response_model=DrugFacetsResponse, summary="Drug filters")
 async def facets(request: Request) -> dict:
     service = drug_service(request)
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(service.executor, service.drug_facets)
+    # Pure in-memory Python read: do not queue behind the single GPU search thread.
+    return await run_in_threadpool(service.drug_facets)

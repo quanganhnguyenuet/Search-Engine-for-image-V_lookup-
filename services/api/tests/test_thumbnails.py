@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from visualseek_api.application.thumbnails import SMALL_BYTES, THUMB_EDGE, thumbnail
+from visualseek_api.application.thumbnails import DETAIL_EDGE, SMALL_BYTES, THUMB_EDGE, thumbnail
 from visualseek_api.core.config import get_settings
 from visualseek_api.main import app
 
@@ -59,11 +59,15 @@ def test_small_or_unreadable_files_are_served_as_they_are(tmp_path) -> None:
 
 
 def test_image_route_serves_the_thumbnail_only_when_asked(tmp_path, monkeypatch) -> None:
-    source = noisy(tmp_path / "photo.png", (1000, 1000))
+    source = noisy(tmp_path / "photo.png", (1800, 1800))
     monkeypatch.setenv("THUMBS_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("S3_BUCKET", "")
     get_settings.cache_clear()
 
     class Search:
+        image_paths = {ASSET: "photo.png"}
+        upload_paths: dict = {}
+
         def image_file(self, asset_id: str):
             return source if asset_id == ASSET else None
 
@@ -72,6 +76,7 @@ def test_image_route_serves_the_thumbnail_only_when_asked(tmp_path, monkeypatch)
             app.state.search = Search()
             full = client.get(f"/api/v1/images/{ASSET}")
             small = client.get(f"/api/v1/images/{ASSET}?w={THUMB_EDGE}")
+            detail = client.get(f"/api/v1/images/{ASSET}?w={DETAIL_EDGE}")
             other = client.get(f"/api/v1/images/{ASSET}?w=481")
             unknown = client.get(f"/api/v1/images/{'0' * 64}?w={THUMB_EDGE}")
     finally:
@@ -80,5 +85,6 @@ def test_image_route_serves_the_thumbnail_only_when_asked(tmp_path, monkeypatch)
 
     assert full.content == source.read_bytes()
     assert small.headers["content-type"] == "image/webp"
-    assert len(small.content) < len(full.content) / 2
+    assert detail.headers["content-type"] == "image/webp"
+    assert len(small.content) < len(detail.content) < len(full.content) / 2
     assert (other.status_code, unknown.status_code) == (400, 404)

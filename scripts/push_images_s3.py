@@ -21,11 +21,12 @@ sys.path.insert(0, str(ROOT / "services" / "api" / "src"))
 
 from visualseek_api.application.s3_storage import (  # noqa: E402
     S3ImageStorage,
+    detail_key,
     guess_content_type,
     original_key,
     thumb_key,
 )
-from visualseek_api.application.thumbnails import thumbnail  # noqa: E402
+from visualseek_api.application.thumbnails import DETAIL_EDGE, THUMB_EDGE, thumbnail  # noqa: E402
 
 
 def load_env(path: Path) -> None:
@@ -78,7 +79,7 @@ def main() -> None:
     parser.add_argument("--access-key", default=os.environ.get("S3_ACCESS_KEY", ""))
     parser.add_argument("--secret-key", default=os.environ.get("S3_SECRET_KEY", ""))
     parser.add_argument("--public-url", default=os.environ.get("S3_PUBLIC_URL", ""))
-    parser.add_argument("--only", choices=["all", "thumbs", "originals"], default="all")
+    parser.add_argument("--only", choices=["all", "thumbs", "details", "originals"], default="all")
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--limit", type=int, default=0, help="Upload at most N assets (for quick testing)")
     args = parser.parse_args()
@@ -141,10 +142,15 @@ def main() -> None:
         def upload_one(item: tuple[str, Path]) -> str:
             asset_id, src = item
             if kind == "thumb":
-                tfile = thumbnail(src, asset_id, thumbs_dir)
+                tfile = thumbnail(src, asset_id, thumbs_dir, edge=THUMB_EDGE)
                 raw = tfile.read_bytes()
                 ctype = "image/webp" if tfile != src else guess_content_type(src, raw)
                 key = thumb_key(asset_id)
+            elif kind == "detail":
+                tfile = thumbnail(src, asset_id, thumbs_dir, edge=DETAIL_EDGE)
+                raw = tfile.read_bytes()
+                ctype = "image/webp" if tfile != src else guess_content_type(src, raw)
+                key = detail_key(asset_id)
             else:
                 raw = src.read_bytes()
                 ctype = guess_content_type(src, raw)
@@ -190,6 +196,8 @@ def main() -> None:
 
     if args.only in ("all", "thumbs"):
         run_phase("thumb")
+    if args.only in ("all", "details"):
+        run_phase("detail")
     if args.only in ("all", "originals"):
         run_phase("orig")
 

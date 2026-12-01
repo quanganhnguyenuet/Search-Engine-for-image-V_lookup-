@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 
 class TextSearchRequest(BaseModel):
@@ -146,6 +146,13 @@ class Similarity(BaseModel):
     image: float | None  # SigLIP2: query text vs the image itself
 
 
+def _drop_empty_media_urls(data: dict[str, Any]) -> dict[str, Any]:
+    for key in ("thumb_url", "detail_url", "full_url"):
+        if data.get(key) is None:
+            data.pop(key, None)
+    return data
+
+
 class SearchHit(BaseModel):
     asset_id: str
     score: float
@@ -162,6 +169,13 @@ class SearchHit(BaseModel):
     market_tiers: list[str] = []
     entity_names: list[str] = []
     image_url: str
+    thumb_url: str | None = None
+    detail_url: str | None = None
+    full_url: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        return _drop_empty_media_urls(handler(self))
 
 
 class ProductMatch(BaseModel):
@@ -174,6 +188,13 @@ class ProductMatch(BaseModel):
     images: int
     asset_id: str
     image_url: str
+    thumb_url: str | None = None
+    detail_url: str | None = None
+    full_url: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        return _drop_empty_media_urls(handler(self))
 
 
 class ImageSearchResponse(BaseModel):

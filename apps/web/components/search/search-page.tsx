@@ -26,6 +26,7 @@ import { SearchTracePanel } from "@/components/search/search-trace";
 import {
   API_URL,
   type ComposedSearchResponse,
+  hitThumbUrl,
   type ImageSearchResponse,
   isSupplement,
   type ProductMatch,
@@ -604,11 +605,12 @@ function ResultGrid({
             <span className="relative block aspect-square bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, sizes vary */}
               <img
-                src={thumbnailOf(`${API_URL}${hit.image_url}`)}
+                src={hitThumbUrl(hit)}
                 alt=""
                 width={320}
                 height={320}
-                loading={index < 5 ? "eager" : "lazy"}
+                decoding="async"
+                fetchPriority={index < 5 ? "high" : "auto"}
                 className="h-full w-full object-contain p-2 transition-transform duration-200 group-hover:scale-[1.03]"
               />
               <span className="absolute left-2 top-2 rounded bg-slate-900/75 px-2 text-xs font-medium text-white">
@@ -808,10 +810,11 @@ function ProductList({
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- served by the API */}
               <img
-                src={thumbnailOf(`${API_URL}${product.image_url}`)}
+                src={hitThumbUrl(product)}
                 alt=""
                 width={40}
                 height={40}
+                decoding="async"
                 className="h-10 w-10 shrink-0 rounded bg-white object-contain"
               />
               <span className="min-w-0">

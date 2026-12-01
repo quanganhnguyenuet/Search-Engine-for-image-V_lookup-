@@ -11,22 +11,37 @@ from __future__ import annotations
 import hashlib
 import hmac
 import mimetypes
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote, urlencode, urlparse
 
 import httpx
 import structlog
 
-from visualseek_api.application.thumbnails import THUMB_EDGE, thumbnail
+from visualseek_api.application.thumbnails import DETAIL_EDGE, THUMB_EDGE, thumbnail
 from visualseek_api.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 
 IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
-PRESIGN_EXPIRES_SECONDS = 3600
+# Floor signing timestamps to 30-minute buckets with a 2-hour expiry: every request within a
+# 30-minute window gets the exact same URL (at least 90 minutes left), so browser cache hits.
+PRESIGN_BUCKET_SECONDS = 1800
+PRESIGN_EXPIRES_SECONDS = 7200
+SYNC_CHECK_INTERVAL = 2.0
+
+ImageVariant = Literal["orig", "thumb", "detail"]
+
+
+def _bucketed_now() -> datetime:
+    ts = int(datetime.now(UTC).timestamp())
+    floored = (ts // PRESIGN_BUCKET_SECONDS) * PRESIGN_BUCKET_SECONDS
+    return datetime.fromtimestamp(floored, tz=UTC)
 
 
 def _sha256_hex(data: bytes) -> str:
@@ -50,6 +65,18 @@ def original_key(asset_id: str) -> str:
 
 def thumb_key(asset_id: str) -> str:
     return f"thumbs/{THUMB_EDGE}/{asset_id[:2]}/{asset_id}.webp"
+
+
+def detail_key(asset_id: str) -> str:
+    return f"thumbs/{DETAIL_EDGE}/{asset_id[:2]}/{asset_id}.webp"
+
+
+def key_for_variant(asset_id: str, variant: ImageVariant) -> str:
+    if variant == "thumb":
+        return thumb_key(asset_id)
+    if variant == "detail":
+        return detail_key(asset_id)
+    return original_key(asset_id)
 
 
 def guess_content_type(path: Path, data: bytes | None = None) -> str:
@@ -83,43 +110,80 @@ class S3ImageStorage:
         repr=False,
     )
     _synced_mtime: float = field(default=-1.0, init=False, repr=False)
+    _synced_checked_at: float = field(default=0.0, init=False, repr=False)
     _synced_tags: set[str] = field(default_factory=set, init=False, repr=False)
+    _sync_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _inflight_details: set[str] = field(default_factory=set, init=False, repr=False)
 
-    def has_synced(self, asset_id: str, *, thumb: bool, has_local_fallback: bool) -> bool:
-        """When a local fallback exists on this machine, redirect to S3 only for objects already
-        recorded in ``s3_synced_<bucket>.txt`` so partial/in-progress uploads never show broken
-        images. When running headless without local files, always redirect to S3."""
-        if not has_local_fallback or self.admin_data_dir is None:
+    def _refresh_synced(self) -> bool:
+        """Refresh the in-memory checkpoint set at most once every SYNC_CHECK_INTERVAL seconds.
+        Returns True when a checkpoint file exists on disk."""
+        if self.admin_data_dir is None:
+            return False
+        now = time.monotonic()
+        if self._synced_mtime >= 0 and (now - self._synced_checked_at) < SYNC_CHECK_INTERVAL:
             return True
         ckpt = self.admin_data_dir / f"s3_synced_{self.bucket}.txt"
+        self._synced_checked_at = now
         if not ckpt.exists():
             return False
         try:
             mtime = ckpt.stat().st_mtime
             if mtime != self._synced_mtime:
-                self._synced_tags = {
-                    line.strip()
-                    for line in ckpt.read_text(encoding="utf-8").splitlines()
-                    if line.strip()
-                }
-                self._synced_mtime = mtime
+                with self._sync_lock:
+                    self._synced_tags = {
+                        line.strip()
+                        for line in ckpt.read_text(encoding="utf-8").splitlines()
+                        if line.strip()
+                    }
+                    self._synced_mtime = mtime
         except OSError:
             return False
-        prefix = "thumb" if thumb else "orig"
-        return f"{prefix}:{asset_id}" in self._synced_tags
+        return True
 
-    def _record_synced(self, asset_id: str) -> None:
+    def has_synced(
+        self,
+        asset_id: str,
+        *,
+        thumb: bool = False,
+        variant: ImageVariant | None = None,
+        has_local_fallback: bool = True,
+    ) -> bool:
+        """When a local fallback exists on this machine, redirect to S3 only for objects already
+        recorded in ``s3_synced_<bucket>.txt`` so partial/in-progress uploads never show broken
+        images. ``detail`` (1200px) is generated lazily unless pre-pushed, so it always checks
+        the checkpoint; ``orig`` and ``thumb`` are pre-populated on S3 when running headless."""
+        kind: ImageVariant = variant or ("thumb" if thumb else "orig")
+        has_ckpt = self._refresh_synced()
+        if kind == "detail":
+            return has_ckpt and f"detail:{asset_id}" in self._synced_tags
+        if has_ckpt and f"{kind}:{asset_id}" in self._synced_tags:
+            return True
+        if not has_local_fallback or self.admin_data_dir is None:
+            return True
+        return False
+
+    def _record_synced(
+        self, asset_id: str, variants: tuple[ImageVariant, ...] = ("thumb", "orig")
+    ) -> None:
         if self.admin_data_dir is None:
             return
         ckpt = self.admin_data_dir / f"s3_synced_{self.bucket}.txt"
-        try:
-            ckpt.parent.mkdir(parents=True, exist_ok=True)
-            with ckpt.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(f"thumb:{asset_id}\norig:{asset_id}\n")
-            self._synced_tags.add(f"thumb:{asset_id}")
-            self._synced_tags.add(f"orig:{asset_id}")
-        except OSError:
-            pass
+        tags = [f"{kind}:{asset_id}" for kind in variants]
+        with self._sync_lock:
+            missing = [tag for tag in tags if tag not in self._synced_tags]
+            if not missing and self._synced_mtime >= 0:
+                return
+            try:
+                ckpt.parent.mkdir(parents=True, exist_ok=True)
+                with ckpt.open("a", encoding="utf-8", newline="\n") as handle:
+                    for tag in missing or tags:
+                        handle.write(f"{tag}\n")
+                self._synced_tags.update(tags)
+                self._synced_mtime = ckpt.stat().st_mtime
+                self._synced_checked_at = time.monotonic()
+            except OSError:
+                pass
 
     @property
     def _base(self) -> str:
@@ -140,9 +204,17 @@ class S3ImageStorage:
         parsed = urlparse(self._base)
         return f"{parsed.scheme}://{parsed.netloc}{self._object_path(key)}"
 
-    def url_for(self, asset_id: str, *, thumb: bool = False, now: datetime | None = None) -> str:
-        """Public CDN/bucket URL when ``public_url`` is configured, else a 1-hour SigV4 presigned URL."""
-        key = thumb_key(asset_id) if thumb else original_key(asset_id)
+    def url_for(
+        self,
+        asset_id: str,
+        *,
+        thumb: bool = False,
+        variant: ImageVariant | None = None,
+        now: datetime | None = None,
+    ) -> str:
+        """Public CDN URL when ``public_url`` is set, else a bucketed SigV4 presigned URL."""
+        kind: ImageVariant = variant or ("thumb" if thumb else "orig")
+        key = key_for_variant(asset_id, kind)
         if self.public_url:
             clean_key = quote(key.lstrip("/"), safe="/-_.~")
             return f"{self.public_url.rstrip('/')}/{clean_key}"
@@ -151,7 +223,7 @@ class S3ImageStorage:
     def presign_get(
         self, key: str, expires: int = PRESIGN_EXPIRES_SECONDS, now: datetime | None = None
     ) -> str:
-        dt = (now or datetime.now(UTC)).astimezone(UTC)
+        dt = now.astimezone(UTC) if now is not None else _bucketed_now()
         amz_date = dt.strftime("%Y%m%dT%H%M%SZ")
         date_stamp = dt.strftime("%Y%m%d")
         credential_scope = f"{date_stamp}/{self.region}/s3/aws4_request"
@@ -276,26 +348,86 @@ class S3ImageStorage:
         if resp.status_code not in (200, 202, 204, 404):
             raise RuntimeError(f"S3 DELETE {key} failed ({resp.status_code}): {resp.text[:200]}")
 
+    def get_bytes(self, key: str) -> tuple[bytes, str] | None:
+        empty_hash = _sha256_hex(b"")
+        headers = self._signed_headers("GET", key, empty_hash)
+        resp = self.client.get(self._object_url(key), headers=headers)
+        if resp.status_code == 200:
+            ctype = resp.headers.get("content-type") or guess_content_type(Path(key), resp.content)
+            return resp.content, ctype
+        if resp.status_code == 404:
+            return None
+        raise RuntimeError(f"S3 GET {key} failed ({resp.status_code})")
+
+    def upload_detail(
+        self, asset_id: str, data: bytes, content_type: str = "image/webp"
+    ) -> None:
+        """Upload a 1200px detail copy to S3 and record ``detail:<asset_id>`` in the checkpoint."""
+        self.put_bytes(
+            detail_key(asset_id),
+            data,
+            content_type=content_type,
+            public_read=bool(self.public_url),
+        )
+        self._record_synced(asset_id, variants=("detail",))
+
+    def upload_detail_async(
+        self, asset_id: str, data: bytes, content_type: str = "image/webp"
+    ) -> None:
+        """Upload a generated 1200px copy in the background once per asset."""
+        with self._sync_lock:
+            if f"detail:{asset_id}" in self._synced_tags or asset_id in self._inflight_details:
+                return
+            self._inflight_details.add(asset_id)
+
+        def _worker() -> None:
+            try:
+                self.upload_detail(asset_id, data, content_type=content_type)
+            except Exception as error:
+                logger.warning("s3_detail_upload_failed", asset_id=asset_id, error=str(error)[:200])
+            finally:
+                with self._sync_lock:
+                    self._inflight_details.discard(asset_id)
+
+        threading.Thread(target=_worker, name=f"s3-detail-{asset_id[:8]}", daemon=True).start()
+
+    def media_urls(
+        self, asset_id: str, *, known_asset: bool, has_local_fallback: bool
+    ) -> dict[str, str]:
+        """Direct S3 URLs for synced variants, falling back to API routes when needed."""
+        base = f"/api/v1/images/{asset_id}"
+        out: dict[str, str] = {"image_url": base}
+        if not known_asset:
+            return out
+        now = _bucketed_now()
+        if self.has_synced(asset_id, variant="thumb", has_local_fallback=has_local_fallback):
+            out["thumb_url"] = self.url_for(asset_id, variant="thumb", now=now)
+        if self.has_synced(asset_id, variant="detail", has_local_fallback=has_local_fallback):
+            out["detail_url"] = self.url_for(asset_id, variant="detail", now=now)
+        else:
+            out["detail_url"] = f"{base}?w={DETAIL_EDGE}"
+        if self.has_synced(asset_id, variant="orig", has_local_fallback=has_local_fallback):
+            out["full_url"] = self.url_for(asset_id, variant="orig", now=now)
+        return out
+
     def upload_asset(self, asset_id: str, source: Path, thumbs_dir: Path) -> None:
-        """Upload both the original image and its 480px WebP thumbnail to S3."""
+        """Upload the original image plus its 480px and 1200px WebP copies to S3."""
         raw = source.read_bytes()
         ctype = guess_content_type(source, raw)
         public_acl = bool(self.public_url)
         self.put_bytes(original_key(asset_id), raw, content_type=ctype, public_read=public_acl)
-        thumb_file = thumbnail(source, asset_id, thumbs_dir)
-        if thumb_file == source:
-            self.put_bytes(thumb_key(asset_id), raw, content_type=ctype, public_read=public_acl)
-        else:
-            self.put_bytes(
-                thumb_key(asset_id),
-                thumb_file.read_bytes(),
-                content_type="image/webp",
-                public_read=public_acl,
-            )
-        self._record_synced(asset_id)
+        for edge, key in ((THUMB_EDGE, thumb_key(asset_id)), (DETAIL_EDGE, detail_key(asset_id))):
+            resized = thumbnail(source, asset_id, thumbs_dir, edge=edge)
+            if resized == source:
+                self.put_bytes(key, raw, content_type=ctype, public_read=public_acl)
+            else:
+                self.put_bytes(
+                    key, resized.read_bytes(), content_type="image/webp", public_read=public_acl
+                )
+        self._record_synced(asset_id, variants=("thumb", "detail", "orig"))
 
     def delete_asset(self, asset_id: str) -> None:
-        for key in (original_key(asset_id), thumb_key(asset_id)):
+        for key in (original_key(asset_id), thumb_key(asset_id), detail_key(asset_id)):
             try:
                 self.delete_key(key)
             except Exception as error:
