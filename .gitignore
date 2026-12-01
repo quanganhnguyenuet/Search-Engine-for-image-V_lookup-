@@ -37,3 +37,10 @@ client_secret*.json
 
 # Local Next.js environment files
 .env*.local
+
+# Stray logs and local tool settings
+*.log
+.impeccable/
+
+# Labelling CSVs with source URLs; never commit (the repository is public)
+candidate_images_*.csv
