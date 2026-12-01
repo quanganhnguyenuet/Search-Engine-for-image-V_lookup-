@@ -7,6 +7,10 @@ phrase about it; every mode answers the same information need, so the numbers co
   image     POST /search/image      the picture only
   composed  POST /search/composed   both
 
+The text numbers here are NOT the quality of the text search on its domain: a label phrase and one
+wanted product never ask for a relation. For origin, brand and other graph relations use
+scripts/bench_graph.py (eval/graph-v1).
+
 Relevant: the other pictures of the same product. The query picture and its near duplicates
 (image cosine >= 0.95, the same picture re-hosted) are blocked for all three modes. Text is
 built from labels, never the product name:

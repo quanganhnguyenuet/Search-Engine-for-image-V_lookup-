@@ -1,0 +1,42 @@
+{
+ "ORIGIN": {
+  "edges": 695,
+  "products": 695,
+  "values": 157,
+  "values_with_one_product": 90,
+  "reviewed_share": 0.0,
+  "value_written_in_product_text_share": 0.742
+ },
+ "MADE_BY": {
+  "edges": 723,
+  "products": 723,
+  "values": 414,
+  "values_with_one_product": 271,
+  "reviewed_share": 0.992,
+  "value_written_in_product_text_share": 1.0
+ },
+ "TREATS": {
+  "edges": 2451,
+  "products": 1202,
+  "values": 1405,
+  "values_with_one_product": 1063,
+  "reviewed_share": 0.0,
+  "value_written_in_product_text_share": 0.567
+ },
+ "HAS_INGREDIENT": {
+  "edges": 761,
+  "products": 524,
+  "values": 546,
+  "values_with_one_product": 424,
+  "reviewed_share": 0.001,
+  "value_written_in_product_text_share": 0.828
+ },
+ "FITS": {
+  "edges": 286,
+  "products": 151,
+  "values": 250,
+  "values_with_one_product": 230,
+  "reviewed_share": 0.0,
+  "value_written_in_product_text_share": 0.776
+ }
+}

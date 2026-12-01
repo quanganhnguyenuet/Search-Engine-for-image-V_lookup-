@@ -1,0 +1,77 @@
+{
+ "graded_at": "2026-12-01 02:41",
+ "models": {
+  "codex": "cx/gpt-6.2-sol",
+  "gemini": "ag/gemini-3.8-flash-medium"
+ },
+ "sampled": 60,
+ "note": "model verdicts, not a human review; the edges were labelled by a Gemini model",
+ "codex": {
+  "right": 41,
+  "wrong": 4,
+  "unsure": 15,
+  "right_of_all": 0.683,
+  "right_of_all_ci95": [
+   0.558,
+   0.787
+  ],
+  "right_of_decided": 0.911,
+  "right_of_decided_ci95": [
+   0.793,
+   0.965
+  ]
+ },
+ "gemini": {
+  "right": 44,
+  "wrong": 6,
+  "unsure": 10,
+  "right_of_all": 0.733,
+  "right_of_all_ci95": [
+   0.61,
+   0.829
+  ],
+  "right_of_decided": 0.88,
+  "right_of_decided_ci95": [
+   0.762,
+   0.944
+  ]
+ },
+ "both_right": 40,
+ "agreement": 0.85,
+ "codex_by_written_in_text": {
+  "yes": {
+   "right": 32,
+   "wrong": 4,
+   "unsure": 10,
+   "right_of_all": 0.696,
+   "right_of_all_ci95": [
+    0.552,
+    0.809
+   ],
+   "right_of_decided": 0.889,
+   "right_of_decided_ci95": [
+    0.747,
+    0.956
+   ]
+  },
+  "no": {
+   "right": 9,
+   "wrong": 0,
+   "unsure": 5,
+   "right_of_all": 0.643,
+   "right_of_all_ci95": [
+    0.388,
+    0.837
+   ],
+   "right_of_decided": 1.0,
+   "right_of_decided_ci95": [
+    0.701,
+    1.0
+   ]
+  }
+ },
+ "codex_right_by_basis": {
+  "page_text": 27,
+  "own_knowledge": 14
+ }
+}

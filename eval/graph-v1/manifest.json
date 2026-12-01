@@ -1,0 +1,42 @@
+{
+ "built": "2026-12-01 02:29",
+ "seed": 2026120101,
+ "queries": 1157,
+ "items_by_family": {
+  "O1_origin_specialty": 10,
+  "O2_origin_place": 25,
+  "O3_origin_country": 19,
+  "O4_origin_same_region": 25,
+  "O5_origin_same_country": 25,
+  "O6_origin_lookup": 25,
+  "B1_brand_products": 25,
+  "B2_brand_siblings": 25,
+  "B3_brand_lookup": 25,
+  "T1_use_value": 25,
+  "T2_use_same": 25,
+  "I1_ingredient_value": 25,
+  "I2_ingredient_same": 25,
+  "F1_fits_value": 20,
+  "F2_fits_same": 25
+ },
+ "candidates_by_family": {
+  "O1_origin_specialty": 10,
+  "O2_origin_place": 35,
+  "O3_origin_country": 19,
+  "O4_origin_same_region": 122,
+  "O5_origin_same_country": 482,
+  "O6_origin_lookup": 694,
+  "B1_brand_products": 143,
+  "B2_brand_siblings": 451,
+  "B3_brand_lookup": 722,
+  "T1_use_value": 96,
+  "T2_use_same": 266,
+  "I1_ingredient_value": 60,
+  "I2_ingredient_same": 137,
+  "F1_fits_value": 20,
+  "F2_fits_same": 47
+ },
+ "graph_fingerprint": "6ea1025df48f1750def3deafb2b4b8c18c3fe029815549285726ca28a7420376",
+ "sha256": "99d13d1dc832c5254d23d841f9f96ce62da11400318bd9eb9231a56183d3ef5e",
+ "search_run_while_building": false
+}
