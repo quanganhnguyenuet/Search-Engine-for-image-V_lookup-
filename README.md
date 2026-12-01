@@ -4,7 +4,7 @@ Search engine for product images (products, medicines, dishes, spare parts, hand
 medical devices). Queries are handled by one pipeline with no router and no LLM at query time:
 entity spotting, then a knowledge graph for entity relations, then Qdrant hybrid retrieval.
 
-The roadmap is in [PLAN_PRODUCTS_V1.md](PLAN_PRODUCTS_V1.md). The previous Vietnamese-culture
+The design plan is in [docs/PLAN_PRODUCTS_V1.md](docs/PLAN_PRODUCTS_V1.md). The previous Vietnamese-culture
 baseline was removed; it remains available in git history (branch `feat/text-search-baseline`).
 
 ## Repository layout
@@ -90,13 +90,13 @@ Stop `npm run dev` first, then from the repository root:
 The web server forwards `/api/v1/*` to the API (`API_PROXY_URL`, default `http://127.0.0.1:8000`,
 read at build time). A production build calls its own origin; since `apps/web/.env.local` points
 at `localhost:8000`, keep `NEXT_PUBLIC_API_URL=` (empty) in `apps/web/.env.production.local`. See
-[docs/ke-hoach-deploy-2026-11-27.md](docs/ke-hoach-deploy-2026-11-27.md).
+[docs/huong-dan-khoi-dong.md](docs/huong-dan-khoi-dong.md).
 
 ### Login
 
 The web app signs users in with Supabase Auth (email + password, 6-digit codes by email).
 Setup of the Supabase project is described in
-[docs/ke-hoach-auth-hom-nay-2026-11-26.md](docs/ke-hoach-auth-hom-nay-2026-11-26.md).
+[docs/huong-dan-supabase.md](docs/huong-dan-supabase.md).
 
 | File | Variables |
 | --- | --- |
@@ -280,7 +280,7 @@ written back to `graph.json`.
 
 ## Text search (products-v1 MVP)
 
-The MVP implements PLAN_PRODUCTS_V1.md with a reduced scope: a free-source graph file instead
+The MVP implements [the products-v1 plan](docs/PLAN_PRODUCTS_V1.md) with a reduced scope: a free-source graph file instead
 of Neo4j, no VLM caption, a silver eval set. Steps after the frozen corpus (P0):
 
 ```bash

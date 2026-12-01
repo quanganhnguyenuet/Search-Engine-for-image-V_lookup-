@@ -6,7 +6,7 @@ nói, không theo mẫu, nên kết quả phản ánh pipeline trên câu tự n
 
 ## 1. Bộ câu
 
-File: [eval/hops-v1/queries.jsonl](../eval/hops-v1/queries.jsonl). Mỗi dòng có `qid`, `kind`,
+File: [eval/hops-v1/queries.jsonl](queries.jsonl). Mỗi dòng có `qid`, `kind`,
 `query`, `intents` (danh sách vế, chỉ có ở multi-intent) và `tests` (điều câu đó kiểm tra).
 
 | Nhóm | qid | Nội dung |
@@ -107,7 +107,7 @@ trên ảnh, và được tính là đáp ứng mọi vế mà các sản phẩm
 
 ## 5. Kết quả chấm và cách tính điểm
 
-Mỗi lần lưu ghi thêm một dòng vào [eval/hops-v1/judgments.jsonl](../eval/hops-v1/judgments.jsonl):
+Mỗi lần lưu ghi thêm một dòng vào [eval/hops-v1/judgments.jsonl](judgments.jsonl):
 
 ```json
 {"qid": "m02", "grades": {"<entity_id>": {"grade": 2, "intent": 0}, "...": {"grade": 0, "intent": null}},

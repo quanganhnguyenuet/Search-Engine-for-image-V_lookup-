@@ -7,7 +7,7 @@ Phiên bản 2026-11-22 (bản 4). Các quyết định nền:
 3. Dataset candidate **không có cột mô tả**, nên phải sinh mô tả (VLM caption, cộng OCR và page context) trước khi embedding.
 4. **Không dùng vector ảnh** trong đợt này. Text search chạy hoàn toàn trên text. Image → image làm ở đợt sau.
 
-Bản 3 đưa vào các phát hiện từ POC 500 dòng của [docs/product-entity-search-redesign-2026-11-21.md](docs/product-entity-search-redesign-2026-11-21.md) (mục 3.4).
+Bản 3 đưa vào các phát hiện từ POC 500 dòng của `docs/product-entity-search-redesign-2026-11-21.md` (đã gỡ, còn trong lịch sử git) (mục 3.4).
 
 Bản 4 chốt thêm (2026-11-22):
 
@@ -94,7 +94,7 @@ Baseline văn hóa (15.4k ảnh, SigLIP2) có ba lớp rẽ nhánh: scope guard 
 - RRF nhiều kênh → `prefetch` + RRF trong Qdrant.
 - Loại trừ theo tên → trừ điểm anchor trong formula.
 - Hỏi lại khi tên mơ hồ (thiếu dấu, nhiều nghĩa) → tra alias trong graph: alias khớp ≥ 2 entity thì trả các lựa chọn, không cần LLM.
-- Chuẩn hóa tiếng Việt: [text.py](packages/retrieval/src/visualseek_retrieval/text.py) (`surface`, `normalize`, `accent_key`), phần duy nhất còn giữ trong repo.
+- Chuẩn hóa tiếng Việt: [text.py](../packages/retrieval/src/visualseek_retrieval/text.py) (`surface`, `normalize`, `accent_key`), phần duy nhất còn giữ trong repo.
 - Quy trình đo: fingerprint artifact, dev/held-out, báo cáo trần recall, ghi giới hạn. Bỏ hẳn: biến thể song song cho một intent, gửi lặp query, xoay vòng query khi đo latency.
 
 ### 3.3 Trạng thái repo hiện tại
@@ -110,7 +110,7 @@ Baseline văn hóa (15.4k ảnh, SigLIP2) có ba lớp rẽ nhánh: scope guard 
 
 ### 3.4 Quan hệ với tài liệu redesign (POC 500 dòng)
 
-[docs/product-entity-search-redesign-2026-11-21.md](docs/product-entity-search-redesign-2026-11-21.md) được viết từ một POC trên máy cá nhân (500 dòng đầu, vector SigLIP2). Nó là tài liệu tham khảo; plan này là bản chốt. Khác biệt:
+`docs/product-entity-search-redesign-2026-11-21.md` (đã gỡ, còn trong lịch sử git) được viết từ một POC trên máy cá nhân (500 dòng đầu, vector SigLIP2). Nó là tài liệu tham khảo; plan này là bản chốt. Khác biệt:
 
 | Mục | Doc redesign | Plan này |
 |---|---|---|
@@ -188,7 +188,7 @@ Qdrant **không** lưu graph, không quyết định quan hệ, không phải n�
 | Vector | Nội dung |
 |---|---|
 | `doc` | Dense từ `doc_text`, text encoder đa ngôn ngữ (ứng viên: multilingual-e5, bge-m3, Qwen3-Embedding; chốt ở B2) |
-| `sparse` | BM25, modifier IDF; token theo `normalize` / `accent_key` của [text.py](packages/retrieval/src/visualseek_retrieval/text.py) (có dấu + bỏ dấu) |
+| `sparse` | BM25, modifier IDF; token theo `normalize` / `accent_key` của [text.py](../packages/retrieval/src/visualseek_retrieval/text.py) (có dấu + bỏ dấu) |
 
 Không có vector ảnh trong đợt này. Khi làm image → image, thêm named vector `img` vào cùng collection bằng một lần ingest bổ sung, không phải dựng lại `doc`/`sparse`.
 
@@ -248,7 +248,7 @@ Số câu dưới đây là tổng; dev/test chia 40/60 theo entity (ví dụ 15
 1. **Mỗi query là một mẫu đo**: một dòng, một `query_id`, trọng số 1 trong mọi trung bình và bootstrap.
 2. **Không có biến thể song song** trong bộ chính. Paraphrase (agy hay người viết) **thay** câu template theo tỉ lệ 1 → 1, không thêm câu mới. Nếu cần đo độ bền với cách diễn đạt khác, dùng file riêng với báo cáo riêng, không bao giờ gộp vào bộ chính.
 3. **Khử trùng trên toàn bộ dev, test và warmup:**
-   - text sau `normalize` và sau `accent_key` ([text.py](packages/retrieval/src/visualseek_retrieval/text.py)) phải khác nhau từng đôi;
+   - text sau `normalize` và sau `accent_key` ([text.py](../packages/retrieval/src/visualseek_retrieval/text.py)) phải khác nhau từng đôi;
    - mỗi bộ (loại câu, tập entity anchor, đường quan hệ) có tối đa **một** query.
 4. **Chia dev/test theo entity**, không theo ảnh: mọi entity xuất hiện trong Rel hay anchor của một câu test đều không xuất hiện ở dev. Câu nào vướng entity ở cả hai phía thì bỏ, không chuyển phía.
 5. **Nhóm ưu tiên** (quyết định 9): mỗi loại (trừ "không có đáp án") có ≥ 40% số câu với anchor hoặc Rel thuộc nhóm ưu tiên. Báo cáo riêng hai phần: nhóm ưu tiên và phần còn lại.
@@ -351,7 +351,7 @@ Thời gian là ước tính cho một người làm cùng agent; đo lại sau 
   - **Vì sao chặt:** soát bằng mắt hơn 200 cặp quanh mọi ngưỡng. Ảnh nền trắng của biến thể màu, góc chụp khác hoặc hộp thuốc khác tên thường có pHash trùng hoặc rất gần, MAE thấp: ví Samsonite xám/xanh, Entecavir/Acyclovir, Lostad T25/T50. Hai lọ thuốc dùng chung mẫu ảnh stock ("Perindopril 4mg"/"Klonopin 2mg") vượt qua mọi phép so pixel. Vì vậy **không gộp khác entity**: gộp nhầm trong cùng entity chỉ mất một ảnh, còn gộp khác entity làm sai nhãn. Trùng tuyệt đối khác entity vẫn gộp theo sha256.
   - **Kết quả:** 497 ảnh gộp vào 478 ảnh đại diện (nhóm lớn nhất 4). Mẫu ngẫu nhiên 18 cặp: 18/18 là cùng một bức ảnh. `phash` gắn vào mọi asset; thành viên đã gộp nằm trong `merged` của ảnh đại diện, kèm `hamming`, `mae`.
 - ✅ **OCR bù** bằng `scripts/backfill_ocr.py` (RapidOCR 1.4.4, cùng tham số với pipeline gán nhãn: cạnh dài 960 px, không dùng angle classifier): 6.638 ảnh, 0 lỗi, 4.012 ảnh có chữ. Kết quả nằm ở `data/processed/products-v1/ocr/<asset_id>.json`.
-- ✅ **Đóng băng corpus:** [locks/products-v1-corpus.json](locks/products-v1-corpus.json) (tracked trong git) ghi counts, checks, checksum từng file output, fingerprint CSV nguồn, sha256 của file near-dup và thư mục OCR bù. `corpus_fingerprint = 861911cb10dd5651e2b2297585230bf8dfe72a2265820011914791f4777e3455`. Mọi bước sau tham chiếu fingerprint này.
+- ✅ **Đóng băng corpus:** [locks/products-v1-corpus.json](../locks/products-v1-corpus.json) (tracked trong git) ghi counts, checks, checksum từng file output, fingerprint CSV nguồn, sha256 của file near-dup và thư mục OCR bù. `corpus_fingerprint = 861911cb10dd5651e2b2297585230bf8dfe72a2265820011914791f4777e3455`. Mọi bước sau tham chiếu fingerprint này.
 
 | | Trước P0 hoàn tất | Corpus đóng băng |
 |---|---|---|
@@ -492,7 +492,7 @@ Tài nguyên dự kiến gồm Gemini Developer API cho trích xuất graph, agy
 
 ## 9. Tham khảo
 
-- [docs/product-entity-search-redesign-2026-11-21.md](docs/product-entity-search-redesign-2026-11-21.md): POC 500 dòng, đề xuất thay thế (xem mục 3.4)
+- `docs/product-entity-search-redesign-2026-11-21.md` (đã gỡ, còn trong lịch sử git): POC 500 dòng, đề xuất thay thế (xem mục 3.4)
 - [Qwen3-VL-Embedding and Qwen3-VL-Reranker (arXiv 2601.04720)](https://arxiv.org/abs/2601.04720v1)
 - [jina-embeddings-v4 (arXiv 2506.18902)](https://arxiv.org/abs/2506.18902)
 - [HippoRAG 2 (arXiv 2502.14802)](https://arxiv.org/html/2502.14802) · [HippoRAG (arXiv 2405.14831)](https://arxiv.org/html/2405.14831v3) · [RAGU, so sánh độc lập (arXiv 2607.11683)](https://arxiv.org/pdf/2607.11683)

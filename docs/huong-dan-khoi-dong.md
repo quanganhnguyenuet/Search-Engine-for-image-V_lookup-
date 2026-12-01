@@ -1,11 +1,11 @@
 # Khởi động hệ thống V-Lookup
 
-Muốn chạy backend và frontend để thử tính năng: xem [huong-dan-test.md](huong-dan-test.md).
+Cấu hình đăng nhập: xem [huong-dan-supabase.md](huong-dan-supabase.md).
 
 Mọi lệnh chạy bằng **PowerShell** trên Windows, bắt đầu từ thư mục gốc của dự án:
 
 ```powershell
-cd D:\Search-Engine-for-image-V_lookup-
+cd <thư mục đã clone>
 ```
 
 ## 1. Hệ thống gồm gì

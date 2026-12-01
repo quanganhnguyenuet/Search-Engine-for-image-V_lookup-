@@ -4,7 +4,7 @@
   optionally a Cloudflare Tunnel to the web server.
 .DESCRIPTION
   The API and the web server open in their own windows. The script stops before the tunnel
-  if a safety check fails. See docs/ke-hoach-deploy-2026-11-27.md.
+  if a safety check fails. See docs/huong-dan-khoi-dong.md.
 
   -Expose api: the web runs on Render (render.yaml), so only the API starts here and the
   tunnel points at it. Put the printed trycloudflare.com address in API_PROXY_URL on Render.
