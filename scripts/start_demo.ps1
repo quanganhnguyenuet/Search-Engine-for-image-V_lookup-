@@ -154,9 +154,12 @@ if ($Expose -eq "api") {
     Write-Host ""
     Write-Host "API is up for the web on Render. While the tunnel is open: never set REQUIRE_LOGIN=false."
     if ($Tunnel -eq "quick") {
-        Write-Host "Copy the https://....trycloudflare.com address below into API_PROXY_URL on Render,"
-        Write-Host "then 'Save, rebuild, and deploy' (the address changes every time the tunnel restarts)."
-        & cloudflared tunnel --url $apiUrl
+        # The web reads the new address from S3 (API_URL_SOURCE on Render): no rebuild needed for
+        # the browser's direct calls. API_PROXY_URL (the fallback rewrite) is still build time.
+        $publish = Join-Path $root "scripts\publish_api_url.py"
+        Start-Process -NoNewWindow -FilePath $python -ArgumentList "`"$publish`"", "--metrics", "127.0.0.1:20241" -WorkingDirectory $root
+        Write-Host "The tunnel address is published to S3 once it answers (scripts\publish_api_url.py)."
+        & cloudflared tunnel --metrics 127.0.0.1:20241 --url $apiUrl
     } elseif ($Tunnel -eq "named") {
         Write-Host "Running tunnel '$TunnelName' (its hostname must point to $apiUrl). Ctrl+C closes it."
         & cloudflared tunnel run $TunnelName

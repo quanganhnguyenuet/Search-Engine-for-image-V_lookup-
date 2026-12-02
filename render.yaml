@@ -1,8 +1,9 @@
 # Render Blueprint: the Next.js web only. The API (two models, 8 GB of images) stays on the
 # laptop and is reached through a Cloudflare tunnel:
 #   .\scripts\start_demo.ps1 -Expose api -Tunnel quick
-# API_PROXY_URL is read when the app is built, so after the tunnel address changes use
-# "Save, rebuild, and deploy" on Render.
+# Searches go straight to the tunnel address read from API_URL_SOURCE at run time. Only the
+# fallback rewrite (API_PROXY_URL) is read when the app is built: refresh it with
+# "Save, rebuild, and deploy" when convenient, not after every tunnel restart.
 services:
   - type: web
     name: vlookup-web
@@ -21,10 +22,15 @@ services:
       # The tunnel address of the API, e.g. https://xxxx.trycloudflare.com (no trailing slash).
       - key: API_PROXY_URL
         sync: false
-      # Set to the same tunnel URL so the browser calls the API directly instead of bouncing
-      # every search through Render Singapore (saves ~350-550 ms per query).
-      - key: NEXT_PUBLIC_API_URL
+      # Read at run time by app/api/runtime-config: the browser then calls the API directly
+      # instead of bouncing every search through Render Singapore. The URL that
+      # scripts/publish_api_url.py prints (S3 runtime/api.json), set once; start_demo.ps1
+      # republishes on every quick tunnel start, so no rebuild is needed for the new address.
+      - key: API_URL_SOURCE
         sync: false
+      # Leave NEXT_PUBLIC_API_URL unset: it is fixed at build time and would win over the
+      # runtime address, then go stale when the quick tunnel restarts. A named tunnel can use
+      # API_PUBLIC_URL (run time) plus API_HOST_SUFFIXES=<its domain> instead.
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY

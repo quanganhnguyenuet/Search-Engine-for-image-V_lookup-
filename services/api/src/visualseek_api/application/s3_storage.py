@@ -319,11 +319,12 @@ class S3ImageStorage:
         data: bytes,
         content_type: str = "application/octet-stream",
         public_read: bool = False,
+        cache_control: str = IMMUTABLE_CACHE,
     ) -> None:
         payload_hash = _sha256_hex(data)
         extra = {
             "content-type": content_type,
-            "cache-control": IMMUTABLE_CACHE,
+            "cache-control": cache_control,
         }
         if public_read:
             extra["x-amz-acl"] = "public-read"
