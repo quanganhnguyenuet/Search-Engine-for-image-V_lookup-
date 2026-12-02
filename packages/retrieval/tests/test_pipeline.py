@@ -533,6 +533,117 @@ def test_product_ranking_puts_graph_targets_first():
     assert [hit.payload["asset_id"] for hit in out] == ["t1"]
 
 
+def _grouped_run(flat: bool, points: list, plan, refill: list | None = None):
+    """Ranking of a grouped (hop) query, with a fake Qdrant that groups ``points`` itself.
+    ``refill`` answers a flat query limited to some groups (default: ``points`` again)."""
+    from types import SimpleNamespace as NS
+
+    from visualseek_retrieval.pipeline import group_by_entity
+
+    request = build_request(
+        [0.0] * 6,
+        lexical.query_vector("chuot"),
+        EntityBoosts(hops=["mx3", "viper"], w_hop=1.0),
+        depth=100,
+    )
+    calls = []
+
+    def query_points(_name, **kwargs):
+        calls.append(("flat", kwargs))
+        return NS(points=points if len(calls) == 1 or refill is None else refill)
+
+    def query_points_groups(_name, **kwargs):
+        calls.append(("groups", kwargs))
+        groups = group_by_entity(points, kwargs["group_size"], key=kwargs["group_by"])
+        return NS(groups=groups[: kwargs["limit"]])
+
+    p = pipeline()
+    p.settings.flat_groups = flat
+    p.client = NS(query_points=query_points, query_points_groups=query_points_groups)
+    out = p._rank(plan, True, request)
+    return [hit.payload["asset_id"] for hit in out], calls, request
+
+
+def test_grouped_ranking_groups_one_flat_reply_like_qdrant():
+    from visualseek_retrieval.pipeline import Plan
+
+    points = [
+        _point("k1", "kraken", 0.9),
+        _point("v1", "viper", 0.8),
+        _point("m1", "mx3", 0.7),
+        _point("v2", "viper", 0.6),
+        _point("m2", "mx3", 0.5),
+        _point("m3", "mx3", 0.4),
+    ]
+    plan = Plan(hops=["mx3", "viper"])
+    flat, calls, request = _grouped_run(True, points, plan)
+    qdrant, _, _ = _grouped_run(False, points, plan)
+    assert flat == qdrant
+    # Flat queries only; the first keeps the fused cut after the channels.
+    assert {kind for kind, _ in calls} == {"flat"}
+    kind, kwargs = calls[0]
+    assert kwargs["prefetch"][0].limit == request["prefetch"][0].limit == 200
+    pool = sum(channel.limit for channel in request["prefetch"][0].prefetch)
+    assert kwargs["limit"] == pool
+
+
+def test_grouped_ranking_fills_short_groups_from_a_query_limited_to_them():
+    from visualseek_retrieval.pipeline import Plan
+
+    points = [
+        _point("k1", "kraken", 0.9),
+        _point("v1", "viper", 0.8),
+        _point("m1", "mx3", 0.7),
+    ]
+    refill = [
+        _point("v1", "viper", 0.5),
+        _point("v2", "viper", 0.4),
+        _point("m2", "mx3", 0.3),
+    ]
+    out, calls, _ = _grouped_run(True, points, Plan(hops=["mx3", "viper"]), refill=refill)
+    # The targets' groups take their extra images; their order is the first query's.
+    assert out == ["v1", "v2", "m1", "m2"]
+    assert len(calls) == 2
+    scope = calls[1][1]["query_filter"].must[-1].must[0]
+    assert scope.key == "entity_ids"
+    assert sorted(scope.match.any) == ["kraken", "mx3", "viper"]
+
+
+def test_grouped_ranking_skips_the_refill_when_groups_are_full():
+    from visualseek_retrieval.pipeline import Plan
+
+    points = [_point(f"v{i}", "viper", 0.9 - i / 100) for i in range(5)]
+    points += [_point(f"m{i}", "mx3", 0.5 - i / 100) for i in range(5)]
+    _, calls, _ = _grouped_run(True, points, Plan(hops=["mx3", "viper"]))
+    assert len(calls) == 1
+
+
+def test_grouped_ranking_can_still_use_qdrant_groups():
+    from visualseek_retrieval.pipeline import Plan
+
+    points = [_point("m1", "mx3", 0.7), _point("v1", "viper", 0.6)]
+    _, calls, _ = _grouped_run(False, points, Plan(hops=["mx3", "viper"]))
+    assert [kind for kind, _ in calls] == ["groups"]
+
+
+def test_category_groups_group_by_payload_categories():
+    from types import SimpleNamespace as NS
+
+    from visualseek_retrieval.pipeline import group_by_entity
+
+    points = [
+        NS(id="a", score=0.9, payload={"asset_id": "a", "categories": ["tent", "camp"]}),
+        NS(id="b", score=0.8, payload={"asset_id": "b", "categories": ["car"]}),
+        NS(id="c", score=0.7, payload={"asset_id": "c", "categories": ["tent"]}),
+    ]
+    groups = group_by_entity(points, 1, key="categories")
+    assert [(g.id, [h.id for h in g.hits]) for g in groups] == [
+        ("tent", ["a"]),
+        ("camp", ["a"]),
+        ("car", ["b"]),
+    ]
+
+
 def test_similarity_encodes_no_image_query_the_search_did_not_need():
     from types import SimpleNamespace as NS
 

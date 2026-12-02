@@ -221,10 +221,11 @@ def build_request(
     return {"prefetch": [fused], "query": query, "query_filter": query_filter}
 
 
-def restrict_request(request: dict, entity_ids: list[str]) -> dict:
-    """``request`` limited to images of ``entity_ids``, in every channel as well as the final
-    query: filtering only the result would let other products fill the channels first."""
-    scope = models.Filter(must=[_in(entity_ids)])
+def restrict_request(request: dict, entity_ids: list[str], key: str = "entity_ids") -> dict:
+    """``request`` limited to images whose payload ``key`` holds one of ``entity_ids``, in every
+    channel as well as the final query: filtering only the result would let other products
+    fill the channels first."""
+    scope = models.Filter(must=[_field_in(key, entity_ids)])
 
     def limit(current: models.Filter | None) -> models.Filter:
         # Added beside the channel's own conditions, which _channel_name still has to read.

@@ -403,6 +403,11 @@ class Settings:
     w_hop: float = 0.5
     w_anchor: float = 2.0
     min_group_size: int = 2
+    # Grouped rankings (brand, hop and multi-part queries) fetch the ranked candidates in one
+    # flat query and group them here. Qdrant's query_points_groups re-runs the prefetches per
+    # round: 90-130 ms of server time on the on-disk Bizfly collection against 3-8 ms flat.
+    # False: the earlier Qdrant-side grouping, kept for A/B runs.
+    flat_groups: bool = True
     # B2 category intent. A prior, not a filter: labels are ~98 % accurate. Weight chosen with
     # scripts/evaluate_category.py: eval/category-v1 P@10 0.72 -> 0.81, descriptive-v1 nDCG flat.
     w_category: float = 0.2
@@ -3210,17 +3215,8 @@ class SearchPipeline:
         has_targets = bool(plan.hops or plan.seeds or plan.generic_hits)
         if not has_targets and len(plan.category_groups) >= 2:
             size = max(1, s.top_k // len(plan.category_groups))
-            result = self.client.query_points_groups(
-                self.collection,
-                group_by="categories",
-                limit=s.top_k * GROUP_OVERFETCH,
-                group_size=size,
-                with_payload=RANK_PAYLOAD,
-                **request,
-            )
-            return merge_groups(
-                result.groups, str, size, set(plan.category_groups), tie_score=tie_score
-            )
+            groups = self._query_groups(request, "categories", size, tie_score)
+            return merge_groups(groups, str, size, set(plan.category_groups), tie_score=tie_score)
         primary_targets = {self.review.canonical(e) for e in plan.seeds + plan.hops}
         secondary_targets = {self.review.canonical(e) for e in plan.generic_hits} - primary_targets
         if primary_targets and secondary_targets:
@@ -3232,16 +3228,9 @@ class SearchPipeline:
                 s.min_group_size,
                 min(primary_quota, math.ceil(primary_quota / len(primary_targets))),
             )
-            result = self.client.query_points_groups(
-                self.collection,
-                group_by="entity_ids",
-                limit=s.top_k * GROUP_OVERFETCH,
-                group_size=size,
-                with_payload=RANK_PAYLOAD,
-                **request,
-            )
+            groups = self._query_groups(request, "entity_ids", size, tie_score)
             first = merge_groups(
-                result.groups,
+                groups,
                 self.review.canonical,
                 size,
                 primary_targets,
@@ -3253,7 +3242,7 @@ class SearchPipeline:
                 max(s.min_group_size, math.ceil((s.top_k - len(first)) / len(secondary_targets))),
             )
             second = merge_groups(
-                result.groups,
+                groups,
                 self.review.canonical,
                 second_size,
                 secondary_targets,
@@ -3274,19 +3263,66 @@ class SearchPipeline:
         # Payload entity_ids are the corpus ids, so an entity merged by SAME_AS comes back as
         # several groups and would take several intent slots. Over-fetch groups, then merge
         # them by canonical id and cap each merged group at the same size.
-        result = self.client.query_points_groups(
-            self.collection,
-            group_by="entity_ids",
-            limit=s.top_k * GROUP_OVERFETCH,
-            group_size=size,
-            with_payload=RANK_PAYLOAD,
-            **request,
-        )
+        groups = self._query_groups(request, "entity_ids", size, tie_score)
         targets = {self.review.canonical(e) for e in plan.seeds + plan.hops + plan.generic_hits}
         return self._related(
             plan,
-            merge_groups(result.groups, self.review.canonical, size, targets, tie_score=tie_score),
+            merge_groups(groups, self.review.canonical, size, targets, tie_score=tie_score),
         )
+
+    def _query_groups(
+        self,
+        request: dict,
+        group_by: str,
+        size: int,
+        tie_score: Callable[[object], float] | None = None,
+    ) -> list:
+        """The first ``top_k * GROUP_OVERFETCH`` groups of the ranked candidates by payload
+        ``group_by``, best group first, up to ``size`` hits each: what ``query_points_groups``
+        returns, from flat queries. The first query finds the groups and their order; like
+        Qdrant, groups short of ``size`` are then filled from a query limited to them (one more
+        round trip, only when a group is short)."""
+        s = self.settings
+        limit = s.top_k * GROUP_OVERFETCH
+        if not s.flat_groups:
+            return self.client.query_points_groups(
+                self.collection,
+                group_by=group_by,
+                limit=limit,
+                group_size=size,
+                with_payload=RANK_PAYLOAD,
+                **request,
+            ).groups
+        _, pool = uncut_request(request)
+        result = self.client.query_points(
+            self.collection, limit=pool, with_payload=RANK_PAYLOAD, **request
+        )
+        points = _sort_tied_points(result.points, tie_score)
+        groups = group_by_entity(points, size, key=group_by)[:limit]
+        short = [group for group in groups if len(group.hits) < size]
+        if not short:
+            return groups
+        scoped, pool = uncut_request(
+            restrict_request(request, [str(group.id) for group in short], key=group_by)
+        )
+        extra = self.client.query_points(
+            self.collection, limit=pool, with_payload=RANK_PAYLOAD, **scoped
+        )
+        more = {
+            str(group.id): group.hits
+            for group in group_by_entity(
+                _sort_tied_points(extra.points, tie_score), size, key=group_by
+            )
+        }
+        for group in short:
+            have = {str(hit.id) for hit in group.hits}
+            for hit in more.get(str(group.id), []):
+                if len(group.hits) == size:
+                    break
+                if str(hit.id) not in have:
+                    group.hits.append(hit)
+                    have.add(str(hit.id))
+        return groups
 
     def _rank_products(
         self,
@@ -3411,13 +3447,13 @@ def _sort_tied_keys(
     return out
 
 
-def group_by_entity(points: list, size: int) -> list:
-    """``points``, best first, grouped by their payload's entity ids: groups in the order of
-    their best point, each with its first ``size`` points."""
+def group_by_entity(points: list, size: int, key: str = "entity_ids") -> list:
+    """``points``, best first, grouped by the values of their payload ``key`` (entity ids by
+    default): groups in the order of their best point, each with its first ``size`` points."""
     groups: dict[str, list] = {}
     for point in points:
-        for entity_id in point.payload.get("entity_ids") or []:
-            hits = groups.setdefault(str(entity_id), [])
+        for value in point.payload.get(key) or []:
+            hits = groups.setdefault(str(value), [])
             if len(hits) < size:
                 hits.append(point)
     return [SimpleNamespace(id=entity_id, hits=hits) for entity_id, hits in groups.items()]
